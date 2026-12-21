@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {validateProductionConfig} from '../production-config.mjs';
+import {directDatabaseUrl, validateProductionConfig} from '../production-config.mjs';
 
 const config = {
   DOT_DATABASE_URL: 'postgresql://new.example.com/dot_production?sslmode=verify-full',
@@ -11,6 +11,13 @@ const config = {
   DOT_CREDENTIAL_ENCRYPTION_KEY: 'b'.repeat(32),
 };
 test('accept isolated production configuration', () => validateProductionConfig(config));
+test('use direct Neon sessions without changing the account, database or TLS options', () => {
+  const direct = 'postgresql://dot_app@ep-demo.c-11.us-east-2.aws.neon.tech/dot_production?sslmode=require&channel_binding=require';
+  assert.equal(directDatabaseUrl(direct.replace('ep-demo.', 'ep-demo-pooler.')), direct);
+  assert.equal(directDatabaseUrl(direct), direct);
+  const other = direct.replace('ep-demo.', 'ep-demo-pooler.').replace('neon.tech', 'example.org');
+  assert.equal(directDatabaseUrl(other), other);
+});
 for (const [name, override] of Object.entries({
   'legacy host through direct connection': {DOT_DATABASE_URL: config.DOT_DATABASE_URL.replace('new.', 'old.')},
   'database override': {DOT_DATABASE_URL: config.DOT_DATABASE_URL + '&database=legacy'},

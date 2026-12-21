@@ -5,6 +5,15 @@ function endpoint(url) {
   return url.hostname.toLowerCase().replace(/-pooler\./, '.').replace(/\.$/, '');
 }
 
+// Session advisory locks must stay on the same PostgreSQL backend. Neon
+// transaction pooling does not guarantee that across separate statements.
+export function directDatabaseUrl(connection) {
+  const url = new URL(connection);
+  if (!/^ep-[a-z0-9-]+-pooler\.[a-z0-9.-]+\.neon\.tech$/.test(url.hostname)) return connection;
+  url.hostname = endpoint(url);
+  return url.href;
+}
+
 export function validateProductionConfig(env) {
   const url = URL.canParse(env.DOT_DATABASE_URL) && new URL(env.DOT_DATABASE_URL);
   if (!url || !['postgres:', 'postgresql:'].includes(url.protocol) ||
