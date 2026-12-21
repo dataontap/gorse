@@ -201,7 +201,7 @@ export default function AdminUsers() {
       inviteUserForm.reset();
       toast({
         title: "Invite sent",
-        description: "The user can now sign in with Google to activate their account.",
+        description: "The user can now sign in with email to activate their account.",
       });
     },
     onError: (error: Error) => {
@@ -234,7 +234,7 @@ export default function AdminUsers() {
         title: "Team member added",
         description: created?.signInEnrolled === false
           ? created.signInNotice
-          : "They can sign in now with Google or an email code using this exact email address.",
+          : "They can sign in now using this exact email address.",
       });
     },
     onError: (error: Error) => {
@@ -724,8 +724,8 @@ export default function AdminUsers() {
           <DialogHeader>
             <DialogTitle>Invite a user</DialogTitle>
             <DialogDescription>
-              Sign-in is invite-only. Send an invite to this email — the user will then be able to
-              sign in with their Google account at that address.
+              Send an invite to this email — the user will then be able to
+              sign in using that email address.
             </DialogDescription>
           </DialogHeader>
           <Form {...inviteUserForm}>
@@ -833,7 +833,7 @@ export default function AdminUsers() {
           <DialogHeader>
             <DialogTitle>Add a team member</DialogTitle>
             <DialogDescription>
-              Creates the account directly. The member signs in with Google or an email code using this
+              Creates the account directly. The member signs in using this
               exact email address; the account is claimed on their first verified sign-in. No password is set here.
             </DialogDescription>
           </DialogHeader>
@@ -970,7 +970,7 @@ export default function AdminUsers() {
           <DialogHeader>
             <DialogTitle>Sign-in access</DialogTitle>
             <DialogDescription>
-              <strong>{signinUser?.name || signinUser?.email}</strong> signs in with Google or an email code at the
+              <strong>{signinUser?.name || signinUser?.email}</strong> signs in with email at the
               managed identity provider. Passwords are no longer managed here; account recovery happens at sign-in.
             </DialogDescription>
           </DialogHeader>

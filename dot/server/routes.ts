@@ -421,7 +421,7 @@ export async function registerRoutes(
     security: [{ sessionAuth: [] }, { basicAuth: [] }],
     components: {
       securitySchemes: {
-        sessionAuth: { type: "apiKey", in: "cookie", name: "connect.sid", description: "Session cookie from Google OAuth login" },
+        sessionAuth: { type: "apiKey", in: "cookie", name: "connect.sid", description: "Session cookie from Clerk email login" },
         basicAuth: { type: "http", scheme: "basic", description: "Shared documentation password (API_BASIC_AUTH_PASSWORD). A signed-in staff session bypasses this." },
         hmacAuth: { type: "apiKey", in: "header", name: "X-Signature", description: "HMAC-SHA256 request signature (with X-Timestamp and X-Nonce) for telemetry ingestion." },
         apiKeyAuth: { type: "apiKey", in: "header", name: "X-API-Key", description: "Shared API key for sensor-stream / device ingestion endpoints." },

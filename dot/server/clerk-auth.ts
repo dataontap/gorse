@@ -371,9 +371,17 @@ export interface VerifiedClerkProfile {
 /** Fetch the Clerk user and return its verified primary email (lower-cased). */
 export async function loadVerifiedClerkProfile(clerkUserId: string): Promise<VerifiedClerkProfile> {
   const cu: any = await clerkClient.users.getUser(clerkUserId);
+  return verifiedEmailProfile(clerkUserId, cu);
+}
+
+export function verifiedEmailProfile(clerkUserId: string, cu: any): VerifiedClerkProfile {
   const addresses: any[] = cu?.emailAddresses ?? [];
   const primary = addresses.find((a) => a.id === cu.primaryEmailAddressId) ?? addresses[0];
   if (!primary?.emailAddress) throw new LinkError("no_email", "Your sign-in provider did not supply an email address.");
+  if (cu?.externalAccounts?.length || cu?.samlAccounts?.length ||
+      !["email_code", "email_link"].includes(primary.verification?.strategy)) {
+    throw new LinkError("unverified_email", "Sign in with email and verify your address through Clerk. Social sign-in is not supported.");
+  }
   if (primary.verification?.status !== "verified") {
     throw new LinkError("unverified_email", "Verify your email address with your sign-in provider, then try again.");
   }

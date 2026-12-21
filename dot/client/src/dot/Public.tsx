@@ -73,10 +73,6 @@ function Entry(){
         else location.assign('/sign-in');
       }
    })});
-   listen(get('google-signin'),'click',()=>void run(async()=>{
-     const resource=joining?register.signUp:signin.signIn;
-     await resource!.authenticateWithRedirect({strategy:'oauth_google',redirectUrl:joining?'/sign-up/sso-callback':'/sign-in/sso-callback',redirectUrlComplete:target});
-   }));
    listen(get('send-magic-link-btn'),'click',()=>void run(async()=>{
      const attempt=await signin.signIn!.create({identifier:value('reset-email').trim()});
      const email=attempt.supportedFirstFactors?.find(f=>f.strategy==='email_link');

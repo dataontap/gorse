@@ -35,7 +35,7 @@ export function registerAuthRoutes(app: Express) {
       }
       return res.status(410).json({
         code: "legacy_login_retired",
-        message: "Password and Google sign-in have moved. Sign in at /sign-in.",
+        message: "Sign in with email at /login.",
       });
     });
   }

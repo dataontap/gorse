@@ -744,7 +744,7 @@ export default function AdminInvites() {
               Send Invite
             </DialogTitle>
             <DialogDescription>
-              Invite a user by email. They will be able to log in with their Google account once invited.
+              Invite a user by email. They will be able to log in with their invited email address.
             </DialogDescription>
           </DialogHeader>
           <Form {...form}>

@@ -11,8 +11,7 @@ import { RequestAccessDialog } from "@/components/RequestAccessDialog";
 import { SIGN_IN_PATH, SIGN_UP_PATH, basePath } from "@/lib/clerk";
 import { sanitizeReturnTo, stashInviteToken, stashReturnTo } from "@/lib/auth-return";
 
-// Branded in-app Clerk screens. Clerk owns identity verification (Google or
-// email code); the application decides admission afterwards (AuthBridge →
+// Clerk verifies the email address; the application decides admission (AuthBridge →
 // /api/auth/link). The surrounding card keeps the portal's language/theme
 // controls, the subscriber guidance and the "Request access" path.
 
@@ -119,6 +118,7 @@ function AuthShell({ children, invite, error }: { children: ReactNode; invite: s
         )}
 
         {children}
+        <a className="block text-center text-sm underline" href={`${basePath}${window.location.pathname.startsWith(`${basePath}/sign-up`) ? "/signup" : "/login"}${window.location.search}`}>Continue with email on Dot</a>
 
         <div className="rounded-lg border border-primary/30 bg-card/70 p-4 text-center text-sm" data-testid="subscriber-portal-guidance">
           <p className="font-semibold text-foreground">Subscribers: continue to gorse.dotmobile.app/me</p>

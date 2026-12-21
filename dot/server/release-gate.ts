@@ -64,9 +64,8 @@ const SECRET_CHECKS: SecretCheck[] = [
   { name: "GITLAB_TOKEN", category: "auth", required: false, description: "GitLab CI/deploy token" },
 
   // SSO / OAuth / OIDC
-  { name: "GOOGLE_CLIENT_ID", category: "sso", required: true, description: "Google OAuth client ID" },
-  { name: "GOOGLE_CLIENT_SECRET", category: "sso", required: true, description: "Google OAuth client secret" },
-  { name: "GOOGLE_REDIRECT_URI", category: "sso", required: false, description: "Google OAuth redirect URI override" },
+  { name: "CLERK_PUBLISHABLE_KEY", category: "sso", required: true, description: "Clerk email sign-in publishable key" },
+  { name: "CLERK_SECRET_KEY", category: "sso", required: true, description: "Clerk server authentication" },
   { name: "OIDC_ISSUER", category: "sso", required: false, description: "Generic OIDC issuer URL (if SSO is enabled)" },
   { name: "OIDC_CLIENT_ID", category: "sso", required: false, description: "Generic OIDC client ID" },
   { name: "OIDC_CLIENT_SECRET", category: "sso", required: false, description: "Generic OIDC client secret" },

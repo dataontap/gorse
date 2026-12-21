@@ -28,6 +28,7 @@ import { BRAND_WORKSPACE_DDL } from "../server/brand-workspace-access";
 import { enrolConfiguredSigninRecovery } from "../server/clerk-signin-recovery";
 import {
   linkVerifiedIdentity,
+  verifiedEmailProfile,
   enrolSigninCohort,
   withdrawSigninCohort,
   revokeSigninAccess,
@@ -598,5 +599,24 @@ describe("origin guard for cookie-authenticated writes", () => {
       requestOriginAllowed({ method: "POST", headers: { ...base, origin: "https://partner.example.test" } }, { AUTH_ALLOWED_ORIGINS: "https://partner.example.test" }),
       true,
     );
+  });
+});
+
+describe('Dot email-only enrollment', () => {
+  const account = (strategy: string, status = 'verified') => ({
+    primaryEmailAddressId: 'primary',
+    emailAddresses: [{id:'primary', emailAddress:'Visitor@example.com', verification:{strategy,status}}],
+  });
+  for (const method of ['email_code','email_link']) {
+    it(`accepts verified ${method}`, () => {
+      assert.equal(verifiedEmailProfile('visitor',account(method)).email,'visitor@example.com');
+    });
+  }
+  it('refuses social enrollment even when the provider verified an email', () => {
+    assert.throws(() => verifiedEmailProfile('visitor',account('oauth_google')), LinkError);
+    assert.throws(() => verifiedEmailProfile('visitor',{...account('email_code'),externalAccounts:[{}]}), LinkError);
+  });
+  it('refuses an unfinished verification', () => {
+    assert.throws(() => verifiedEmailProfile('visitor',account('email_code','unverified')), LinkError);
   });
 });

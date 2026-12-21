@@ -177,9 +177,7 @@ business modeling, AI assistance, and a Wireless Network Operations Center
 - **Dot provisioning**: end users are provisioned against the Dot REST API
   (end users, lines, eSIMs). Provisioning failures never block user creation
   and can be retried or rebound by admins.
-- **Invites**: new accounts via Google sign-in require an allowlisted domain
-  or a valid pending invite (single-use, state-machined). Email/password
-  login runs alongside Google OAuth.
+- **Invites**: sign in through Clerk with the exact invited email address. No social sign-in.
 - **Feature areas**: Plan Wizard, WNOC dashboard, network intelligence &
   alerting, MOPs, OTA & cell broadcast, eSIM authentication, number
   portability & coverage, campaigns/promotions/promo codes, business

@@ -58,7 +58,7 @@ export function RoleRoute({ children, isAllowed, redirectFor }: RoleRouteProps) 
       // the visitor here after they sign in (see PostLoginReturn in App.tsx).
       const here = window.location.pathname + window.location.search;
       if (here && here !== "/" && !isAuthPath(here)) stashReturnTo(here);
-      setLocation("/sign-in");
+      window.location.assign("/login?next=" + encodeURIComponent(here));
       return;
     }
     if (!authorized) {

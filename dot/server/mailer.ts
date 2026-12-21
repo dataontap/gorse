@@ -223,7 +223,7 @@ export function buildInviteEmail(ctx: InviteEmailContext): {
     ``,
     `This invite expires on ${expiresStr}.`,
     ``,
-    `Sign in with the Google account that matches ${ctx.to}.`,
+    `Sign in with this email address: ${ctx.to}.`,
     ``,
     `If you weren't expecting this, you can safely ignore this email.`,
     ``,
@@ -249,7 +249,7 @@ export function buildInviteEmail(ctx: InviteEmailContext): {
         This invite expires on <strong>${escapeHtml(expiresStr)}</strong>.
       </p>
       <p style="font-size:13px;color:#6b7280;margin:0 0 8px;">
-        Sign in with the Google account that matches
+        Sign in with this email address:
         <strong>${escapeHtml(ctx.to)}</strong>.
       </p>
       <p style="font-size:12px;color:#9ca3af;margin:24px 0 0;word-break:break-all;">

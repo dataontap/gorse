@@ -309,7 +309,6 @@ export const fr: Record<string, string> = {
   "auth.landing.subscriber": "Portail abonné",
   "auth.landing.subscriberHint": "Gérez votre eSIM, vos forfaits et votre consommation sur /me après connexion.",
   "auth.landing.staffHint": "Le personnel, les partenaires et les administrateurs de marque se connectent avec leur e-mail invité.",
-  "login.googleLogin": "Continuer avec Google",
   "login.noInvitePrompt": "Vous n'avez pas d'invitation ?",
   "login.requestAccess": "Demander l'accès",
   "login.requestAccessTitle": "Demander l'accès",

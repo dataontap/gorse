@@ -126,7 +126,7 @@ export default function AdminAccessRequests() {
         roleChanged: Boolean(data.roleChanged),
         instructions:
           data.signInInstructions ||
-          "Ask them to open the sign-in page and continue with Google or an email code using this exact address.",
+          "Ask them to open the sign-in page and continue using this exact address.",
       });
     },
     onError: async (error: any) => {
@@ -476,7 +476,7 @@ export default function AdminAccessRequests() {
               ) : (
                 <>
                   Create an account for <strong>{toApprove?.email}</strong>. No password is issued: the person signs in
-                  with Google or an email code using exactly this address and claims the account on first verified
+                  using exactly this address and claims the account on first verified
                   sign-in.
                 </>
               )}

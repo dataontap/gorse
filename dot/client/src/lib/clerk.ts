@@ -111,9 +111,10 @@ export function buildClerkAppearance(resolvedTheme: "light" | "dark") {
         objectFit: "contain" as const,
         ...(resolvedTheme === "dark" ? { filter: "brightness(0) invert(1)" } : {}),
       },
-      // Google sign-in is hidden until custom OAuth credentials brand Google's
-      // consent screen as gorse.dotmobile.app; email sign-in/sign-up is the path.
-      socialButtonsBlockButton: { border: `1px solid ${border}`, backgroundColor: palette.colorInput },
+      socialButtons: { display: "none" },
+      socialButtonsBlockButton: { display: "none" },
+      socialButtonsIconButton: { display: "none" },
+      dividerRow: { display: "none" },
       formButtonPrimary: { backgroundColor: palette.colorPrimary, color: "hsl(211, 100%, 99%)", fontWeight: 600, boxShadow: "none" },
       formFieldInput: { backgroundColor: palette.colorInput, color: palette.colorInputForeground, borderColor: border },
       footerAction: { justifyContent: "center" },

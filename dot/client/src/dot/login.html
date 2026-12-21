@@ -9,17 +9,6 @@
                             </span>
                         </h2>
 
-                        <div class="mb-4 d-flex justify-content-center">
-                            <button id="google-signin" class="btn btn-outline-primary w-100 d-flex align-items-center justify-content-center">
-                                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google logo" width="18" height="18" class="me-2">
-                                <span>Continue with Google</span>
-                            </button>
-                        </div>
-
-                        <div class="divider mb-4">
-                            <span></span>
-                        </div>
-
                         <div id="auth-error" class="alert alert-danger" style="display: none;">
                             <div id="error-message"></div>
                             <div id="forgot-password-section" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.3);">
@@ -35,7 +24,7 @@
                         <form method="post" id="login-form">
                             <div class="mb-3">
                                 <label for="email" class="form-label">Email Address</label>
-                                <input type="email" class="form-control" id="email"
+                                <input type="email" autocomplete="username" class="form-control" id="email"
                                        autocomplete="email" required>
                             </div>
 

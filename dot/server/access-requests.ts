@@ -336,7 +336,7 @@ export async function approveAccessRequest(params: {
       ? roleChanged
         ? `Ask ${emailLower} to sign in as usual with their existing account — their role is now ${role}.`
         : `Ask ${emailLower} to sign in as usual with their existing account (role: ${role}).`
-      : `Ask ${emailLower} to open the sign-in page and continue with Google or an email code using exactly this address to sign in as ${role}.`;
+      : `Ask ${emailLower} to open the sign-in page and continue using exactly this address to sign in as ${role}.`;
 
     return {
       ok: true,
@@ -395,6 +395,6 @@ export async function approveAccessRequest(params: {
     roleChanged: false,
     linkedIdentityPreserved: false,
     cohortEnrolled: cohortResult === "enrolled",
-    signInInstructions: `Ask ${emailLower} to open the sign-in page and continue with Google or an email code using exactly this address.`,
+    signInInstructions: `Ask ${emailLower} to open the sign-in page and continue using exactly this address.`,
   };
 }
