@@ -1,0 +1,375 @@
+@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: hsl(225, 34%, 96%);
+  --foreground: hsl(237, 55%, 15%);
+  --muted: hsl(223, 25%, 91%);
+  --muted-foreground: hsl(232, 17%, 40%);
+  --popover: hsl(228, 42%, 98%);
+  --popover-foreground: hsl(237, 55%, 15%);
+  --card: hsl(228, 42%, 98%);
+  --card-foreground: hsl(237, 55%, 15%);
+  --border: hsl(224, 22%, 84%);
+  --input: hsl(224, 22%, 84%);
+  --primary: hsl(210, 94%, 58%);
+  --primary-foreground: hsl(211, 100%, 99%);
+  --secondary: hsl(222, 32%, 92%);
+  --secondary-foreground: hsl(237, 55%, 15%);
+  --accent: hsl(211, 75%, 91%);
+  --accent-foreground: hsl(237, 55%, 15%);
+  --destructive: hsl(341, 78%, 53%);
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --ring: hsl(210, 94%, 58%);
+  --radius: 0.625rem;
+  --success: hsl(142, 76%, 36%);
+  --success-foreground: hsl(355, 7%, 97%);
+  --warning: hsl(38, 92%, 50%);
+  --warning-foreground: hsl(48, 96%, 89%);
+}
+
+.dark {
+  --background: hsl(240, 10%, 3.9%);
+  --foreground: hsl(0, 0%, 98%);
+  --muted: hsl(240, 3.7%, 15.9%);
+  --muted-foreground: hsl(240, 5%, 64.9%);
+  --popover: hsl(240, 10%, 3.9%);
+  --popover-foreground: hsl(0, 0%, 98%);
+  --card: hsl(240, 10%, 3.9%);
+  --card-foreground: hsl(0, 0%, 98%);
+  --border: hsl(240, 3.7%, 15.9%);
+  --input: hsl(240, 3.7%, 15.9%);
+  --primary: hsl(207, 90%, 54%);
+  --primary-foreground: hsl(211, 100%, 99%);
+  --secondary: hsl(240, 3.7%, 15.9%);
+  --secondary-foreground: hsl(0, 0%, 98%);
+  --accent: hsl(240, 3.7%, 15.9%);
+  --accent-foreground: hsl(0, 0%, 98%);
+  --destructive: hsl(0, 62.8%, 30.6%);
+  --destructive-foreground: hsl(0, 0%, 98%);
+  --ring: hsl(240, 4.9%, 83.9%);
+  --radius: 0.5rem;
+  --success: hsl(142, 76%, 36%);
+  --success-foreground: hsl(355, 7%, 97%);
+  --warning: hsl(38, 92%, 50%);
+  --warning-foreground: hsl(48, 96%, 89%);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    transition: color-scheme 0.3s;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply font-sans antialiased bg-background text-foreground pb-24;
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+}
+
+@layer utilities {
+  .text-success {
+    color: hsl(var(--success));
+  }
+  
+  .bg-success {
+    background-color: hsl(var(--success));
+  }
+  
+  .text-success-foreground {
+    color: hsl(var(--success-foreground));
+  }
+  
+  .border-success {
+    border-color: hsl(var(--success));
+  }
+  
+  .text-warning {
+    color: hsl(var(--warning));
+  }
+  
+  .bg-warning {
+    background-color: hsl(var(--warning));
+  }
+  
+  .text-warning-foreground {
+    color: hsl(var(--warning-foreground));
+  }
+  
+  .border-warning {
+    border-color: hsl(var(--warning));
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Sign-in "private network connecting" headline: dots appear outwards from
+   the words (1 = nearest), then all clear and the loop repeats. Only opacity
+   changes, so hidden dots keep their space and the words never shift. */
+@keyframes connecting-dot-1 {
+  0%, 9.99% { opacity: 0; }
+  10%, 84.99% { opacity: 1; }
+  85%, 100% { opacity: 0; }
+}
+
+@keyframes connecting-dot-2 {
+  0%, 34.99% { opacity: 0; }
+  35%, 84.99% { opacity: 1; }
+  85%, 100% { opacity: 0; }
+}
+
+@keyframes connecting-dot-3 {
+  0%, 59.99% { opacity: 0; }
+  60%, 84.99% { opacity: 1; }
+  85%, 100% { opacity: 0; }
+}
+
+.connecting-dot-1 { animation: connecting-dot-1 1.8s linear infinite; }
+.connecting-dot-2 { animation: connecting-dot-2 1.8s linear infinite; }
+.connecting-dot-3 { animation: connecting-dot-3 1.8s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .connecting-dot {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+@keyframes taas-gradient-rotate {
+  0% { background-position: 0% 50%; }
+  25% { background-position: 50% 100%; }
+  50% { background-position: 100% 50%; }
+  75% { background-position: 50% 0%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* Task 835 — dense operator workspace, deliberately aligned to the OXION palette. */
+.ops-workspace { background: radial-gradient(circle at 85% 0%, hsl(210 94% 92% / .7), transparent 28rem), hsl(var(--background)); min-height: 100dvh; }
+.ops-shell { max-width: 86rem; margin: 0 auto; padding: 1.5rem 1rem 5rem; }
+.ops-eyebrow { color: hsl(210 76% 43%); font-size: .66rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
+.ops-title { font-size: clamp(1.75rem, 4vw, 2.75rem); font-weight: 700; letter-spacing: -.055em; line-height: 1; }
+.ops-panel { border: 1px solid hsl(222 34% 82%); border-radius: 1rem; background: hsl(228 42% 98% / .9); box-shadow: 0 16px 42px hsl(235 55% 15% / .07); padding: 1rem 1.1rem; }
+.ops-panel-compact { box-shadow: none; border-radius: .75rem; }
+.ops-panel-head { display:flex; justify-content:space-between; align-items:center; gap:1rem; border-bottom:1px solid hsl(var(--border)); padding-bottom:.8rem; }
+.ops-panel-head h2 { font-size: 1rem; font-weight: 700; letter-spacing:-.02em; }
+.ops-summary { display:grid; grid-template-columns:repeat(3,1fr); margin:1rem 0; border:1px solid hsl(var(--border)); border-radius:.65rem; overflow:hidden; }
+.ops-summary div { padding:.6rem .75rem; border-right:1px solid hsl(var(--border)); } .ops-summary div:last-child { border:0; }
+.ops-summary strong { display:block; font-size:1.25rem; font-variant-numeric:tabular-nums; } .ops-summary span { color:hsl(var(--muted-foreground)); font-size:.68rem; text-transform:uppercase; letter-spacing:.07em; }
+.ops-readiness-list { display:grid; gap:.3rem; }
+.ops-readiness-row { display:flex; align-items:center; gap:.65rem; padding:.55rem; border-radius:.55rem; background:hsl(var(--muted) / .35); }
+.ops-readiness-row p { font-weight:600; font-size:.82rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .ops-readiness-row small { color:hsl(var(--muted-foreground)); font-size:.72rem; }
+.ops-ready-icon{color:hsl(var(--success));width:1rem}.ops-blocked-icon{color:hsl(var(--destructive));width:1rem}.ops-review-icon{color:hsl(var(--warning));width:1rem}
+.ops-state { font-size:.62rem; text-transform:uppercase; letter-spacing:.06em; }.ops-state-ready{background:hsl(151 70% 91%);color:hsl(151 70% 23%)}.ops-state-blocked{background:hsl(341 72% 93%);color:hsl(341 65% 34%)}.ops-state-review{background:hsl(41 85% 90%);color:hsl(34 67% 28%)}
+.ops-link { display:flex; align-items:center; gap:.3rem; margin-top:.9rem; color:hsl(var(--primary)); font-size:.78rem; font-weight:700; }
+.ops-notice { display:flex; align-items:center; gap:.5rem; color:hsl(var(--muted-foreground)); font-size:.78rem; padding:.8rem 0; }
+.ops-skeleton-row{display:flex;gap:.5rem;padding:1rem 0}.ops-skeleton-row span{height:3rem;flex:1;border-radius:.5rem;background:hsl(var(--muted));animation:ops-pulse 1.4s ease infinite}@keyframes ops-pulse{50%{opacity:.5}}
+.ops-table { overflow-x:auto; border:1px solid hsl(var(--border)); border-radius:.8rem; background:hsl(var(--card)); }.ops-table table { min-width:720px; width:100%; border-collapse:collapse; }.ops-table th { background:hsl(234 38% 17%); color:hsl(224 30% 94%); text-align:left; font-size:.66rem; letter-spacing:.1em; text-transform:uppercase; padding:.7rem .85rem; }.ops-table td { padding:.8rem .85rem; border-top:1px solid hsl(var(--border)); font-size:.82rem; }.ops-table tr:hover td{background:hsl(210 94% 58% / .045)}
+.ops-kpi{border-left:3px solid hsl(var(--primary));padding:.2rem 0 .2rem .7rem}.ops-kpi strong{font-size:1.35rem;font-variant-numeric:tabular-nums}.ops-kpi span{display:block;font-size:.7rem;color:hsl(var(--muted-foreground))}
+@media (min-width:768px){.ops-shell{padding:2.5rem 2rem 5rem}.ops-panel{padding:1.25rem 1.35rem}}
+
+.theme-oxio {
+  --background: hsl(0, 0%, 96.5%);
+  --foreground: hsl(240, 100%, 16%);
+  --muted: hsl(220, 14%, 90%);
+  --muted-foreground: hsl(240, 20%, 40%);
+  --popover: hsl(0, 0%, 100%);
+  --popover-foreground: hsl(240, 100%, 16%);
+  --card: hsl(0, 0%, 100%);
+  --card-foreground: hsl(240, 100%, 16%);
+  --border: hsl(220, 14%, 85%);
+  --input: hsl(220, 14%, 85%);
+  --primary: hsl(213, 93%, 57%);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(220, 30%, 92%);
+  --secondary-foreground: hsl(240, 100%, 16%);
+  --accent: hsl(213, 93%, 93%);
+  --accent-foreground: hsl(240, 100%, 16%);
+  --destructive: hsl(0, 84.2%, 60.2%);
+  --destructive-foreground: hsl(60, 9.1%, 97.8%);
+  --ring: hsl(213, 93%, 57%);
+  --success: hsl(142, 76%, 36%);
+  --success-foreground: hsl(355, 7%, 97%);
+  --warning: hsl(38, 92%, 50%);
+  --warning-foreground: hsl(48, 96%, 89%);
+}
+
+.theme-oxio,
+.theme-oxio *,
+.theme-oxio body {
+  font-family: 'Figtree', sans-serif !important;
+}
+
+.theme-oxio.dark {
+  --background: hsl(240, 100%, 10%);
+  --foreground: hsl(220, 20%, 96%);
+  --muted: hsl(240, 40%, 18%);
+  --muted-foreground: hsl(220, 15%, 60%);
+  --popover: hsl(240, 80%, 14%);
+  --popover-foreground: hsl(220, 20%, 96%);
+  --card: hsl(240, 80%, 14%);
+  --card-foreground: hsl(220, 20%, 96%);
+  --border: hsl(240, 40%, 22%);
+  --input: hsl(240, 40%, 22%);
+  --primary: hsl(213, 93%, 57%);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(240, 40%, 18%);
+  --secondary-foreground: hsl(220, 20%, 96%);
+  --accent: hsl(240, 50%, 22%);
+  --accent-foreground: hsl(220, 20%, 96%);
+  --destructive: hsl(0, 62.8%, 30.6%);
+  --destructive-foreground: hsl(0, 0%, 98%);
+  --ring: hsl(213, 93%, 57%);
+  --success: hsl(142, 76%, 36%);
+  --success-foreground: hsl(355, 7%, 97%);
+  --warning: hsl(38, 92%, 50%);
+  --warning-foreground: hsl(48, 96%, 89%);
+}
+
+/* OXION brand theme (ROAM Web Design System): Figtree, 8px radius. */
+.theme-oxion {
+  --background: hsl(240, 14%, 97%);          /* #f7f7f9 */
+  --foreground: hsl(241, 96%, 9%);           /* #02002e */
+  --muted: hsl(240, 10%, 92%);
+  --muted-foreground: hsl(241, 30%, 35%);
+  --popover: hsl(0, 0%, 100%);
+  --popover-foreground: hsl(241, 96%, 9%);
+  --card: hsl(0, 0%, 100%);
+  --card-foreground: hsl(241, 96%, 9%);
+  --border: hsl(240, 10%, 88%);
+  --input: hsl(240, 10%, 88%);
+  --primary: hsl(210, 94%, 58%);             /* #2e92f8 */
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(240, 14%, 92%);
+  --secondary-foreground: hsl(241, 96%, 9%);
+  --accent: hsl(265, 89%, 70%);              /* #a36ef7 (info) */
+  --accent-foreground: hsl(0, 0%, 100%);
+  --destructive: hsl(341, 78%, 53%);         /* #e5295d */
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --ring: hsl(210, 94%, 58%);
+  --radius: 0.5rem;                          /* 8 px */
+  --success: hsl(151, 96%, 39%);             /* #03c574 */
+  --success-foreground: hsl(0, 0%, 100%);
+  --warning: hsl(41, 88%, 58%);              /* #f1b538 */
+  --warning-foreground: hsl(241, 96%, 9%);
+}
+
+.theme-oxion,
+.theme-oxion *,
+.theme-oxion body {
+  font-family: 'Figtree', sans-serif !important;
+}
+
+.theme-oxion.dark {
+  --background: hsl(241, 96%, 9%);           /* #02002e */
+  --foreground: hsl(240, 14%, 97%);          /* #f7f7f9 */
+  --muted: hsl(241, 60%, 16%);
+  --muted-foreground: hsl(240, 14%, 75%);
+  --popover: hsl(241, 80%, 12%);
+  --popover-foreground: hsl(240, 14%, 97%);
+  --card: hsl(241, 80%, 12%);
+  --card-foreground: hsl(240, 14%, 97%);
+  --border: hsl(241, 50%, 22%);
+  --input: hsl(241, 50%, 22%);
+  --primary: hsl(210, 94%, 58%);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(241, 60%, 16%);
+  --secondary-foreground: hsl(240, 14%, 97%);
+  --accent: hsl(265, 89%, 70%);
+  --accent-foreground: hsl(241, 96%, 9%);
+  --destructive: hsl(341, 78%, 53%);
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --ring: hsl(210, 94%, 58%);
+  --radius: 0.5rem;
+  --success: hsl(151, 96%, 39%);
+  --success-foreground: hsl(0, 0%, 100%);
+  --warning: hsl(41, 88%, 58%);
+  --warning-foreground: hsl(241, 96%, 9%);
+}
+
+.taas-pill-gradient {
+  background: linear-gradient(
+    270deg,
+    #7c3aed,
+    #a855f7,
+    #ec4899,
+    #f97316,
+    #06b6d4,
+    #3b82f6,
+    #7c3aed
+  );
+  background-size: 400% 400%;
+  animation: taas-gradient-rotate 6s ease infinite;
+}
+
+/* Recharts graph callouts (tooltips) & hover cursors: translucent frosted-glass
+   surface that adapts across default, OXIO, and OXION light/dark themes. */
+.recharts-tooltip-wrapper {
+  outline: none;
+}
+
+.recharts-default-tooltip,
+.recharts-glass-tooltip {
+  background-color: color-mix(in srgb, var(--popover) 92%, transparent) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent) !important;
+  border-radius: var(--radius) !important;
+  box-shadow: 0 8px 24px -4px rgb(15 23 42 / 0.12), 0 2px 6px -1px rgb(15 23 42 / 0.06) !important;
+  color: var(--popover-foreground) !important;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.recharts-default-tooltip .recharts-tooltip-label {
+  color: var(--popover-foreground) !important;
+  font-weight: 600;
+  margin-bottom: 0.25rem !important;
+}
+
+.recharts-default-tooltip .recharts-tooltip-item {
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+}
+
+.dark .recharts-default-tooltip,
+.dark .recharts-glass-tooltip {
+  background-color: color-mix(in srgb, var(--popover) 72%, transparent) !important;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, var(--foreground) 15%) !important;
+  box-shadow: 0 12px 32px -4px rgb(0 0 0 / 0.5), 0 2px 8px -2px rgb(0 0 0 / 0.3) !important;
+  color: var(--popover-foreground) !important;
+}
+
+.dark .recharts-default-tooltip .recharts-tooltip-item[style*="color: rgb(0, 0, 0)"],
+.dark .recharts-default-tooltip .recharts-tooltip-item[style*="color: #000"] {
+  color: var(--popover-foreground) !important;
+}
+
+.dark .recharts-rectangle.recharts-tooltip-cursor {
+  fill: color-mix(in srgb, var(--foreground) 8%, transparent) !important;
+  stroke: none !important;
+}
+
+.dark .recharts-curve.recharts-tooltip-cursor {
+  stroke: color-mix(in srgb, var(--foreground) 22%, transparent) !important;
+}

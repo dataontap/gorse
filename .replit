@@ -1,9 +1,9 @@
-entrypoint = "main.py"
-modules = ["nodejs-20", "postgresql-16", "python-3.11", "python3"]
+entrypoint = "dot/server/index.ts"
+modules = ["nodejs-20", "python-3.11", "python3", "postgresql-16"]
 
 [nix]
 channel = "stable-24_05"
-packages = ["freetype", "lcms2", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "openjpeg", "tcl", "tk", "zlib"]
+packages = ["cargo", "freetype", "iana-etc", "lcms2", "libiconv", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "openjpeg", "openssl", "pkg-config", "rustc", "tcl", "tk", "zlib"]
 
 [unitTest]
 language = "python3"
@@ -12,20 +12,12 @@ language = "python3"
 requiredFiles = [".replit", "replit.nix"]
 
 [deployment]
-run = ["python", "wsgi.py"]
+run = ["bash", "-c", "cd dot && npm start"]
 deploymentTarget = "autoscale"
+build = ["bash", "-c", "python scripts/pii_audit.py && cd dot && npm ci --ignore-scripts --no-audit && npm run build"]
 
 [workflows]
 runButton = "Project"
-
-[[workflows.workflow]]
-name = "Run"
-author = 36270138
-mode = "sequential"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python -c \"import socket; s = socket.socket(); s.bind(('0.0.0.0', 0)); print(f'Available port: {s.getsockname()[1]}'); s.close()\" && python main.py"
 
 [[workflows.workflow]]
 name = "Project"
@@ -36,6 +28,10 @@ author = "agent"
 task = "workflow.run"
 args = "Server"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "pii-audit"
+
 [[workflows.workflow]]
 name = "Server"
 author = "agent"
@@ -45,69 +41,23 @@ outputType = "webview"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python main.py"
+args = "bash dot/preview.sh"
 waitForPort = 5000
+
+[[workflows.workflow]]
+name = "pii-audit"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python scripts/pii_audit.py"
+
+[workflows.workflow.metadata]
+isValidation = true
 
 [[ports]]
 localPort = 5000
 externalPort = 80
-
-[[ports]]
-localPort = 35117
-externalPort = 3002
-
-[[ports]]
-localPort = 35765
-externalPort = 9000
-
-[[ports]]
-localPort = 36495
-externalPort = 8080
-
-[[ports]]
-localPort = 40715
-externalPort = 8099
-
-[[ports]]
-localPort = 41275
-externalPort = 8000
-
-[[ports]]
-localPort = 41329
-externalPort = 5173
-
-[[ports]]
-localPort = 41385
-externalPort = 6000
-
-[[ports]]
-localPort = 41679
-externalPort = 3001
-
-[[ports]]
-localPort = 41821
-externalPort = 8081
-
-[[ports]]
-localPort = 43511
-externalPort = 4200
-
-[[ports]]
-localPort = 44567
-externalPort = 3003
-
-[[ports]]
-localPort = 44983
-externalPort = 3000
-exposeLocalhost = true
-
-[[ports]]
-localPort = 45707
-externalPort = 8008
-
-[[ports]]
-localPort = 46081
-externalPort = 5000
 
 [agent]
 expertMode = true
@@ -115,3 +65,7 @@ integrations = ["flask_stripe:1.0.0"]
 
 [objectStorage]
 defaultBucketID = "replit-objstore-dc71f7b2-f90c-4257-a823-37d4ee756a56"
+
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 120000

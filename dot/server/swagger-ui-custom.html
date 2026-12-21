@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <title>Dot API - Swagger UI</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" type="text/css" href="/swagger-ui.css" >
+    <link rel="icon" type="image/png" href="/favicon-32x32.png" sizes="32x32" />
+    <link rel="icon" type="image/png" href="/favicon-16x16.png" sizes="16x16" />
+    <style>
+      html {
+        box-sizing: border-box;
+        overflow: -moz-scrollbars-vertical;
+        overflow-y: scroll;
+      }
+      *, *:before, *:after {
+        box-sizing: inherit;
+      }
+      body {
+        margin: 0;
+        padding: 0;
+      }
+      
+      /* Dark mode support */
+      :root {
+        color-scheme: light dark;
+      }
+      
+      body {
+        background-color: #fafafa;
+        color: #3b4151;
+      }
+      
+      /* Apply dark mode if theme is set to dark */
+      @media (prefers-color-scheme: dark) {
+        body {
+          background-color: #1e1e1e;
+          color: #e0e0e0;
+        }
+      }
+      
+      body.dark-mode {
+        background-color: #1e1e1e;
+        color: #e0e0e0;
+      }
+      
+      body.dark-mode .swagger-ui {
+        background-color: #1e1e1e;
+      }
+      
+      body.dark-mode .swagger-ui .topbar {
+        background-color: #252526;
+        border-bottom: 1px solid #3e3e42;
+      }
+      
+      body.dark-mode .swagger-ui .model-toggle:after {
+        background-color: #3e3e42;
+      }
+      
+      body.dark-mode .swagger-ui section.models h4,
+      body.dark-mode .swagger-ui section.models .model-toggle:after {
+        background-color: #3e3e42;
+      }
+      
+      body.dark-mode .swagger-ui .btn {
+        border-color: #3e3e42;
+        color: #e0e0e0;
+      }
+      
+      body.dark-mode .swagger-ui .btn:hover {
+        border-color: #4e4e52;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="swagger-ui"></div>
+    <script src="/swagger-ui-bundle.js" charset="UTF-8"></script>
+    <script src="/swagger-ui-standalone-preset.js" charset="UTF-8"></script>
+    <script>
+      // Apply theme from localStorage on page load
+      function applyTheme() {
+        const theme = localStorage.getItem('theme') || 'system';
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const isDark = theme === 'dark' || (theme === 'system' && prefersDark);
+        
+        if (isDark) {
+          document.body.classList.add('dark-mode');
+        } else {
+          document.body.classList.remove('dark-mode');
+        }
+      }
+      
+      // Apply theme immediately
+      applyTheme();
+      
+      // Listen for storage changes (if user changes theme in another tab)
+      window.addEventListener('storage', applyTheme);
+      
+      window.onload = function() {
+        // Build a system
+        const ui = SwaggerUIBundle({
+          url: "/api/admin/docs/openapi",
+          dom_id: '#swagger-ui',
+          deepLinking: true,
+          presets: [
+            SwaggerUIBundle.presets.apis,
+            SwaggerUIStandalonePreset
+          ],
+          plugins: [
+            SwaggerUIBundle.plugins.DownloadUrl
+          ],
+          layout: "StandaloneLayout"
+        })
+        window.ui = ui
+      }
+    </script>
+  </body>
+</html>

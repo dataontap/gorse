@@ -1,0 +1,4 @@
+- [Dot replacement boundaries](dot-boundary.md) — fresh identities and databases, original Dot presentation; Flask notes below are historical.
+- [Autoscale startup probe](autoscale-startup-probe.md) — "build failed" with no install error usually means the container never passed the Cloud Run startup health check; keep import-time work fast.
+- [DOTM token rewards](dotm-token-rewards.md) — rewards fire off verified Stripe payment (not OXIO activation); store DOTM units not wei in NUMERIC cols; mint only via generic mint(); atomic claim tables for idempotency.
+- [Startup table-migrations are fragile](startup-table-migrations.md) — the big startup table loop is one transaction that aborts partway; add new tables/migrations as a self-contained block with its own connection.

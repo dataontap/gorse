@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Telecommunications Plan Catalog | Service Offerings</title>
+  <meta name="description" content="Browse our comprehensive telecommunications plan catalog featuring mobile data, voice, SMS, and international roaming options tailored to your connectivity needs.">
+  <!--
+    PII policy: This page renders only plan metadata (name, description, status,
+    inclusions). It does not render any subscriber PII (email, phone/MSISDN,
+    name, address). Real subscriber PII is only available via authenticated
+    channels (session-authenticated UI, ACP API key, SCIM, HMAC, MCP) and is
+    never embedded into this static HTML or fetched into it from the client.
+  -->
+
+  <!-- Open Graph tags for social sharing -->
+  <meta property="og:title" content="Telecommunications Plan Catalog">
+  <meta property="og:description" content="Discover flexible mobile plans with data, voice, SMS, and global roaming coverage.">
+  <meta property="og:type" content="website">
+  
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --primary-color: hsl(222, 47%, 11%);
+      --primary-light: hsl(221, 39%, 25%);
+      --accent-color: hsl(217, 91%, 60%);
+      --accent-light: hsl(217, 91%, 95%);
+      --success-color: hsl(142, 76%, 36%);
+      --warning-color: hsl(38, 92%, 50%);
+      --danger-color: hsl(0, 84%, 60%);
+      --gray-50: hsl(210, 20%, 98%);
+      --gray-100: hsl(220, 14%, 96%);
+      --gray-200: hsl(220, 13%, 91%);
+      --gray-300: hsl(216, 12%, 84%);
+      --gray-600: hsl(215, 16%, 47%);
+      --gray-700: hsl(215, 19%, 35%);
+      --gray-900: hsl(222, 47%, 11%);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', sans-serif;
+      background: linear-gradient(135deg, var(--gray-50) 0%, var(--accent-light) 100%);
+      color: var(--gray-900);
+      line-height: 1.6;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .header {
+      text-align: center;
+      padding: 40px 20px;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+      margin-bottom: 40px;
+    }
+
+    .header h1 {
+      font-size: 2.5rem;
+      color: var(--primary-color);
+      margin-bottom: 12px;
+      font-weight: 700;
+    }
+
+    .header p {
+      font-size: 1.1rem;
+      color: var(--gray-600);
+      max-width: 700px;
+      margin: 0 auto;
+    }
+
+    .filters {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 30px;
+      box-shadow: 0 2px 4px rgb(0 0 0 / 0.05);
+      display: flex;
+      gap: 15px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .filter-group label {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--gray-700);
+    }
+
+    .filter-group select,
+    .filter-group input {
+      padding: 8px 12px;
+      border: 1px solid var(--gray-300);
+      border-radius: 6px;
+      font-size: 0.875rem;
+      min-width: 150px;
+    }
+
+    .filter-group select:focus,
+    .filter-group input:focus {
+      outline: none;
+      border-color: var(--accent-color);
+      box-shadow: 0 0 0 3px var(--accent-light);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+
+    .stat-card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 4px rgb(0 0 0 / 0.05);
+      text-align: center;
+    }
+
+    .stat-card .stat-value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent-color);
+      margin-bottom: 5px;
+    }
+
+    .stat-card .stat-label {
+      font-size: 0.875rem;
+      color: var(--gray-600);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .plans-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+      gap: 30px;
+      margin-bottom: 40px;
+    }
+
+    .plan-card {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+      overflow: hidden;
+      transition: all 0.3s ease;
+      border: 2px solid transparent;
+    }
+
+    .plan-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+      border-color: var(--accent-color);
+    }
+
+    .plan-header {
+      background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-light) 100%);
+      color: white;
+      padding: 24px;
+    }
+
+    .plan-header h3 {
+      font-size: 1.5rem;
+      margin-bottom: 8px;
+    }
+
+    .plan-header .plan-description {
+      font-size: 0.875rem;
+      opacity: 0.9;
+      line-height: 1.5;
+    }
+
+    .plan-body {
+      padding: 24px;
+    }
+
+    .plan-section {
+      margin-bottom: 20px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--gray-200);
+    }
+
+    .plan-section:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .plan-section h4 {
+      font-size: 0.875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--gray-600);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .plan-feature {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      font-size: 0.9rem;
+    }
+
+    .plan-feature .label {
+      color: var(--gray-600);
+    }
+
+    .plan-feature .value {
+      font-weight: 600;
+      color: var(--gray-900);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .badge-primary {
+      background: var(--accent-light);
+      color: var(--accent-color);
+    }
+
+    .badge-success {
+      background: hsl(142, 76%, 95%);
+      color: var(--success-color);
+    }
+
+    .badge-warning {
+      background: hsl(38, 92%, 95%);
+      color: var(--warning-color);
+    }
+
+    .badge-secondary {
+      background: var(--gray-100);
+      color: var(--gray-700);
+    }
+
+    .price-tag {
+      background: var(--accent-light);
+      padding: 16px;
+      border-radius: 12px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .price-tag .currency {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--accent-color);
+    }
+
+    .price-tag .period {
+      font-size: 0.875rem;
+      color: var(--gray-600);
+      margin-left: 4px;
+    }
+
+    .data-blocks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .data-block {
+      background: var(--gray-100);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--gray-700);
+    }
+
+    .countries-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .country-badge {
+      background: var(--gray-100);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      color: var(--gray-700);
+    }
+
+    .loading {
+      text-align: center;
+      padding: 60px 20px;
+      font-size: 1.2rem;
+      color: var(--gray-600);
+    }
+
+    .error {
+      background: hsl(0, 84%, 95%);
+      color: var(--danger-color);
+      padding: 20px;
+      border-radius: 12px;
+      text-align: center;
+      margin: 40px 0;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--gray-600);
+    }
+
+    .empty-state svg {
+      width: 100px;
+      height: 100px;
+      margin-bottom: 20px;
+      opacity: 0.3;
+    }
+
+    .icon {
+      width: 16px;
+      height: 16px;
+      vertical-align: middle;
+    }
+
+    @media (max-width: 768px) {
+      .header h1 {
+        font-size: 1.8rem;
+      }
+
+      .plans-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .filters {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .filter-group select,
+      .filter-group input {
+        width: 100%;
+      }
+    }
+
+    .refresh-btn {
+      background: var(--accent-color);
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-left: auto;
+    }
+
+    .refresh-btn:hover {
+      background: var(--primary-light);
+      transform: translateY(-2px);
+    }
+
+    .refresh-btn:active {
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📱 Telecommunications Plan Catalog</h1>
+      <p>Discover flexible mobile plans with data, voice, SMS, and global roaming coverage tailored to your connectivity needs</p>
+    </div>
+
+    <div class="stats" id="stats">
+      <div class="stat-card">
+        <div class="stat-value" id="total-plans">0</div>
+        <div class="stat-label">Total Plans</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="active-plans">0</div>
+        <div class="stat-label">Active Plans</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="countries-covered">0</div>
+        <div class="stat-label">Countries Covered</div>
+      </div>
+    </div>
+
+    <div class="filters">
+      <div class="filter-group">
+        <label for="filter-status">Status</label>
+        <select id="filter-status">
+          <option value="all">All Plans</option>
+          <option value="active">Active Only</option>
+          <option value="inactive">Inactive Only</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="filter-country">Country</label>
+        <select id="filter-country">
+          <option value="all">All Countries</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="filter-search">Search</label>
+        <input type="text" id="filter-search" placeholder="Search plans...">
+      </div>
+
+      <button class="refresh-btn" onclick="loadPlans()">🔄 Refresh</button>
+    </div>
+
+    <div id="plans-container">
+      <div class="loading">Loading plans...</div>
+    </div>
+  </div>
+
+  <script>
+    let allPlans = [];
+
+    async function loadPlans() {
+      const container = document.getElementById('plans-container');
+      container.innerHTML = '<div class="loading">Loading plans...</div>';
+
+      try {
+        const response = await fetch('/api/plans');
+        
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        allPlans = await response.json();
+        console.log('Loaded plans:', allPlans);
+
+        updateStats(allPlans);
+        updateCountryFilter(allPlans);
+        displayPlans(allPlans);
+      } catch (error) {
+        console.error('Error loading plans:', error);
+        container.innerHTML = `
+          <div class="error">
+            <h3>⚠️ Error Loading Plans</h3>
+            <p>${error.message}</p>
+            <p style="margin-top: 10px; font-size: 0.875rem;">Please ensure the server is running and try refreshing the page.</p>
+          </div>
+        `;
+      }
+    }
+
+    function updateStats(plans) {
+      const activePlans = plans.filter(p => p.deploymentStatus === 'active');
+
+      const uniqueCountries = new Set();
+      plans.forEach(plan => {
+        if (plan.country) uniqueCountries.add(plan.country);
+        if (plan.enableRoaming && plan.selectedRoamingCountries) {
+          plan.selectedRoamingCountries.forEach(c => uniqueCountries.add(c));
+        }
+      });
+
+      document.getElementById('total-plans').textContent = plans.length;
+      document.getElementById('active-plans').textContent = activePlans.length;
+      document.getElementById('countries-covered').textContent = uniqueCountries.size;
+    }
+
+    function updateCountryFilter(plans) {
+      const countries = new Set();
+      plans.forEach(plan => {
+        if (plan.country) countries.add(plan.country);
+      });
+
+      const select = document.getElementById('filter-country');
+      const currentValue = select.value;
+      
+      select.innerHTML = '<option value="all">All Countries</option>';
+      [...countries].sort().forEach(country => {
+        const option = document.createElement('option');
+        option.value = country;
+        option.textContent = country;
+        select.appendChild(option);
+      });
+
+      if (currentValue && [...countries].includes(currentValue)) {
+        select.value = currentValue;
+      }
+    }
+
+    function filterPlans() {
+      const statusFilter = document.getElementById('filter-status').value;
+      const countryFilter = document.getElementById('filter-country').value;
+      const searchTerm = document.getElementById('filter-search').value.toLowerCase();
+
+      let filtered = allPlans;
+
+      if (statusFilter !== 'all') {
+        filtered = filtered.filter(p => {
+          if (statusFilter === 'active') return p.deploymentStatus === 'active';
+          if (statusFilter === 'inactive') return p.deploymentStatus !== 'active';
+          return true;
+        });
+      }
+
+      if (countryFilter !== 'all') {
+        filtered = filtered.filter(p => p.country === countryFilter);
+      }
+
+      if (searchTerm) {
+        filtered = filtered.filter(p => 
+          (p.name || '').toLowerCase().includes(searchTerm) ||
+          (p.description || '').toLowerCase().includes(searchTerm) ||
+          (p.externalSku || '').toLowerCase().includes(searchTerm)
+        );
+      }
+
+      displayPlans(filtered);
+    }
+
+    function displayPlans(plans) {
+      const container = document.getElementById('plans-container');
+
+      if (plans.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <h3 style="font-size: 1.5rem; margin-bottom: 10px;">No Plans Found</h3>
+            <p>Try adjusting your filters or create a new plan to get started.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `<div class="plans-grid"></div>`;
+      const grid = container.querySelector('.plans-grid');
+
+      plans.forEach(plan => {
+        const card = createPlanCard(plan);
+        grid.appendChild(card);
+      });
+    }
+
+    function createPlanCard(plan) {
+      const card = document.createElement('div');
+      card.className = 'plan-card';
+
+      const dataBlocks = plan.dataBlocks || [];
+      const totalData = dataBlocks.reduce((sum, block) => sum + (parseFloat(block.amount) || 0), 0);
+      const dataUnit = dataBlocks[0]?.unit || 'GB';
+
+      const roamingCountries = plan.enableRoaming && plan.selectedRoamingCountries ? plan.selectedRoamingCountries : [];
+      
+      card.innerHTML = `
+        <div class="plan-header">
+          <h3>${plan.name || 'Unnamed Plan'}</h3>
+          <p class="plan-description">${plan.description || 'No description provided'}</p>
+        </div>
+        <div class="plan-body">
+          <div class="price-tag" style="font-size: 0.85rem; color: var(--gray-700);">
+            Pricing is available via the authenticated catalog API and MCP server.
+          </div>
+
+          <div class="plan-section">
+            <h4>📊 Plan Details</h4>
+            <div class="plan-feature">
+              <span class="label">Status</span>
+              <span class="badge ${plan.deploymentStatus === 'active' ? 'badge-success' : 'badge-secondary'}">
+                ${plan.deploymentStatus || 'draft'}
+              </span>
+            </div>
+            <div class="plan-feature">
+              <span class="label">Class</span>
+              <span class="value">${plan.class || 'Standard'}</span>
+            </div>
+            ${plan.eligibility ? `
+              <div class="plan-feature">
+                <span class="label">Eligibility</span>
+                <span class="value">${plan.eligibility}</span>
+              </div>
+            ` : ''}
+            ${plan.duration ? `
+              <div class="plan-feature">
+                <span class="label">Duration</span>
+                <span class="value">${plan.duration} days</span>
+              </div>
+            ` : ''}
+          </div>
+
+          ${dataBlocks.length > 0 ? `
+            <div class="plan-section">
+              <h4>📶 Data Allowances</h4>
+              <div class="plan-feature">
+                <span class="label">Total Data</span>
+                <span class="value">${totalData} ${dataUnit}</span>
+              </div>
+              <div class="data-blocks">
+                ${dataBlocks.map(block => `
+                  <div class="data-block">
+                    ${block.amount} ${block.unit}
+                    ${block.trafficLabel ? `(${block.trafficLabel})` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          ${plan.voiceType || plan.smsType ? `
+            <div class="plan-section">
+              <h4>📞 Voice & Messaging</h4>
+              ${plan.voiceType ? `
+                <div class="plan-feature">
+                  <span class="label">Voice</span>
+                  <span class="badge badge-primary">${plan.voiceType}</span>
+                </div>
+              ` : ''}
+              ${plan.smsType ? `
+                <div class="plan-feature">
+                  <span class="label">SMS</span>
+                  <span class="badge badge-primary">${plan.smsType}</span>
+                </div>
+              ` : ''}
+              ${plan.enableIdd ? `
+                <div class="plan-feature">
+                  <span class="label">IDD</span>
+                  <span class="badge badge-success">Enabled</span>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          ${plan.country || plan.enableRoaming ? `
+            <div class="plan-section">
+              <h4>🌍 Coverage</h4>
+              ${plan.country ? `
+                <div class="plan-feature">
+                  <span class="label">Home Country</span>
+                  <span class="badge badge-primary">${plan.country}</span>
+                </div>
+              ` : ''}
+              ${plan.enableRoaming ? `
+                <div class="plan-feature">
+                  <span class="label">Roaming</span>
+                  <span class="badge badge-success">Enabled (${plan.roamingType || 'N/A'})</span>
+                </div>
+                ${roamingCountries.length > 0 ? `
+                  <div class="countries-list">
+                    ${roamingCountries.slice(0, 5).map(country => 
+                      `<span class="country-badge">${country}</span>`
+                    ).join('')}
+                    ${roamingCountries.length > 5 ? 
+                      `<span class="country-badge">+${roamingCountries.length - 5} more</span>` 
+                      : ''}
+                  </div>
+                ` : ''}
+              ` : ''}
+            </div>
+          ` : ''}
+
+          ${plan.externalSku ? `
+            <div class="plan-section">
+              <h4>🏷️ Product Info</h4>
+              <div class="plan-feature">
+                <span class="label">SKU</span>
+                <span class="value">${plan.externalSku}</span>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+
+      return card;
+    }
+
+    // Event listeners for filters
+    document.getElementById('filter-status').addEventListener('change', filterPlans);
+    document.getElementById('filter-country').addEventListener('change', filterPlans);
+    document.getElementById('filter-search').addEventListener('input', filterPlans);
+
+    // Load plans on page load
+    loadPlans();
+
+    // Auto-refresh every 30 seconds
+    setInterval(loadPlans, 30000);
+  </script>
+</body>
+</html>

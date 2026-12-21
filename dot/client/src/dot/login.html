@@ -1,0 +1,62 @@
+    <div class="container-fluid d-flex align-items-center justify-content-center min-vh-100">
+        <div class="row justify-content-center w-100">
+            <div class="col-md-6 col-lg-5">
+                <div class="card signup-card" style="background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.2);">
+                    <div class="card-body">
+                        <h2 class="text-center mb-4" style="display: flex; align-items: center; justify-content: center; flex-direction: column;">
+                            <span style="display: flex; align-items: center; margin-bottom: 5px;">
+                                <span class="pulsating-dot"></span>Network Access
+                            </span>
+                        </h2>
+
+                        <div class="mb-4 d-flex justify-content-center">
+                            <button id="google-signin" class="btn btn-outline-primary w-100 d-flex align-items-center justify-content-center">
+                                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google logo" width="18" height="18" class="me-2">
+                                <span>Continue with Google</span>
+                            </button>
+                        </div>
+
+                        <div class="divider mb-4">
+                            <span></span>
+                        </div>
+
+                        <div id="auth-error" class="alert alert-danger" style="display: none;">
+                            <div id="error-message"></div>
+                            <div id="forgot-password-section" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.3);">
+                                <p style="margin-bottom: 10px; font-size: 14px;">Forgot your password? Request a secure login link for your account.</p>
+                                <div class="mb-2" style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
+                                    <input type="email" class="form-control form-control-sm" id="reset-email" placeholder="Enter email for magic link" style="width: 100%; max-width: 350px; border-radius: 20px; text-align: center;">
+                                    <button class="btn btn-outline-light btn-sm" type="button" id="send-magic-link-btn" style="width: 100%; max-width: 350px; border-radius: 25px; padding: 8px 16px;">Send Login Link</button>
+                                </div>
+                                <div id="reset-status" style="font-size: 12px; margin-top: 5px;"></div>
+                            </div>
+                        </div>
+
+                        <form method="post" id="login-form">
+                            <div class="mb-3">
+                                <label for="email" class="form-label">Email Address</label>
+                                <input type="email" class="form-control" id="email"
+                                       autocomplete="email" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="password" class="form-label">Password</label>
+                                <input type="password" class="form-control" id="password"
+                                       autocomplete="current-password" required>
+                            </div>
+
+                            <div class="d-grid d-flex justify-content-center">
+                                <button type="submit" class="btn btn-primary btn-lg d-flex align-items-center justify-content-center">Log In</button>
+                            </div>
+                        <div id="clerk-captcha"></div></form>
+
+                        <div class="mt-4 text-center">
+                            Don't have an account? <a href="/signup" class="signin-link">Sign Up</a>
+                        </div>
+
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>

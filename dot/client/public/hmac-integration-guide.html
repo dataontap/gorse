@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!--
+    PII policy: All values shown in this guide (operator codes, sample IDs,
+    timestamps, device model strings) are non-resolvable placeholders. This
+    page contains no subscriber PII (email, phone/MSISDN, name, address).
+    Real subscriber PII is only ever returned through authenticated channels
+    (session-authenticated UI, ACP API key, SCIM, HMAC-signed callbacks, MCP).
+  -->
+  <title>HMAC Authentication Integration Guide - ServiceFlowWizard WNOC</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      background: #f5f5f5;
+      padding: 2rem;
+    }
+    
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: white;
+      padding: 3rem;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    h1 {
+      color: #2563eb;
+      margin-bottom: 0.5rem;
+      font-size: 2rem;
+    }
+    
+    .subtitle {
+      color: #64748b;
+      margin-bottom: 2rem;
+      font-size: 1.1rem;
+    }
+    
+    h2 {
+      color: #1e40af;
+      margin-top: 2.5rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    
+    h3 {
+      color: #334155;
+      margin-top: 1.5rem;
+      margin-bottom: 0.75rem;
+    }
+    
+    .alert {
+      background: #fef3c7;
+      border-left: 4px solid #f59e0b;
+      padding: 1rem;
+      margin: 1.5rem 0;
+      border-radius: 4px;
+    }
+    
+    .alert-success {
+      background: #d1fae5;
+      border-left-color: #10b981;
+    }
+    
+    .alert-danger {
+      background: #fee2e2;
+      border-left-color: #ef4444;
+    }
+    
+    code {
+      background: #f1f5f9;
+      padding: 0.2rem 0.4rem;
+      border-radius: 3px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.9em;
+    }
+    
+    pre {
+      background: #1e293b;
+      color: #e2e8f0;
+      padding: 1.5rem;
+      border-radius: 6px;
+      overflow-x: auto;
+      margin: 1rem 0;
+    }
+    
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+    }
+    
+    .endpoint {
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      padding: 1rem;
+      border-radius: 6px;
+      margin: 1rem 0;
+      font-family: monospace;
+    }
+    
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+    }
+    
+    th, td {
+      padding: 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    
+    th {
+      background: #f8fafc;
+      font-weight: 600;
+      color: #475569;
+    }
+    
+    .step {
+      background: #f8fafc;
+      padding: 1rem;
+      margin: 1rem 0;
+      border-left: 3px solid #3b82f6;
+      border-radius: 4px;
+    }
+    
+    .step-number {
+      display: inline-block;
+      background: #3b82f6;
+      color: white;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      text-align: center;
+      line-height: 24px;
+      margin-right: 0.5rem;
+      font-size: 0.9rem;
+      font-weight: bold;
+    }
+    
+    ul, ol {
+      margin-left: 2rem;
+      margin-bottom: 1rem;
+    }
+    
+    li {
+      margin-bottom: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔐 HMAC Authentication Integration Guide</h1>
+    <p class="subtitle">ServiceFlowWizard Wireless Network Operations Center (WNOC) - Sensor Stream API</p>
+
+    <div class="alert">
+      <strong>⚠️ Security Notice:</strong> This guide contains sensitive authentication information. Keep your API credentials secure and never commit them to version control or share them publicly.
+    </div>
+
+    <h2>📋 Overview</h2>
+    <p>The WNOC Sensor Stream API uses HMAC-SHA256 authentication to ensure data integrity and authenticity. Each request must include a cryptographic signature calculated using your API credentials.</p>
+
+    <h2>🔑 Authentication Credentials</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Credential</th>
+          <th>Format</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>API Key</strong></td>
+          <td><code>ak_&lt;64 hex chars&gt;</code></td>
+          <td>Public identifier included in request headers</td>
+        </tr>
+        <tr>
+          <td><strong>API Secret</strong></td>
+          <td><code>sk_&lt;96 hex chars&gt;</code></td>
+          <td>Private key used for signature generation (never transmitted)</td>
+        </tr>
+        <tr>
+          <td><strong>Data Source ID</strong></td>
+          <td>UUID format</td>
+          <td>Unique identifier for your sensor stream</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>🌐 Ingestion Endpoint</h2>
+    <div class="endpoint">
+      <strong>POST</strong> https://service-flow-wizard.replit.app/api/data-sources/<strong>{DATA_SOURCE_ID}</strong>/ingest
+    </div>
+
+    <div class="alert alert-danger">
+      <strong>🔒 HTTPS Required:</strong> You MUST use HTTPS. HTTP requests will receive 301 redirects which break HMAC signature verification.
+    </div>
+
+    <h2>📝 Required HTTP Headers</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Header</th>
+          <th>Format</th>
+          <th>Example</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>Authorization</code></td>
+          <td><code>HMAC-SHA256 &lt;API_KEY&gt;:&lt;SIGNATURE&gt;</code></td>
+          <td><code>HMAC-SHA256 ak_abc123...:def456...</code></td>
+        </tr>
+        <tr>
+          <td><code>X-Timestamp</code></td>
+          <td>Unix timestamp (seconds/ms/μs/ns)</td>
+          <td><code>1730055003</code> or <code>1730055003123</code></td>
+        </tr>
+        <tr>
+          <td><code>X-Nonce</code></td>
+          <td>Unique random string (min 16 chars)</td>
+          <td><code>a1b2c3d4e5f6g7h8i9j0</code></td>
+        </tr>
+        <tr>
+          <td><code>Content-Type</code></td>
+          <td><code>application/json</code></td>
+          <td><code>application/json</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>🔐 HMAC Signature Calculation</h2>
+
+    <h3>Canonical String Format</h3>
+    <p>The signature is calculated over a <strong>canonical string</strong> composed of five fields, each separated by a <strong>newline character (<code>\n</code>)</strong>:</p>
+
+    <div class="step">
+      <span class="step-number">1</span>
+      <strong>HTTP Method</strong> (uppercase)<br>
+      <code>POST</code>
+    </div>
+
+    <div class="step">
+      <span class="step-number">2</span>
+      <strong>Full Request Path</strong> (including query string if any)<br>
+      <code>/api/data-sources/1cc46b73-8bad-4bbe-bb43-1c99c5a379c2/ingest</code>
+    </div>
+
+    <div class="step">
+      <span class="step-number">3</span>
+      <strong>Timestamp</strong> (same value sent in <code>X-Timestamp</code> header)<br>
+      <code>1730055003</code>
+    </div>
+
+    <div class="step">
+      <span class="step-number">4</span>
+      <strong>Nonce</strong> (same value sent in <code>X-Nonce</code> header)<br>
+      <code>a1b2c3d4e5f6g7h8i9j0</code>
+    </div>
+
+    <div class="step">
+      <span class="step-number">5</span>
+      <strong>Body Hash</strong> (MD5 hex digest of JSON body, or empty string if no body)<br>
+      <code>5d41402abc4b2a76b9719d911017c592</code>
+    </div>
+
+    <h3>Complete Canonical String</h3>
+    <pre><code>POST
+/api/data-sources/1cc46b73-8bad-4bbe-bb43-1c99c5a379c2/ingest
+1730055003
+a1b2c3d4e5f6g7h8i9j0
+5d41402abc4b2a76b9719d911017c592</code></pre>
+
+    <div class="alert">
+      <strong>Important:</strong> Each field is separated by exactly one newline character (<code>\n</code>). No spaces, commas, or other delimiters.
+    </div>
+
+    <h3>Signature Algorithm</h3>
+    <ol>
+      <li>Build the canonical string as shown above</li>
+      <li>Calculate HMAC-SHA256 using your <strong>API Secret</strong> as the key</li>
+      <li>Convert the result to lowercase hexadecimal format</li>
+    </ol>
+
+    <h2>💻 Implementation Examples</h2>
+
+    <h3>Python Example</h3>
+    <pre><code>import hmac
+import hashlib
+import json
+import time
+import secrets
+
+# Your credentials (from environment variables)
+API_KEY = "ak_04e2fd79a623089e745c7fa2bbd5c593cbc5b7b4eae2b1d891c56e819f6fd23a"
+API_SECRET = "sk_your_secret_key_here"
+DATA_SOURCE_ID = "1cc46b73-8bad-4bbe-bb43-1c99c5a379c2"
+
+# Request components
+method = "POST"
+path = f"/api/data-sources/{DATA_SOURCE_ID}/ingest"
+timestamp = str(int(time.time()))
+nonce = secrets.token_hex(16)
+
+# Request body with ISP data
+body = {
+    "deviceId": "mobile-001",
+    "timestamp": int(time.time() * 1000),
+    "latitude": 37.7749,
+    "longitude": -122.4194,
+    "networkType": "5G",  # Connection Type (WiFi, 4G, 5G, Unknown)
+    "networkOperator": "AT&T",  # Internet Provider/ISP
+    "networkOperatorCode": "310410",  # MCC+MNC code
+    "signalStrength": -75,
+    "downloadSpeed": 125.5,
+    "uploadSpeed": 42.3,
+    "latency": 18,
+    "accelerometer": {"x": 0.1, "y": 0.2, "z": 9.8}
+}
+body_json = json.dumps(body, separators=(',', ':'))
+
+# Calculate body hash (MD5)
+body_hash = hashlib.md5(body_json.encode()).hexdigest()
+
+# Build canonical string
+canonical_string = f"{method}\n{path}\n{timestamp}\n{nonce}\n{body_hash}"
+
+# Calculate HMAC-SHA256 signature
+signature = hmac.new(
+    API_SECRET.encode(),
+    canonical_string.encode(),
+    hashlib.sha256
+).hexdigest()
+
+# Construct Authorization header
+auth_header = f"HMAC-SHA256 {API_KEY}:{signature}"
+
+# Make the request
+import requests
+response = requests.post(
+    f"https://service-flow-wizard.replit.app{path}",
+    headers={
+        "Authorization": auth_header,
+        "X-Timestamp": timestamp,
+        "X-Nonce": nonce,
+        "Content-Type": "application/json"
+    },
+    json=body
+)
+
+print(f"Status: {response.status_code}")
+print(f"Response: {response.json()}")
+</code></pre>
+
+    <h3>JavaScript/Node.js Example</h3>
+    <pre><code>const crypto = require('crypto');
+const fetch = require('node-fetch');
+
+// Your credentials (from environment variables)
+const API_KEY = "ak_04e2fd79a623089e745c7fa2bbd5c593cbc5b7b4eae2b1d891c56e819f6fd23a";
+const API_SECRET = "sk_your_secret_key_here";
+const DATA_SOURCE_ID = "1cc46b73-8bad-4bbe-bb43-1c99c5a379c2";
+
+// Request components
+const method = "POST";
+const path = `/api/data-sources/${DATA_SOURCE_ID}/ingest`;
+const timestamp = Math.floor(Date.now() / 1000).toString();
+const nonce = crypto.randomBytes(16).toString('hex');
+
+// Request body with ISP data
+const body = {
+    deviceId: "mobile-001",
+    timestamp: Date.now(),
+    latitude: 37.7749,
+    longitude: -122.4194,
+    networkType: "WiFi",  // Connection Type (WiFi, 4G, 5G, Unknown)
+    networkOperator: "Bell Canada",  // Internet Provider/ISP
+    networkOperatorCode: "302610",  // MCC+MNC code (Bell Canada)
+    signalStrength: -68,
+    downloadSpeed: 158.2,
+    uploadSpeed: 55.1,
+    latency: 15,
+    accelerometer: { x: 0.1, y: 0.2, z: 9.8 }
+};
+const bodyJson = JSON.stringify(body);
+
+// Calculate body hash (MD5)
+const bodyHash = crypto.createHash('md5').update(bodyJson).digest('hex');
+
+// Build canonical string
+const canonicalString = `${method}\n${path}\n${timestamp}\n${nonce}\n${bodyHash}`;
+
+// Calculate HMAC-SHA256 signature
+const signature = crypto
+    .createHmac('sha256', API_SECRET)
+    .update(canonicalString)
+    .digest('hex');
+
+// Construct Authorization header
+const authHeader = `HMAC-SHA256 ${API_KEY}:${signature}`;
+
+// Make the request
+fetch(`https://service-flow-wizard.replit.app${path}`, {
+    method: 'POST',
+    headers: {
+        'Authorization': authHeader,
+        'X-Timestamp': timestamp,
+        'X-Nonce': nonce,
+        'Content-Type': 'application/json'
+    },
+    body: bodyJson
+})
+.then(res => res.json())
+.then(data => console.log('Response:', data))
+.catch(err => console.error('Error:', err));
+</code></pre>
+
+    <h3>Java Example</h3>
+    <pre><code>import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.security.MessageDigest;
+import java.util.Base64;
+import java.nio.charset.StandardCharsets;
+
+public class WNOCClient {
+    private static final String API_KEY = "ak_04e2fd79a623089e745c7fa2bbd5c593cbc5b7b4eae2b1d891c56e819f6fd23a";
+    private static final String API_SECRET = "sk_your_secret_key_here";
+    private static final String DATA_SOURCE_ID = "1cc46b73-8bad-4bbe-bb43-1c99c5a379c2";
+    
+    public static String calculateSignature(String method, String path, 
+                                           String timestamp, String nonce, 
+                                           String body) throws Exception {
+        // Calculate body hash (MD5)
+        MessageDigest md5 = MessageDigest.getInstance("MD5");
+        byte[] bodyHashBytes = md5.digest(body.getBytes(StandardCharsets.UTF_8));
+        String bodyHash = bytesToHex(bodyHashBytes);
+        
+        // Build canonical string
+        String canonicalString = String.format("%s\n%s\n%s\n%s\n%s",
+            method, path, timestamp, nonce, bodyHash);
+        
+        // Calculate HMAC-SHA256
+        Mac hmac = Mac.getInstance("HmacSHA256");
+        SecretKeySpec secretKey = new SecretKeySpec(
+            API_SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        hmac.init(secretKey);
+        byte[] signatureBytes = hmac.doFinal(
+            canonicalString.getBytes(StandardCharsets.UTF_8));
+        
+        return bytesToHex(signatureBytes);
+    }
+    
+    private static String bytesToHex(byte[] bytes) {
+        StringBuilder result = new StringBuilder();
+        for (byte b : bytes) {
+            result.append(String.format("%02x", b));
+        }
+        return result.toString();
+    }
+}
+</code></pre>
+
+    <h2>🧪 Testing & Debugging</h2>
+
+    <h3>Common Issues</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Error</th>
+          <th>Possible Cause</th>
+          <th>Solution</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>Invalid signature</code></td>
+          <td>Canonical string mismatch</td>
+          <td>Verify field order, delimiters, and body hash calculation</td>
+        </tr>
+        <tr>
+          <td><code>Invalid API key</code></td>
+          <td>Wrong API key or format</td>
+          <td>Check API key format: <code>ak_&lt;64 hex chars&gt;</code></td>
+        </tr>
+        <tr>
+          <td><code>Data source not found</code></td>
+          <td>Wrong Data Source ID in URL</td>
+          <td>Verify correct UUID in request path</td>
+        </tr>
+        <tr>
+          <td><code>Missing authentication headers</code></td>
+          <td>Required headers not included</td>
+          <td>Ensure Authorization, X-Timestamp, X-Nonce all present</td>
+        </tr>
+        <tr>
+          <td>301 Redirect</td>
+          <td>Using HTTP instead of HTTPS</td>
+          <td>Change URL to use <code>https://</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>Signature Debugging Checklist</h3>
+    <ol>
+      <li>✓ HTTP method is uppercase (POST, not post)</li>
+      <li>✓ Path matches exactly (including /api/data-sources/...)</li>
+      <li>✓ Timestamp in X-Timestamp header matches timestamp in canonical string</li>
+      <li>✓ Nonce in X-Nonce header matches nonce in canonical string</li>
+      <li>✓ Body hash is MD5 hex digest of exact JSON sent (no whitespace changes)</li>
+      <li>✓ Fields separated by newline (\n), not comma or space</li>
+      <li>✓ HMAC-SHA256 signature is lowercase hex</li>
+      <li>✓ Using API Secret (sk_...) for signing, not API Key</li>
+    </ol>
+
+    <h2>🔒 Security Best Practices</h2>
+    <ul>
+      <li><strong>Never log or transmit your API Secret</strong> - It should only be used for signature calculation</li>
+      <li><strong>Use HTTPS exclusively</strong> - HTTP exposes data and breaks authentication</li>
+      <li><strong>Generate unique nonces</strong> - Use cryptographically secure random values (minimum 16 characters)</li>
+      <li><strong>Store credentials in environment variables</strong> - Never hardcode in source code</li>
+      <li><strong>Rotate credentials periodically</strong> - Contact support for credential rotation</li>
+      <li><strong>Timestamp validation</strong> - Server accepts requests within 5-minute window (currently disabled for testing)</li>
+      <li><strong>Nonce replay protection</strong> - Each nonce can only be used once within 5 minutes</li>
+    </ul>
+
+    <h2>📡 ISP & Network Provider Analytics</h2>
+    <p>Capturing <strong>Internet Service Provider (ISP)</strong> and <strong>Network Operator</strong> data is critical for comprehensive wireless network analytics. This data enables:</p>
+    
+    <ul>
+      <li><strong>Network Performance Analysis</strong> - Compare quality metrics across different carriers (AT&T, Verizon, T-Mobile, etc.)</li>
+      <li><strong>Coverage Mapping</strong> - Identify network dead zones and coverage gaps by provider</li>
+      <li><strong>Service Quality Benchmarking</strong> - Measure latency, throughput, and reliability per ISP</li>
+      <li><strong>Roaming Behavior</strong> - Track when devices switch between home and partner networks</li>
+      <li><strong>Carrier Performance Analysis</strong> - Analyze which carriers provide best signal quality and reliability</li>
+      <li><strong>Network Technology Distribution</strong> - Monitor 4G vs 5G adoption rates by provider</li>
+    </ul>
+
+    <div class="alert">
+      <strong>📊 Analytics Insight:</strong> ISP data combined with location tracking reveals regional carrier performance patterns, helping optimize network selection and identify opportunities for carrier partnerships.
+    </div>
+
+    <h2>📊 Request Payload Schema</h2>
+    <pre><code>{
+  "deviceId": "string",           // Required: Unique device identifier
+  "timestamp": number,            // Required: Data collection timestamp (Unix ms)
+  
+  // Location data
+  "latitude": number,             // Optional: GPS latitude (-90 to 90)
+  "longitude": number,            // Optional: GPS longitude (-180 to 180)
+  "altitude": number,             // Optional: Altitude in meters
+  "accuracy": number,             // Optional: GPS accuracy in meters
+  
+  // Sensor data
+  "accelerometer": {              // Optional: Acceleration (m/s²)
+    "x": number,
+    "y": number,
+    "z": number
+  },
+  "magnetometer": {               // Optional: Magnetic field (μT)
+    "x": number,
+    "y": number,
+    "z": number
+  },
+  "orientation": {                // Optional: Device orientation (degrees)
+    "alpha": number,              // Rotation around Z-axis (0-360)
+    "beta": number,               // Rotation around X-axis (-180 to 180)
+    "gamma": number               // Rotation around Y-axis (-90 to 90)
+  },
+  "lightLevel": number,           // Optional: Ambient light (lux)
+  "airPressure": number,          // Optional: Atmospheric pressure (hPa)
+  
+  // Network & ISP data (CRITICAL FOR CARRIER ANALYTICS)
+  "networkType": "string",        // Optional: ⭐ Connection Type (WiFi, 4G, 5G, LTE, 3G, Unknown)
+  "networkOperator": "string",    // Optional: ⭐ Internet Provider/ISP (e.g., "AT&T", "Verizon", "Bell Canada")
+  "networkOperatorCode": "string",// Optional: MCC+MNC code (e.g., "310410" for AT&T, "302610" for Bell)
+  "isRoaming": boolean,           // Optional: Whether device is roaming on partner network
+  "signalStrength": number,       // Optional: Signal strength in dBm (typically -50 to -120)
+  "signalQuality": number,        // Optional: Signal quality percentage (0-100)
+  "cellId": "string",             // Optional: Cell tower identifier for precise location
+  "downloadSpeed": number,        // Optional: Download speed in Mbps
+  "uploadSpeed": number,          // Optional: Upload speed in Mbps
+  "latency": number,              // Optional: Network latency/ping in milliseconds
+  "jitter": number,               // Optional: Network jitter in milliseconds
+  "packetLoss": number,           // Optional: Packet loss percentage (0-100)
+  
+  // Device metadata
+  "deviceModel": "string",        // Optional: Device model (e.g., "iPhone 15 Pro", "Galaxy S24")
+  "manufacturer": "string",       // Optional: Device manufacturer (e.g., "Apple", "Samsung")
+  "osVersion": "string",          // Optional: OS version (e.g., "iOS 17.1", "Android 14")
+  "appVersion": "string",         // Optional: App version for tracking
+  "batteryLevel": number,         // Optional: Battery percentage (0-100)
+  "ipAddress": "string",          // Optional: Device IP address (public or local)
+  "userAgent": "string"           // Optional: User agent string
+}</code></pre>
+
+    <div class="alert alert-danger">
+      <strong>⚠️ Critical Field Names:</strong>
+      <ul style="margin: 0.5rem 0 0 1.5rem;">
+        <li><code>networkType</code> = Connection technology (WiFi, 4G, 5G, Unknown) - NOT "connectionType"</li>
+        <li><code>networkOperator</code> = Internet Provider/ISP name (AT&T, Verizon, Bell Canada)</li>
+      </ul>
+    </div>
+
+    <h3>🔍 ISP & Network Data Collection Guide</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>How to Collect</th>
+          <th>Example Values</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>networkType</code><br><strong>(Connection Type)</strong></td>
+          <td>iOS: <code>CTTelephonyNetworkInfo</code><br>Android: <code>TelephonyManager.getDataNetworkType()</code><br>WiFi: <code>NetworkInfo.getTypeName()</code></td>
+          <td><strong>Accepted:</strong> "WiFi", "4G", "5G", "LTE", "3G", "Unknown"<br><strong>Not:</strong> "WIFI", "wifi", "4g" (case-sensitive!)</td>
+        </tr>
+        <tr>
+          <td><code>networkOperator</code><br><strong>(Internet Provider)</strong></td>
+          <td>iOS: <code>CTCarrier.carrierName</code><br>Android: <code>TelephonyManager.getNetworkOperatorName()</code></td>
+          <td>"AT&T", "Verizon Wireless", "T-Mobile USA", "Bell Canada", "Rogers"</td>
+        </tr>
+        <tr>
+          <td><code>networkOperatorCode</code></td>
+          <td>iOS: <code>CTCarrier.mobileNetworkCode</code><br>Android: <code>TelephonyManager.getNetworkOperator()</code></td>
+          <td>"310410" (AT&T), "311480" (Verizon), "302610" (Bell Canada)</td>
+        </tr>
+        <tr>
+          <td><code>isRoaming</code></td>
+          <td>iOS: <code>CTCarrier.isRoaming</code><br>Android: <code>TelephonyManager.isNetworkRoaming()</code></td>
+          <td>true, false</td>
+        </tr>
+        <tr>
+          <td><code>signalStrength</code></td>
+          <td>iOS: <code>CoreTelephony signal bars</code><br>Android: <code>SignalStrength.getDbm()</code></td>
+          <td>-75 (dBm), -50 (excellent), -120 (poor)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="alert alert-success">
+      <strong>✅ Success Response (200 OK):</strong>
+      <pre><code>{
+  "success": true,
+  "message": "Sensor data ingested successfully",
+  "dataPointId": "uuid-here"
+}</code></pre>
+    </div>
+
+    <h2>📞 Support</h2>
+    <p>For technical support or credential rotation requests, please contact the WNOC API team.</p>
+
+    <hr style="margin: 3rem 0; border: none; border-top: 1px solid #e2e8f0;">
+    
+    <p style="text-align: center; color: #64748b; font-size: 0.9rem;">
+      ServiceFlowWizard WNOC API v1.0 • Last Updated: October 2025
+    </p>
+  </div>
+</body>
+</html>

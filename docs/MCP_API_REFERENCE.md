@@ -7,9 +7,10 @@ https://gorse.dotmobile.app/mcp
 ```
 
 ## Protocol
-**Model Context Protocol (MCP) 2024-11-05**  
+**Model Context Protocol (MCP) 2025-11-25**  
 Message Format: JSON-RPC 2.0  
-Transport: HTTP + SSE (Server-Sent Events)
+Transport: HTTP + SSE (Server-Sent Events)  
+Discovery: CIMD (Client-Initiated Message Discovery)
 
 ## Authentication
 Firebase Bearer token (optional) - enables user-specific features and auto-registration.
@@ -35,13 +36,18 @@ Server information and capabilities.
 ```json
 {
   "server": "DOTM MCP Server",
-  "version": "2.0.0",
-  "protocol_version": "2024-11-05",
+  "version": "2.1.0",
+  "protocol_version": "2025-11-25",
   "transport": "HTTP + SSE (Streamable HTTP)",
+  "discovery": {
+    "method": "cimd",
+    "endpoint": "/mcp/.well-known/mcp.json"
+  },
   "capabilities": {
     "resources": {"subscribe": false, "listChanged": true},
     "tools": {"listChanged": true},
-    "prompts": {"listChanged": false}
+    "prompts": {"listChanged": false},
+    "discovery": {"cimd": true}
   },
   "endpoints": {
     "info": "/mcp",
@@ -115,7 +121,7 @@ Initialize client connection to the MCP server.
   "id": 1,
   "method": "initialize",
   "params": {
-    "protocolVersion": "2024-11-05",
+    "protocolVersion": "2025-11-25",
     "capabilities": {},
     "clientInfo": {"name": "my-client", "version": "1.0"}
   }
@@ -128,7 +134,7 @@ Initialize client connection to the MCP server.
   "jsonrpc": "2.0",
   "id": 1,
   "result": {
-    "protocolVersion": "2024-11-05",
+    "protocolVersion": "2025-11-25",
     "capabilities": {
       "resources": {"subscribe": false, "listChanged": true},
       "tools": {"listChanged": true},
@@ -465,7 +471,7 @@ init_request = {
     "id": 1,
     "method": "initialize",
     "params": {
-        "protocolVersion": "2024-11-05",
+        "protocolVersion": "2025-11-25",
         "capabilities": {},
         "clientInfo": {"name": "python-client", "version": "1.0"}
     }
@@ -524,7 +530,7 @@ async function callMCP(method, params = {}) {
 
 // Initialize
 const initResult = await callMCP('initialize', {
-  protocolVersion: '2024-11-05',
+  protocolVersion: '2025-11-25',
   capabilities: {},
   clientInfo: { name: 'js-client', version: '1.0' }
 });
@@ -557,7 +563,7 @@ curl -X POST https://gorse.dotmobile.app/mcp/messages \
     "id": 1,
     "method": "initialize",
     "params": {
-      "protocolVersion": "2024-11-05",
+      "protocolVersion": "2025-11-25",
       "capabilities": {},
       "clientInfo": {"name": "curl-client", "version": "1.0"}
     }
@@ -642,7 +648,7 @@ Add to `claude_desktop_config.json`:
 ## Changelog
 
 ### Version 2.0.0 (November 2024)
-- Migrated to MCP 2024-11-05 specification
+- Migrated to MCP 2025-11-25 specification
 - Implemented JSON-RPC 2.0 protocol
 - Added Resources, Tools, and Prompts
 - Consolidated endpoints to /mcp structure
@@ -651,7 +657,7 @@ Add to `claude_desktop_config.json`:
 
 ---
 
-*Last Updated: November 24, 2025*  
-*Protocol Version: MCP 2024-11-05*  
-*Server Version: 2.0.0*
+*Last Updated: December 8, 2024*  
+*Protocol Version: MCP 2025-11-25*  
+*Server Version: 2.1.0*
 

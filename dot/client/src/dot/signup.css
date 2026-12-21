@@ -1,0 +1,156 @@
+
+        .dialer-pill {
+            background-color: #28a745;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s ease;
+            text-decoration: none;
+        }
+
+        .dialer-pill:hover {
+            background-color: #218838;
+            color: white;
+        }
+
+        /* Dark mode styles for better text visibility */
+        .landing-page.dark-mode .card {
+            background: rgba(40, 40, 40, 0.98) !important;
+            color: #ffffff !important;
+            border: 1px solid rgba(255, 255, 255, 0.2) !important;
+        }
+
+        .landing-page.dark-mode h2 {
+            color: #ffffff !important;
+        }
+
+        .landing-page.dark-mode .divider span {
+            color: #e0e0e0 !important;
+            font-weight: 500;
+        }
+
+        .landing-page.dark-mode .form-label {
+            color: #ffffff !important;
+        }
+
+        .landing-page.dark-mode .form-text {
+            color: #cccccc !important;
+        }
+
+        .landing-page.dark-mode .signin-link {
+            color: #66a3ff !important;
+        }
+
+        .landing-page.dark-mode .form-control {
+            background-color: rgba(60, 60, 60, 0.9) !important;
+            border-color: #555 !important;
+            color: #ffffff !important;
+        }
+
+        .landing-page.dark-mode .form-control:focus {
+            background-color: rgba(70, 70, 70, 0.95) !important;
+            border-color: #66a3ff !important;
+            color: #ffffff !important;
+        }
+
+        /* IMEI compatibility check styling */
+        .compatibility-check-btn {
+            width: 100%;
+            margin-top: 8px;
+            border-radius: 6px;
+            padding: 12px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .compatibility-check-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .compatibility-check-btn.ready {
+            background-color: rgba(0, 102, 255, 0.1);
+            border-color: #0066ff;
+            color: #0066ff;
+        }
+
+        .compatibility-check-btn.ready:hover {
+            background-color: rgba(0, 102, 255, 0.2);
+        }
+
+        .imei-input-ready {
+            border-color: #0066ff !important;
+            box-shadow: 0 0 0 2px rgba(0, 102, 255, 0.2) !important;
+        }
+
+        #signupButton.compatible {
+            background-color: #28a745 !important;
+            border-color: #28a745 !important;
+        }
+
+        #signupButton.not-compatible {
+            background-color: #ffc107 !important;
+            border-color: #ffc107 !important;
+            color: #000 !important;
+        }
+
+        .dark-mode .compatibility-check-btn {
+            background-color: rgba(60, 60, 60, 0.9) !important;
+            border-color: #555 !important;
+            color: #66a3ff !important;
+        }
+
+        .dark-mode .compatibility-check-btn.ready {
+            background-color: rgba(102, 163, 255, 0.1) !important;
+            border-color: #66a3ff !important;
+            color: #66a3ff !important;
+        }
+
+        .dark-mode .compatibility-check-btn.ready:hover {
+            background-color: rgba(102, 163, 255, 0.2) !important;
+        }
+
+        /* Auto-detect dark mode */
+        @media (prefers-color-scheme: dark) {
+            .landing-page .card {
+                background: rgba(40, 40, 40, 0.98) !important;
+                color: #ffffff !important;
+                border: 1px solid rgba(255, 255, 255, 0.2) !important;
+            }
+
+            .landing-page h2 {
+                color: #ffffff !important;
+            }
+
+            .landing-page .divider span {
+                color: #e0e0e0 !important;
+                font-weight: 500;
+            }
+
+            .landing-page .form-label {
+                color: #ffffff !important;
+            }
+
+            .landing-page .form-text {
+                color: #cccccc !important;
+            }
+
+            .landing-page .signin-link {
+                color: #66a3ff !important;
+            }
+
+            .landing-page .form-control {
+                background-color: rgba(60, 60, 60, 0.9) !important;
+                border-color: #555 !important;
+                color: #ffffff !important;
+            }
+
+            .landing-page .form-control:focus {
+                background-color: rgba(70, 70, 70, 0.95) !important;
+                border-color: #66a3ff !important;
+                color: #ffffff !important;
+            }
+        }
+    

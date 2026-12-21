@@ -1,0 +1,17 @@
+{
+  "_comment": "Known-safe values for the PII audit (scripts/pii_audit.py). Add a value here only when it is intentionally public or is documented example data. Keep this list small and reviewed.",
+  "allowed_values": [
+    "+1 647 550 0007",
+    "0xF57ab8DEE7ebE3686DB8Bf89E8aCc15E94B97A8D"
+  ],
+  "allowed_email_domains": [
+    "example.com",
+    "dotmobile.app",
+    "dotm.app",
+    "oxionetwork.com",
+    "deviceinsights.net",
+    "myshopify.com"
+  ],
+  "allowed_email_addresses": [],
+  "ignore_paths": []
+}

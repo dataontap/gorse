@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plan Configuration Technical Specification | System Integration Guide</title>
+  <meta name="description" content="Technical specification for telecommunications plan configuration and downstream system integration requirements.">
+  <!--
+    PII policy: This page documents plan-configuration field semantics only.
+    It contains no subscriber PII (email, phone/MSISDN, name, address) and
+    fetches none from the client. Real subscriber PII is only available via
+    authenticated channels (session-authenticated UI, ACP API key, SCIM,
+    HMAC, MCP).
+  -->
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --primary: hsl(222, 47%, 11%);
+      --primary-light: hsl(221, 39%, 25%);
+      --accent: hsl(217, 91%, 60%);
+      --success: hsl(142, 76%, 36%);
+      --warning: hsl(38, 92%, 50%);
+      --danger: hsl(0, 84%, 60%);
+      --gray-50: hsl(210, 20%, 98%);
+      --gray-100: hsl(220, 14%, 96%);
+      --gray-700: hsl(215, 19%, 35%);
+      --gray-900: hsl(222, 47%, 11%);
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: var(--gray-50);
+      color: var(--gray-900);
+      line-height: 1.6;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .header {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+      color: white;
+      padding: 40px;
+      border-radius: 8px 8px 0 0;
+    }
+
+    .header h1 {
+      font-size: 2rem;
+      margin-bottom: 10px;
+    }
+
+    .header .subtitle {
+      opacity: 0.9;
+      font-size: 1.1rem;
+    }
+
+    .meta-info {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      padding: 30px 40px;
+      background: var(--gray-100);
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .meta-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--gray-700);
+      font-weight: 600;
+    }
+
+    .meta-value {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--primary);
+    }
+
+    .content {
+      padding: 40px;
+    }
+
+    .section {
+      margin-bottom: 50px;
+    }
+
+    .section-header {
+      background: var(--accent);
+      color: white;
+      padding: 15px 20px;
+      border-radius: 6px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .section-header h2 {
+      font-size: 1.3rem;
+      font-weight: 600;
+    }
+
+    .section-number {
+      background: rgba(255,255,255,0.2);
+      width: 35px;
+      height: 35px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+
+    .subsection {
+      margin-bottom: 30px;
+      padding: 20px;
+      background: var(--gray-50);
+      border-left: 4px solid var(--accent);
+      border-radius: 4px;
+    }
+
+    .subsection h3 {
+      font-size: 1.1rem;
+      margin-bottom: 15px;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .param-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+      font-size: 0.9rem;
+    }
+
+    .param-table th {
+      background: var(--primary);
+      color: white;
+      padding: 12px;
+      text-align: left;
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 0.75rem;
+      letter-spacing: 0.5px;
+    }
+
+    .param-table td {
+      padding: 12px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .param-table tr:hover {
+      background: #f8f9fa;
+    }
+
+    .param-name {
+      font-family: 'Courier New', monospace;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .param-type {
+      font-family: 'Courier New', monospace;
+      color: var(--success);
+      font-size: 0.85rem;
+    }
+
+    .required {
+      background: var(--danger);
+      color: white;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .optional {
+      background: var(--gray-100);
+      color: var(--gray-700);
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .implementation-note {
+      background: #fff3cd;
+      border-left: 4px solid var(--warning);
+      padding: 15px;
+      margin: 15px 0;
+      border-radius: 4px;
+    }
+
+    .implementation-note strong {
+      color: var(--warning);
+      display: block;
+      margin-bottom: 8px;
+    }
+
+    .code-block {
+      background: #2d2d2d;
+      color: #f8f8f2;
+      padding: 20px;
+      border-radius: 6px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.85rem;
+      overflow-x: auto;
+      margin: 15px 0;
+    }
+
+    .code-block .comment {
+      color: #6a9955;
+    }
+
+    .code-block .key {
+      color: #9cdcfe;
+    }
+
+    .code-block .string {
+      color: #ce9178;
+    }
+
+    .code-block .number {
+      color: #b5cea8;
+    }
+
+    .integration-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 15px;
+      margin: 20px 0;
+    }
+
+    .integration-card {
+      background: white;
+      border: 2px solid var(--gray-100);
+      padding: 20px;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+
+    .integration-card:hover {
+      border-color: var(--accent);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    .integration-card h4 {
+      color: var(--accent);
+      margin-bottom: 10px;
+      font-size: 1rem;
+    }
+
+    .integration-card ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    .integration-card li {
+      padding: 5px 0;
+      padding-left: 20px;
+      position: relative;
+    }
+
+    .integration-card li:before {
+      content: "→";
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+      font-weight: bold;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 4px 10px;
+      background: var(--gray-100);
+      border-radius: 4px;
+      font-size: 0.8rem;
+      margin-right: 8px;
+      margin-bottom: 8px;
+    }
+
+    @media print {
+      body { background: white; }
+      .container { box-shadow: none; }
+      .section { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📋 Plan Configuration Technical Specification</h1>
+      <p class="subtitle">System Integration Guide for Downstream Provisioning Systems</p>
+    </div>
+
+    <div class="meta-info" id="meta-info">
+      <div class="meta-item">
+        <span class="meta-label">Plan ID</span>
+        <span class="meta-value" id="plan-id">Loading...</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Plan Name</span>
+        <span class="meta-value" id="plan-name">Loading...</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Status</span>
+        <span class="meta-value" id="plan-status">Loading...</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Generated</span>
+        <span class="meta-value" id="timestamp">Loading...</span>
+      </div>
+    </div>
+
+    <div class="content" id="content">
+      <div class="loading" style="text-align: center; padding: 60px; color: #666;">
+        Loading plan configuration...
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Get plan ID from URL parameter, or use latest
+    const urlParams = new URLSearchParams(window.location.search);
+    const planId = urlParams.get('plan');
+
+    async function loadPlanSpec() {
+      try {
+        let plan;
+        
+        if (planId) {
+          // Load specific plan
+          const response = await fetch(`/api/plans/${planId}`);
+          if (!response.ok) throw new Error('Plan not found');
+          plan = await response.json();
+        } else {
+          // Load latest plan
+          const response = await fetch('/api/plans');
+          if (!response.ok) throw new Error('No plans available');
+          const plans = await response.json();
+          if (plans.length === 0) {
+            document.getElementById('content').innerHTML = `
+              <div style="text-align: center; padding: 60px; color: #666;">
+                <h2>No Plans Available</h2>
+                <p>Create a plan using the wizard to generate a technical specification.</p>
+              </div>
+            `;
+            return;
+          }
+          plan = plans[0]; // Use first plan
+        }
+
+        displayPlanSpec(plan);
+      } catch (error) {
+        console.error('Error loading plan:', error);
+        document.getElementById('content').innerHTML = `
+          <div style="text-align: center; padding: 60px; color: #dc3545;">
+            <h2>Error Loading Plan</h2>
+            <p>${error.message}</p>
+          </div>
+        `;
+      }
+    }
+
+    function displayPlanSpec(plan) {
+      // Update meta info
+      document.getElementById('plan-id').textContent = plan.id || 'N/A';
+      document.getElementById('plan-name').textContent = plan.name || 'Unnamed Plan';
+      document.getElementById('plan-status').textContent = plan.deploymentStatus || 'draft';
+      document.getElementById('timestamp').textContent = new Date().toLocaleString();
+
+      // Generate specification content
+      const content = document.getElementById('content');
+      content.innerHTML = `
+        ${generateSection1(plan)}
+        ${generateSection2(plan)}
+        ${generateSection3(plan)}
+        ${generateSection4(plan)}
+        ${generateSection5(plan)}
+        ${generateSection6(plan)}
+      `;
+    }
+
+    function generateSection1(plan) {
+      const dataBlocks = plan.dataBlocks || [];
+      const totalData = dataBlocks.reduce((sum, block) => sum + (parseFloat(block.amount) || 0), 0);
+      
+      return `
+        <div class="section">
+          <div class="section-header">
+            <div class="section-number">1</div>
+            <h2>Plan Identification & Classification</h2>
+          </div>
+
+          <div class="subsection">
+            <h3>📌 Core Plan Attributes</h3>
+            <table class="param-table">
+              <thead>
+                <tr>
+                  <th>Parameter</th>
+                  <th>Type</th>
+                  <th>Value</th>
+                  <th>Required</th>
+                  <th>Downstream System Impact</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="param-name">plan_name</span></td>
+                  <td><span class="param-type">string</span></td>
+                  <td>${plan.name || 'N/A'}</td>
+                  <td><span class="required">Required</span></td>
+                  <td>CRM, Billing, Customer Portal display name</td>
+                </tr>
+                <tr>
+                  <td><span class="param-name">plan_id</span></td>
+                  <td><span class="param-type">uuid</span></td>
+                  <td>${plan.id || 'N/A'}</td>
+                  <td><span class="required">Required</span></td>
+                  <td>Primary identifier across all systems</td>
+                </tr>
+                <tr>
+                  <td><span class="param-name">external_sku</span></td>
+                  <td><span class="param-type">string</span></td>
+                  <td>${plan.externalSku || 'N/A'}</td>
+                  <td><span class="optional">Optional</span></td>
+                  <td>External catalog system, inventory management</td>
+                </tr>
+                <tr>
+                  <td><span class="param-name">plan_class</span></td>
+                  <td><span class="param-type">enum</span></td>
+                  <td>${plan.class || 'N/A'}</td>
+                  <td><span class="required">Required</span></td>
+                  <td>Network QoS tier, rating engine classification</td>
+                </tr>
+                <tr>
+                  <td><span class="param-name">eligibility</span></td>
+                  <td><span class="param-type">enum</span></td>
+                  <td>${plan.eligibility || 'N/A'}</td>
+                  <td><span class="required">Required</span></td>
+                  <td>Subscriber provisioning rules, multi-line pooling logic</td>
+                </tr>
+                <tr>
+                  <td><span class="param-name">recurrence</span></td>
+                  <td><span class="param-type">enum</span></td>
+                  <td>${plan.recurrence || 'N/A'}</td>
+                  <td><span class="required">Required</span></td>
+                  <td>Billing cycle configuration, renewal scheduler</td>
+                </tr>
+                <tr>
+                  <td><span class="param-name">duration_days</span></td>
+                  <td><span class="param-type">integer</span></td>
+                  <td>${plan.duration || 'N/A'}</td>
+                  <td><span class="optional">Optional</span></td>
+                  <td>Validity period for prepaid plans, expiration logic</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="implementation-note">
+              <strong>⚠️ Implementation Requirements:</strong>
+              <ul style="margin-top: 10px; padding-left: 20px;">
+                <li><strong>Billing System:</strong> Configure recurring charges based on recurrence period</li>
+                <li><strong>CRM:</strong> Store plan_id as primary reference for customer subscriptions</li>
+                <li><strong>Network:</strong> Map plan_class to QCI/QoS priority levels</li>
+                ${plan.eligibility === 'Pooled' ? '<li><strong>Pooling Engine:</strong> Enable multi-line data pooling with max_pooled_lines limit</li>' : ''}
+                ${plan.eligibility === 'Shared' ? '<li><strong>Sharing Engine:</strong> Enable multi-SIM data sharing with max_shared_lines limit</li>' : ''}
+              </ul>
+            </div>
+          </div>
+
+          ${plan.eligibility === 'Pooled' && plan.maxPooledLines ? `
+          <div class="subsection">
+            <h3>👥 Pooled Plan Configuration</h3>
+            <table class="param-table">
+              <tbody>
+                <tr>
+                  <td><span class="param-name">max_pooled_lines</span></td>
+                  <td><span class="param-type">integer</span></td>
+                  <td>${plan.maxPooledLines}</td>
+                  <td><span class="required">Required</span></td>
+                  <td>Maximum subscribers allowed in pool, enforced at provisioning</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          ` : ''}
+
+          ${plan.eligibility === 'Shared' && plan.maxSharedLines ? `
+          <div class="subsection">
+            <h3>📱 Shared Plan Configuration</h3>
+            <table class="param-table">
+              <tbody>
+                <tr>
+                  <td><span class="param-name">max_shared_lines</span></td>
+                  <td><span class="param-type">integer</span></td>
+                  <td>${plan.maxSharedLines}</td>
+                  <td><span class="required">Required</span></td>
+                  <td>Maximum SIMs sharing data bucket, enforced at activation</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function generateSection2(plan) {
+      const dataBlocks = plan.dataBlocks || [];
+      
+      return `
+        <div class="section">
+          <div class="section-header">
+            <div class="section-number">2</div>
+            <h2>Data Entitlements & Traffic Management</h2>
+          </div>
+
+          ${dataBlocks.length > 0 ? `
+          <div class="subsection">
+            <h3>📊 Data Block Configuration</h3>
+            <table class="param-table">
+              <thead>
+                <tr>
+                  <th>Block #</th>
+                  <th>Amount</th>
+                  <th>Unit</th>
+                  <th>Traffic Label</th>
+                  <th>QCI Priority</th>
+                  <th>Action on Depletion</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${dataBlocks.map((block, idx) => `
+                <tr>
+                  <td><strong>${idx + 1}</strong></td>
+                  <td>${block.amount}</td>
+                  <td>${block.unit}</td>
+                  <td>${block.trafficLabel || 'All Traffic'}</td>
+                  <td>${block.qciPriority || 'Default'}</td>
+                  <td>${block.actionOnDepletion || 'N/A'}</td>
+                </tr>
+                `).join('')}
+              </tbody>
+            </table>
+
+            <div class="implementation-note">
+              <strong>⚠️ Policy & Charging Rules Function (PCRF) Configuration:</strong>
+              <ul style="margin-top: 10px; padding-left: 20px;">
+                <li>Create ${dataBlocks.length} separate data buckets per subscriber</li>
+                <li>Configure traffic steering rules for labeled buckets (e.g., Video, Gaming)</li>
+                <li>Implement QCI/QoS mappings for priority traffic</li>
+                <li>Set up depletion actions (throttle, block, or notify)</li>
+                ${plan.fupSpeedValue ? `<li>Apply FUP throttling to ${plan.fupSpeedValue} ${plan.fupSpeedUnit} after bucket depletion</li>` : ''}
+              </ul>
+            </div>
+          </div>
+          ` : '<p style="padding: 20px; color: #666;">No data blocks configured</p>'}
+
+          ${plan.fupSpeedValue ? `
+          <div class="subsection">
+            <h3>🚦 Fair Usage Policy (FUP)</h3>
+            <table class="param-table">
+              <tbody>
+                <tr>
+                  <td><span class="param-name">fup_speed</span></td>
+                  <td><span class="param-type">integer</span></td>
+                  <td>${plan.fupSpeedValue} ${plan.fupSpeedUnit}</td>
+                  <td><span class="required">Required</span></td>
+                  <td>Throttle speed after high-speed data exhaustion</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="implementation-note">
+              <strong>⚠️ Network Policy:</strong>
+              Apply bandwidth throttling to ${plan.fupSpeedValue} ${plan.fupSpeedUnit} when all high-speed data buckets are depleted.
+            </div>
+          </div>
+          ` : ''}
+
+          ${plan.enableTopUp ? `
+          <div class="subsection">
+            <h3>💳 Top-Up Configuration</h3>
+            <table class="param-table">
+              <tbody>
+                <tr>
+                  <td><span class="param-name">enable_top_up</span></td>
+                  <td><span class="param-type">boolean</span></td>
+                  <td>true</td>
+                  <td><span class="required">Required</span></td>
+                  <td>Enable mid-cycle data top-up purchases via self-service portal</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function generateSection3(plan) {
+      return `
+        <div class="section">
+          <div class="section-header">
+            <div class="section-number">3</div>
+            <h2>Voice & Messaging Services</h2>
+          </div>
+
+          <div class="subsection">
+            <h3>📞 Voice Configuration</h3>
+            <table class="param-table">
+              <tbody>
+                <tr>
+                  <td><span class="param-name">voice_type</span></td>
+                  <td><span class="param-type">enum</span></td>
+                  <td>${plan.voiceType || 'Not configured'}</td>
+                  <td><span class="${plan.voiceType ? 'required' : 'optional'}">${plan.voiceType ? 'Required' : 'Optional'}</span></td>
+                  <td>Voice call allowance configuration in HLR/HSS</td>
+                </tr>
+                ${plan.voiceType === 'Limited' && plan.voiceMinutes ? `
+                <tr>
+                  <td><span class="param-name">voice_minutes</span></td>
+                  <td><span class="param-type">integer</span></td>
+                  <td>${plan.voiceMinutes}</td>
+                  <td><span class="required">Required</span></td>
+                  <td>Voice minute bucket size, rated per minute</td>
+                </tr>
+                ` : ''}
+                ${plan.enableIdd ? `
+                <tr>
+                  <td><span class="param-name">enable_idd</span></td>
+                  <td><span class="param-type">boolean</span></td>
+                  <td>true</td>
+                  <td><span class="optional">Optional</span></td>
+                  <td>Enable international direct dial (IDD) calling capability</td>
+                </tr>
+                ` : ''}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="subsection">
+            <h3>💬 SMS/MMS Configuration</h3>
+            <table class="param-table">
+              <tbody>
+                <tr>
+                  <td><span class="param-name">sms_type</span></td>
+                  <td><span class="param-type">enum</span></td>
+                  <td>${plan.smsType || 'Not configured'}</td>
+                  <td><span class="${plan.smsType ? 'required' : 'optional'}">${plan.smsType ? 'Required' : 'Optional'}</span></td>
+                  <td>SMS/MMS allowance configuration in SMSC</td>
+                </tr>
+                ${plan.smsType === 'Limited' && plan.smsMessages ? `
+                <tr>
+                  <td><span class="param-name">sms_messages</span></td>
+                  <td><span class="param-type">integer</span></td>
+                  <td>${plan.smsMessages}</td>
+                  <td><span class="required">Required</span></td>
+                  <td>SMS message bucket size, rated per message</td>
+                </tr>
+                ` : ''}
+              </tbody>
+            </table>
+
+            <div class="implementation-note">
+              <strong>⚠️ Voice & Messaging System Integration:</strong>
+              <ul style="margin-top: 10px; padding-left: 20px;">
+                <li><strong>HLR/HSS:</strong> Configure voice service flags and call barring rules</li>
+                <li><strong>SMSC:</strong> Set SMS/MMS routing and allowance counters</li>
+                <li><strong>Rating Engine:</strong> Configure per-minute/per-message rating for overages</li>
+                ${plan.enableIdd ? '<li><strong>IDD Gateway:</strong> Enable international calling with zone-based rating</li>' : ''}
+              </ul>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function generateSection4(plan) {
+      const roamingCountries = plan.selectedRoamingCountries || [];
+      
+      return `
+        <div class="section">
+          <div class="section-header">
+            <div class="section-number">4</div>
+            <h2>Geographic Coverage & Roaming</h2>
+          </div>
+
+          <div class="subsection">
+            <h3>🏠 Home Network</h3>
+            <table class="param-table">
+              <tbody>
+                <tr>
+                  <td><span class="param-name">home_country</span></td>
+                  <td><span class="param-type">string</span></td>
+                  <td>${plan.country || 'N/A'}</td>
+                  <td><span class="required">Required</span></td>
+                  <td>Primary network MCC/MNC, default rating zone</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          ${plan.enableRoaming ? `
+          <div class="subsection">
+            <h3>🌍 Roaming Configuration</h3>
+            <table class="param-table">
+              <tbody>
+                <tr>
+                  <td><span class="param-name">enable_roaming</span></td>
+                  <td><span class="param-type">boolean</span></td>
+                  <td>true</td>
+                  <td><span class="required">Required</span></td>
+                  <td>Enable international roaming capability</td>
+                </tr>
+                <tr>
+                  <td><span class="param-name">roaming_type</span></td>
+                  <td><span class="param-type">enum</span></td>
+                  <td>${plan.roamingType || 'N/A'}</td>
+                  <td><span class="required">Required</span></td>
+                  <td>Roaming billing model (RoamLikeHome vs PAYG)</td>
+                </tr>
+                <tr>
+                  <td><span class="param-name">roaming_coverage</span></td>
+                  <td><span class="param-type">enum</span></td>
+                  <td>${plan.roamingCoverage || 'N/A'}</td>
+                  <td><span class="required">Required</span></td>
+                  <td>Geographic roaming scope</td>
+                </tr>
+                <tr>
+                  <td><span class="param-name">roaming_countries</span></td>
+                  <td><span class="param-type">array</span></td>
+                  <td>${roamingCountries.length} countries</td>
+                  <td><span class="required">Required</span></td>
+                  <td>Allowed roaming destinations for network steering</td>
+                </tr>
+              </tbody>
+            </table>
+
+            ${plan.roamingType === 'RoamLikeHome' ? `
+            <div class="implementation-note">
+              <strong>⚠️ Roam Like Home (RLH) Configuration:</strong>
+              <ul style="margin-top: 10px; padding-left: 20px;">
+                <li><strong>Timeframe:</strong> ${plan.rlhTimeframe || 'Not specified'}</li>
+                <li><strong>Enabled Services:</strong> 
+                  ${plan.rlhDataUsage ? 'Data ✓' : ''} 
+                  ${plan.rlhOutgoingTalk ? 'Voice ✓' : ''} 
+                  ${plan.rlhOutgoingText ? 'SMS ✓' : ''}
+                </li>
+                <li><strong>Billing:</strong> Roaming usage deducts from home data/voice/SMS buckets</li>
+                <li><strong>PCRF:</strong> Apply same QoS and data limits as home network</li>
+                ${plan.rlhWebhookUrl ? '<li><strong>Webhook:</strong> Send real-time roaming events to: ' + plan.rlhWebhookUrl + '</li>' : ''}
+              </ul>
+            </div>
+            ` : ''}
+
+            ${plan.roamingType === 'PAYG' ? `
+            <div class="implementation-note">
+              <strong>⚠️ Pay As You Go (PAYG) Roaming:</strong>
+              <ul style="margin-top: 10px; padding-left: 20px;">
+                <li><strong>Copy from Home:</strong> 
+                  ${plan.paygCopyData ? 'Data ✓' : ''} 
+                  ${plan.paygCopyTalk ? 'Voice ✓' : ''} 
+                  ${plan.paygCopyText ? 'SMS ✓' : ''}
+                </li>
+                <li><strong>Rating:</strong> Apply per-country/per-zone roaming rates from rate deck</li>
+                <li><strong>Billing:</strong> Charge roaming usage separately from home allowances</li>
+              </ul>
+            </div>
+            ` : ''}
+
+            <h4 style="margin-top: 20px; margin-bottom: 10px;">Roaming Countries (${roamingCountries.length}):</h4>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+              ${roamingCountries.slice(0, 20).map(country => 
+                `<span class="tag">${country}</span>`
+              ).join('')}
+              ${roamingCountries.length > 20 ? `<span class="tag">+${roamingCountries.length - 20} more...</span>` : ''}
+            </div>
+          </div>
+          ` : '<p style="padding: 20px; color: #666;">Roaming not enabled for this plan</p>'}
+        </div>
+      `;
+    }
+
+    function generateSection5(plan) {
+      return `
+        <div class="section">
+          <div class="section-header">
+            <div class="section-number">5</div>
+            <h2>Distribution & Commercial Terms</h2>
+          </div>
+
+          <div class="subsection">
+            <h3>💰 Pricing Configuration</h3>
+            <p style="padding: 10px 0; color: var(--gray-700);">
+              Pricing details (base price, currency, tax allocation, promotions, overage rates) are
+              available only via the authenticated product catalog API and the authenticated MCP server.
+            </p>
+          </div>
+
+          ${plan.channels && plan.channels.length > 0 ? `
+          <div class="subsection">
+            <h3>🏪 Distribution Channels</h3>
+            <p>This plan is available through the following sales channels:</p>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;">
+              ${plan.channels.map(channel => 
+                `<span class="tag">${channel}</span>`
+              ).join('')}
+            </div>
+            <div class="implementation-note">
+              <strong>⚠️ Channel Availability:</strong>
+              Configure plan visibility and ordering workflows for each enabled channel.
+            </div>
+          </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function generateSection6(plan) {
+      const webhooks = plan.webhooks || [];
+      
+      return `
+        <div class="section">
+          <div class="section-header">
+            <div class="section-number">6</div>
+            <h2>System Integration & Webhooks</h2>
+          </div>
+
+          <div class="subsection">
+            <h3>🔌 Required Downstream Systems</h3>
+            <div class="integration-grid">
+              <div class="integration-card">
+                <h4>Billing System</h4>
+                <ul>
+                  <li>Recurring charges</li>
+                  <li>Overage rating</li>
+                  <li>Tax calculation</li>
+                  <li>Invoice generation</li>
+                </ul>
+              </div>
+              <div class="integration-card">
+                <h4>PCRF/Policy Engine</h4>
+                <ul>
+                  <li>Data bucket creation</li>
+                  <li>QoS enforcement</li>
+                  <li>FUP throttling</li>
+                  <li>Traffic steering</li>
+                </ul>
+              </div>
+              <div class="integration-card">
+                <h4>HLR/HSS</h4>
+                <ul>
+                  <li>Subscriber profile</li>
+                  <li>Service flags</li>
+                  <li>Roaming settings</li>
+                  <li>Call barring</li>
+                </ul>
+              </div>
+              <div class="integration-card">
+                <h4>CRM/Customer Portal</h4>
+                <ul>
+                  <li>Plan catalog</li>
+                  <li>Self-service</li>
+                  <li>Usage display</li>
+                  <li>Top-up flows</li>
+                </ul>
+              </div>
+              ${plan.enableRoaming ? `
+              <div class="integration-card">
+                <h4>Roaming Gateway</h4>
+                <ul>
+                  <li>Country whitelist</li>
+                  <li>RLH/PAYG logic</li>
+                  <li>Rate deck</li>
+                  <li>Steering rules</li>
+                </ul>
+              </div>
+              ` : ''}
+              ${webhooks.length > 0 ? `
+              <div class="integration-card">
+                <h4>External Webhooks</h4>
+                <ul>
+                  ${webhooks.map(w => `<li>${w.event}</li>`).join('')}
+                </ul>
+              </div>
+              ` : ''}
+            </div>
+          </div>
+
+          ${webhooks.length > 0 ? `
+          <div class="subsection">
+            <h3>🔔 Webhook Configuration</h3>
+            <table class="param-table">
+              <thead>
+                <tr>
+                  <th>Event</th>
+                  <th>Endpoint URL</th>
+                  <th>Auth Type</th>
+                  <th>Purpose</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${webhooks.map(webhook => `
+                <tr>
+                  <td><span class="param-name">${webhook.event}</span></td>
+                  <td style="word-break: break-all; font-size: 0.8rem;">${webhook.url}</td>
+                  <td>${webhook.authType || 'None'}</td>
+                  <td>Real-time event notification</td>
+                </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          ` : ''}
+
+          ${plan.fccUniquePlanId || plan.mexRegulatorId ? `
+          <div class="subsection">
+            <h3>⚖️ Regulatory Compliance</h3>
+            <table class="param-table">
+              <tbody>
+                ${plan.fccUniquePlanId ? `
+                <tr>
+                  <td><span class="param-name">fcc_unique_plan_id</span></td>
+                  <td><span class="param-type">string</span></td>
+                  <td>${plan.fccUniquePlanId}</td>
+                  <td><span class="required">Required</span></td>
+                  <td>FCC Broadband Label unique identifier (US regulatory)</td>
+                </tr>
+                ` : ''}
+                ${plan.mexRegulatorId ? `
+                <tr>
+                  <td><span class="param-name">mexico_regulator_id</span></td>
+                  <td><span class="param-type">string</span></td>
+                  <td>${plan.mexRegulatorId}</td>
+                  <td><span class="required">Required</span></td>
+                  <td>Mexico regulatory compliance identifier</td>
+                </tr>
+                ` : ''}
+              </tbody>
+            </table>
+          </div>
+          ` : ''}
+
+          <div class="subsection">
+            <h3>📦 Complete JSON Payload</h3>
+            <p style="padding: 4px 0 12px; color: var(--gray-700); font-size: 0.9rem;">
+              Pricing-related fields are redacted from the public payload. Full payload including pricing
+              is available via the authenticated product catalog API and MCP server.
+            </p>
+            <div class="code-block">
+              <pre>${(() => {
+                const PRICE_FIELDS = new Set([
+                  'price','currency','amount','baseAmount','setupFee','setup_fee',
+                  'taxAllocation','promotion','voiceOverageRate','smsOverageRate',
+                  'listPrice','listPriceCurrency','finalPrice','finalPriceCurrency',
+                  'amountBase','amountCollected','amountCurrency',
+                  'outstandingBalance','outstandingBalanceCurrency','finalPrices'
+                ]);
+                const scrubbed = JSON.parse(JSON.stringify(plan), (k, v) => PRICE_FIELDS.has(k) ? undefined : v);
+                return JSON.stringify(scrubbed, null, 2)
+                  .replace(/"([^"]+)":/g, '<span class="key">"$1"</span>:')
+                  .replace(/: "([^"]+)"/g, ': <span class="string">"$1"</span>')
+                  .replace(/: (\d+)/g, ': <span class="number">$1</span>');
+              })()}</pre>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    loadPlanSpec();
+  </script>
+</body>
+</html>

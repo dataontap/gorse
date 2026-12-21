@@ -13,7 +13,7 @@ node_modules/
 build/
 develop-eggs/
 dist/
-downloads/
+/downloads/
 eggs/
 .eggs/
 lib/
@@ -215,3 +215,24 @@ github_client.js
 
 # Hardhat config (blockchain development)
 hardhat.config.js
+local.properties
+
+# Datasette generated SQLite mirror - regenerated on demand from Postgres
+dotm_data.db
+!dot/scripts/
+!dot/scripts/**
+!dot/migrations/*.sql
+!scripts/
+scripts/*
+!scripts/pii_audit.py
+!scripts/pii_audit_allowlist.json
+!scripts/post-merge.sh
+!dot/scripts/
+!dot/scripts/**
+.dot-dev/
+!dot/client/src/lib/
+!dot/server/lib/
+dot/.local/
+**/.credential_key
+dot/uploads/
+!dot/preview-session.sql

@@ -1,0 +1,66 @@
+.brand-workspace, .bw-neutral {
+  --background: #f3f5f8;
+  --foreground: #1c2638;
+  --card: #fafbfd;
+  --card-foreground: #1c2638;
+  --muted: #e9edf2;
+  --muted-foreground: #536176;
+  --border: #d7dfe8;
+  --input: #d7dfe8;
+  --secondary: #e9edf2;
+  --secondary-foreground: #1c2638;
+  --accent: #e9edf2;
+  --accent-foreground: #1c2638;
+  --destructive: #b42345;
+  --destructive-foreground: #fafbfd;
+  --primary: #285b76;
+  --primary-foreground: #fafbfd;
+  --ring: #285b76;
+  --bw-secondary: #698796;
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Figtree, sans-serif;
+  color-scheme: light;
+}
+.brand-workspace .bw-rail {
+  background: var(--card);
+  border-right: 1px solid var(--border);
+}
+.brand-workspace .bw-identity {
+  border-top: 4px solid var(--primary);
+  border-bottom: 1px solid var(--border);
+}
+.brand-workspace .bw-mobile {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--card);
+}
+.brand-workspace .bw-cover {
+  border-left: 4px solid var(--primary);
+  background: var(--card);
+}
+.brand-workspace .bw-mark {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.brand-workspace .bw-nav[aria-current="page"] {
+  background: var(--muted);
+  box-shadow: inset 3px 0 var(--primary);
+}
+.brand-workspace .bw-swatch {
+  background: var(--bw-secondary);
+}
+.bw-neutral {
+  min-height: 100dvh;
+  background: #f3f5f8;
+  color: #273548;
+  font-family: Figtree, sans-serif;
+}
+.bw-neutral button { border: 1px solid #b9c6d4; border-radius: .5rem; padding: .55rem 1rem; }
+.bw-skeleton { background: #dfe5ec; border-radius: .5rem; }
+@media (min-width: 768px) {
+  .brand-workspace .bw-rail { position: fixed; inset: 0 auto 0 0; width: 256px; overflow-y: auto; }
+  .brand-workspace .bw-main { margin-left: 256px; }
+}

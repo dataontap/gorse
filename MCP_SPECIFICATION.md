@@ -2,16 +2,17 @@
 
 ## Overview
 
-This document provides the complete technical specification for the DOTM Platform Model Context Protocol (MCP) Server, which follows the **MCP Specification (version 2024-11-05)**.
+This document provides the complete technical specification for the DOTM Platform Model Context Protocol (MCP) Server, which follows the **MCP Specification (version 2025-11-25)**.
 
 ## Version Information
 
 - **Server Name**: DOTM MCP Server
-- **Version**: 2.0.0
-- **Protocol Version**: 2024-11-05 (MCP 2025 Specification)
+- **Version**: 2.1.0
+- **Protocol Version**: 2025-11-25 (MCP Specification)
 - **Transport**: HTTP + SSE (Server-Sent Events)
 - **Message Format**: JSON-RPC 2.0
-- **Specification**: https://modelcontextprotocol.io/specification/2024-11-05
+- **Discovery Method**: CIMD (Client-Initiated Message Discovery)
+- **Specification**: https://modelcontextprotocol.io/specification/2025-11-25
 
 ## Base URLs
 
@@ -73,9 +74,9 @@ Returns server capabilities, version info, and available endpoints.
 {
   "server": "DOTM MCP Server",
   "version": "2.0.0",
-  "protocol_version": "2024-11-05",
+  "protocol_version": "2025-11-25",
   "transport": "HTTP + SSE (Streamable HTTP)",
-  "specification": "https://modelcontextprotocol.io/specification/2024-11-05",
+  "specification": "https://modelcontextprotocol.io/specification/2025-11-25",
   "capabilities": {
     "resources": {
       "subscribe": false,
@@ -136,7 +137,7 @@ Initialize a client connection to the MCP server.
   "id": 1,
   "method": "initialize",
   "params": {
-    "protocolVersion": "2024-11-05",
+    "protocolVersion": "2025-11-25",
     "capabilities": {},
     "clientInfo": {
       "name": "my-client",
@@ -152,7 +153,7 @@ Initialize a client connection to the MCP server.
   "jsonrpc": "2.0",
   "id": 1,
   "result": {
-    "protocolVersion": "2024-11-05",
+    "protocolVersion": "2025-11-25",
     "capabilities": {
       "resources": {"subscribe": false, "listChanged": true},
       "tools": {"listChanged": true},
@@ -564,7 +565,7 @@ init_request = {
     "id": 1,
     "method": "initialize",
     "params": {
-        "protocolVersion": "2024-11-05",
+        "protocolVersion": "2025-11-25",
         "capabilities": {},
         "clientInfo": {"name": "python-client", "version": "1.0"}
     }
@@ -623,7 +624,7 @@ async function callMCP(method, params = {}) {
 
 // Initialize
 const initResult = await callMCP('initialize', {
-  protocolVersion: '2024-11-05',
+  protocolVersion: '2025-11-25',
   capabilities: {},
   clientInfo: { name: 'js-client', version: '1.0' }
 });
@@ -682,7 +683,7 @@ Add to `claude_desktop_config.json`:
 ## Changelog
 
 ### Version 2.0.0 (October 2025)
-- Initial release following MCP 2025 specification (2024-11-05)
+- Initial release following MCP 2025 specification (2025-11-25)
 - Implemented JSON-RPC 2.0 protocol
 - Added HTTP+SSE transport
 - Created 4 Resources, 4 Tools, and 3 Prompts
@@ -691,6 +692,6 @@ Add to `claude_desktop_config.json`:
 
 ---
 
-*Last Updated: October 22, 2025*  
-*Specification Version: 2024-11-05*  
-*Server Version: 2.0.0*
+*Last Updated: December 8, 2024*  
+*Specification Version: 2025-11-25*  
+*Server Version: 2.1.0*

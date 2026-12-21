@@ -141,9 +141,9 @@ If a user requests activation when 100 activations have occurred in the past hou
 Every activation attempt is logged with:
 
 ```
-[ACTIVATION ALLOWED] UID: firebase_uid_12345... | Email: user@gmail.com | Usage: 87/100 (87.0%)
+[ACTIVATION ALLOWED] UID: firebase_uid_12345... | Email: user@example.com | Usage: 87/100 (87.0%)
 
-[RATE LIMITED] UID: firebase_uid_67890... | Email: another@gmail.com | Wait: 8min | Queue Pos: 12
+[RATE LIMITED] UID: firebase_uid_67890... | Email: another@example.com | Wait: 8min | Queue Pos: 12
 ```
 
 This allows you to:

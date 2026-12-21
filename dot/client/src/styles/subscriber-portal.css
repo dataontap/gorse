@@ -1,0 +1,39 @@
+.subscriber-portal {
+  --portal-secondary: #77929a;
+  min-height: 100dvh;
+  font-family: Figtree, sans-serif;
+}
+.portal-workbench {
+  border-top: 3px solid var(--primary);
+  background: var(--card);
+}
+.portal-workbench .portal-eyebrow {
+  font-size: .6875rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+.portal-brand-sample {
+  border-left: 4px solid var(--sample-primary, #285b76);
+  background: var(--muted);
+  border-radius: .625rem;
+}
+.portal-draft {
+  background: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: .625rem;
+  padding: 1rem;
+}
+.portal-readonly {
+  background: #f3ead6;
+  color: #584523;
+  border-bottom: 1px solid #d8caa8;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .portal-workbench { animation: portal-enter .22s ease-out; }
+  @keyframes portal-enter {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

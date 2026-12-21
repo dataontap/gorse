@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Orbit explorer · Simulated view</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <div class="brand"><span class="orbit-mark" aria-hidden="true"></span><div><p class="eyebrow">Subscriber / orbital laboratory</p><h1>Orbit explorer</h1></div></div>
+        <a class="source-link" href="/me/network">Source map <span aria-hidden="true">↗</span></a>
+      </header>
+      <div class="disclosure"><strong>Simulated orbit — not live satellite video.</strong><span>Synthetic position. Static Earth imagery. No carrier telemetry.</span></div>
+      <p id="provider-alert" class="provider-alert" role="status" hidden></p>
+      <section class="workspace" aria-label="Satellite explorer">
+        <div class="viewport">
+          <div id="globe" aria-label="Simulated Earth viewpoint"></div>
+          <div id="view-label" class="view-label">01 / Nadir follow</div>
+          <div id="reticle" class="reticle" aria-hidden="true"></div>
+          <div class="viewport-note" id="viewport-note">Camera height above WGS84 ellipsoid<br />North up · looking straight down</div>
+          <div class="status-card" id="status-card" role="status" aria-live="polite">
+            <div><div class="loading-line" aria-hidden="true"></div><p class="eyebrow" id="status-kicker">Preparing your viewpoint</p><h2 id="status-title">Finding the orbit.</h2><p id="status-description">Reading the simulation session and preparing the local Earth renderer.</p><div id="status-actions" hidden><button id="retry" type="button">Retry viewer</button><a class="source-link" href="/me/network">Restart in source map</a></div></div>
+          </div>
+        </div>
+        <aside class="telemetry" aria-label="Simulation telemetry">
+          <div><p class="eyebrow">Selected satellite</p><h2 class="satellite-name" id="satellite-name">Awaiting session</h2><div class="connection" id="connection" role="status" data-detached="true">Connecting to source</div></div>
+          <dl>
+            <div class="measurement"><dt>Sub-satellite latitude</dt><dd id="latitude">— <small>°</small></dd></div>
+            <div class="measurement"><dt>Sub-satellite longitude</dt><dd id="longitude">— <small>°</small></dd></div>
+            <div class="measurement"><dt>Configured altitude</dt><dd id="altitude">— <small>km</small></dd></div>
+            <div class="measurement"><dt>Simulation elapsed</dt><dd class="time-block"><span id="elapsed">00:00</span><small class="playback" id="playback">WAITING</small></dd></div>
+          </dl>
+          <div><progress id="progress" value="0" max="1" aria-label="Simulation completion"></progress><p class="quality-note" id="time-note">Clock controls live in the source map.</p></div>
+          <div class="controls">
+            <button type="button" class="primary" id="follow" disabled>Explore manually</button>
+            <label class="quality"><input id="quality" type="checkbox" /> Reduced quality</label>
+            <p id="interaction-help">Following the selected satellite. Explore to pan, tilt and zoom; return to follow at any time.</p>
+            <p class="quality-note" id="quality-note">Rendering capped at 30 fps. Hidden tabs do not draw.</p>
+          </div>
+        </aside>
+      </section>
+      <footer class="footer"><div id="credits">Made with Natural Earth · public-domain reference imagery.</div><span id="imagery-note">Low-detail offline Earth reference · blurry at orbital height / not current imagery</span></footer>
+    </main>
+    <noscript>This simulated viewer requires JavaScript. Return to the source map to restart your session.</noscript>
+    <script type="module" src="/src/satellite-view/main.ts"></script>
+  </body>
+</html>

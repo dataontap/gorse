@@ -1,0 +1,15 @@
+attached_assets/
+.dot-dev/
+.local/
+*.db
+*.sqlite
+*.zip
+.env*
+static/
+templates/
+dot/.local/
+dot/uploads/
+app/
+contracts/
+gstack/
+docs/

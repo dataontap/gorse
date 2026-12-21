@@ -74,4 +74,18 @@ contract DOTMToken is ERC20, Ownable {
     function remainingMintableTokens() public view returns (uint256) {
         return MAX_SUPPLY - totalSupply();
     }
+    
+    // Batch mint founding member bonus (100.33 DOTM) to multiple addresses in one transaction
+    // This saves gas by combining multiple mints into a single transaction
+    // Can process up to 100 addresses per call to avoid gas limits
+    function batchMintFoundingBonus(address[] calldata founders) public onlyOwner {
+        uint256 totalAmount = FIRST_TRANSACTION_BONUS_FOUNDING * founders.length;
+        require(totalSupply() + totalAmount <= MAX_SUPPLY, "Batch would exceed max supply");
+        require(founders.length <= 100, "Max 100 addresses per batch");
+        
+        for (uint256 i = 0; i < founders.length; i++) {
+            require(founders[i] != address(0), "Cannot mint to zero address");
+            _mint(founders[i], FIRST_TRANSACTION_BONUS_FOUNDING);
+        }
+    }
 }

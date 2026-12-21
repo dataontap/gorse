@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "z8sb-gNigoRqaz8_m7oax"
+uri = "file://exports/stripe_webhook_activation_deck.pptx"
+type = "slides"
+title = "Stripe Webhook & eSIM Activation — Diagnosis Deck"

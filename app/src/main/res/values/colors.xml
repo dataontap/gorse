@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dotm_primary">#1a1a2e</color>
+    <color name="dotm_primary_dark">#0f0f1e</color>
+    <color name="dotm_accent">#4fc3f7</color>
+    <color name="dotm_surface">#16213e</color>
+    <color name="dotm_on_primary">#ffffff</color>
+    <color name="dotm_on_surface">#e0e0e0</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

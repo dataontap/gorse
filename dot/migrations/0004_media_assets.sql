@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS "media_assets" (
+  "id" varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+  "title" text NOT NULL,
+  "description" text,
+  "prompt" text NOT NULL,
+  "media_type" text NOT NULL,
+  "provider" text NOT NULL,
+  "storage_key" text,
+  "mime_type" text,
+  "thumbnail_key" text,
+  "duration_seconds" integer,
+  "size_bytes" integer,
+  "status" text NOT NULL DEFAULT 'generating',
+  "error_message" text,
+  "job_id" text,
+  "generation_params" jsonb,
+  "is_published" boolean NOT NULL DEFAULT false,
+  "created_by_user_id" varchar REFERENCES "users"("id") ON DELETE SET NULL,
+  "created_at" timestamp DEFAULT now(),
+  "published_at" timestamp,
+  "expires_at" timestamp NOT NULL
+);

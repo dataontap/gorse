@@ -113,8 +113,8 @@ When user requests activation:
 
 **Logging Example:**
 ```
-[ACTIVATION ALLOWED] UID: firebase_uid_12345... | Email: user@gmail.com | Usage: 87/100 (87.0%)
-[RATE LIMITED] UID: firebase_uid_67890... | Email: another@gmail.com | Wait: 8min | Queue Pos: 12
+[ACTIVATION ALLOWED] UID: firebase_uid_12345... | Email: user@example.com | Usage: 87/100 (87.0%)
+[RATE LIMITED] UID: firebase_uid_67890... | Email: another@example.com | Wait: 8min | Queue Pos: 12
 ```
 
 ## 🏗️ Technical Architecture

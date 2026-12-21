@@ -1,0 +1,18 @@
+body.landing-page {background:#222;color:white;font-family:Roboto,Arial,sans-serif; margin:0}
+.landing-page .hero-container {margin:0;height:auto;min-height:100dvh;overflow:visible;padding-top:clamp(14px,3vh,36px)}
+.landing-page .hero-image {display:none}
+.landing-page .promo-text {position:static;height:auto;display:block;font-size:min(16.35vw,9.35vh,90px);padding:0 0 0 9.6vw;line-height:1.01;letter-spacing:normal}
+.landing-page .content-overlay,.landing-page .cta-container {position:static;height:auto;display:flex;padding:0;width:100%}
+.landing-page .cta-container {margin-top:7px;padding-bottom:18px}
+.landing-page .signup-btn {background:#509af7;border-radius:8px;width:73%;max-width:400px;padding:14px 4px;font-size:clamp(15px,5.3vw,24px);margin:0;min-height:auto;font-weight:500;color:#fff;text-decoration:none}
+.landing-page .signin-text {margin:6px 0 0;font-weight:500}
+.landing-page .signin-link,.legal-links a {text-decoration:none;color:#ccccff}
+.landing-page .signup-btn:hover {background:#367fd7}
+.landing-page .signup-card {margin:1rem auto;max-width:550px}
+.landing-page .legal-links {display:flex;flex-wrap:wrap;justify-content:center;row-gap:6px}
+.landing-page .alert {overflow-wrap:anywhere}
+.landing-page .btn:disabled{cursor:wait}
+@media(min-width:760px){.landing-page .hero-container{max-width:740px;margin:auto}.landing-page .promo-text{padding-left:12%;font-size:clamp(52px,8.7vh,85px)}}
+.landing-page .signup-card {color:white}
+.landing-page .signup-card .form-text,.landing-page .signup-card .signin-link {color:white!important}
+.landing-page .signup-card .btn-outline-primary {color:white;border-color:#98c6ff}

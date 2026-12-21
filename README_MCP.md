@@ -280,7 +280,7 @@ This MCP server documentation is part of the DOTM Platform ecosystem. Usage is s
 
 ### NEW: Protocol-Compliant MCP Server
 
-We now offer a **fully compliant Model Context Protocol (MCP) server** following the **2024-11-05 specification**:
+We now offer a **fully compliant Model Context Protocol (MCP) server** following the **2025-11-25 specification**:
 
 #### Key Features
 
@@ -298,12 +298,17 @@ https://gorse.dotmobile.app/mcp/v2
 
 #### Quick Start
 
-**1. Server Information:**
+**1. CIMD Discovery (Recommended):**
+```bash
+curl https://gorse.dotmobile.app/mcp/.well-known/mcp.json
+```
+
+**2. Server Information:**
 ```bash
 curl https://gorse.dotmobile.app/mcp/v2
 ```
 
-**2. Initialize Connection:**
+**3. Initialize Connection:**
 ```bash
 curl -X POST https://gorse.dotmobile.app/mcp/v2/messages \
   -H "Content-Type: application/json" \
@@ -312,7 +317,7 @@ curl -X POST https://gorse.dotmobile.app/mcp/v2/messages \
     "id": 1,
     "method": "initialize",
     "params": {
-      "protocolVersion": "2024-11-05",
+      "protocolVersion": "2025-11-25",
       "capabilities": {},
       "clientInfo": {"name": "test-client", "version": "1.0.0"}
     }
@@ -336,9 +341,9 @@ curl -X POST https://gorse.dotmobile.app/mcp/v2/messages \
 
 #### Documentation
 
-- **Full Specification**: See `MCP_V2_SPECIFICATION.md`
-- **API Reference**: https://gorse.dotmobile.app/mcp/v2/docs
-- **Protocol Spec**: https://modelcontextprotocol.io/specification/2024-11-05
+- **Full Specification**: See `MCP_SPECIFICATION.md`
+- **API Reference**: https://gorse.dotmobile.app/mcp/docs
+- **Protocol Spec**: https://modelcontextprotocol.io/specification/2025-11-25
 
 #### Available Methods
 
