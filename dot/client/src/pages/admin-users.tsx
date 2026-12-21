@@ -500,7 +500,7 @@ export default function AdminUsers() {
                         resendInviteMutation.isPending &&
                         resendInviteMutation.variables === inv.id;
                       const isPrivilegedInvite = inv.role === "owner" || inv.role === "admin" || inv.role === "brandadmin";
-                      const canManageInvite = user?.role === "owner" || !isPrivilegedInvite;
+                      const canManageInvite = inv.role !== "owner" && (user?.role === "owner" || !isPrivilegedInvite);
                       return (
                         <TableRow key={inv.id} data-testid={`pending-invite-${inv.id}`}>
                           <TableCell className="font-medium">{inv.email}</TableCell>
@@ -663,6 +663,7 @@ export default function AdminUsers() {
                             variant="ghost"
                             size="sm"
                             className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                            disabled={user.role === "owner"}
                             onClick={() => setUserToDelete(user)}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -766,7 +767,7 @@ export default function AdminUsers() {
                           <SelectItem value="agent">Agent</SelectItem>
                           {isOwner && <SelectItem value="admin">Admin</SelectItem>}
                           {isOwner && <SelectItem value="brandadmin">BrandAdmin</SelectItem>}
-                          {isOwner && <SelectItem value="owner">Owner</SelectItem>}
+
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -887,7 +888,7 @@ export default function AdminUsers() {
                           <SelectItem value="tester">Tester</SelectItem>
                           <SelectItem value="agent">Agent</SelectItem>
                           <SelectItem value="admin">Admin</SelectItem>
-                          {isOwner && <SelectItem value="owner">Owner</SelectItem>}
+
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -1024,7 +1025,7 @@ export default function AdminUsers() {
                   </Button>
                 </div>
               )}
-              {signinStatusQuery.data.linked && currentUser?.role === "owner" && (
+              {signinStatusQuery.data.linked && signinUser?.role !== "owner" && currentUser?.role === "owner" && (
                 <div className="space-y-2 rounded-md border border-destructive/40 p-3">
                   <Label htmlFor="signin-reason-revoke">Revoke sign-in identity (Owner only)</Label>
                   <p className="text-xs text-muted-foreground">

@@ -669,7 +669,7 @@ export async function linkVerifiedIdentity(
     );
     if (!consumed.rows.length) throw new LinkError("invite_conflict", "This invite has already been used or revoked.", 409);
     await client.query("COMMIT");
-    if (newAccount) {
+    if (newAccount && invite.role !== "owner") {
       try {
         const { provisionUserAsync } = await import("./oxio-provisioning");
         provisionUserAsync(userId);

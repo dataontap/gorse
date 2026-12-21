@@ -198,6 +198,10 @@ crmRouter.put("/users/:userId", async (req, res) => {
       enabled: z.boolean().optional(),
     });
     const data = updateSchema.parse(req.body);
+    if ((data.role === 'owner' && managedAccount?.role !== 'owner') || (managedAccount?.role === 'owner' &&
+      (data.enabled === false || (data.email && data.email !== managedAccount.email) || (data.role && data.role !== 'owner')))) {
+      return res.status(403).json({message:'The sole Owner role is locked.'});
+    }
     let resolvedOrganizationId: string | null | undefined;
     let shouldWriteOrganization = false;
 
@@ -205,25 +209,7 @@ crmRouter.put("/users/:userId", async (req, res) => {
       const target = await storage.getUser(req.params.userId);
       if (!target) return res.status(404).json({ message: "User not found" });
       const isOwnerActor = actor.role === "owner";
-      // Only Owners can grant Owner, or modify another Owner's role. Admins may grant Admin or Agent.
-      if (data.role === "owner" && !isOwnerActor) {
-        return res.status(403).json({ message: "Only owners can grant the owner role" });
-      }
-      if (target.role === "owner" && !isOwnerActor) {
-        return res.status(403).json({ message: "Only owners can change another owner's role" });
-      }
-      // Don't allow demoting the last Owner
-      if (target.role === "owner" && data.role !== "owner") {
-        const allUsers = await storage.getAllUsers();
-        const remainingOwners = allUsers.filter(
-          (u: any) => u.id !== target.id && u.role === "owner"
-        );
-        if (remainingOwners.length === 0) {
-          return res.status(400).json({
-            message: "Cannot demote the last Owner. Promote another user to Owner first.",
-          });
-        }
-      }
+      if (target.role === 'owner' && !isOwnerActor) return res.status(403).json({message:'The sole Owner role is locked.'});
       const roleScope = resolveCrmRoleScopeUpdate({
         currentRole: target.role,
         currentOrganizationId: target.organizationId,
@@ -314,8 +300,8 @@ crmRouter.post("/users", async (req, res) => {
     });
     const data = createSchema.parse(req.body);
 
-    if (data.role === "owner" && actor.role !== "owner") {
-      return res.status(403).json({ message: "Only owners can grant the owner role" });
+    if (String(data.role) === "owner") {
+      return res.status(403).json({ message: "The sole Owner role is locked." });
     }
 
     const emailLower = data.email.toLowerCase().trim();
@@ -508,6 +494,7 @@ crmRouter.delete("/users/:userId", async (req, res) => {
     if (target?.role === "brandadmin" && getEffectiveRole(req) !== "owner") {
       return res.status(403).json({message:"Only an unrestricted Owner may delete a BrandAdmin account"});
     }
+    if (target?.role === "owner") return res.status(403).json({message:"The sole Owner role is locked."});
     // Basic protection against self-deletion
     if (userId === (req.user as any)?.id) {
       return res.status(400).json({ message: "Cannot delete your own account" });

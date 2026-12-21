@@ -237,3 +237,4 @@ dot/.local/
 dot/uploads/
 !dot/preview-session.sql
 !dot/checkout.sql
+!dot/owner-lock.sql

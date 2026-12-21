@@ -570,7 +570,7 @@ export default function AdminInvites() {
                 {filtered.map((invite) => {
                   const contextDate = getContextDate(invite);
                   const isPrivilegedInvite = invite.role === "owner" || invite.role === "admin" || invite.role === "brandadmin";
-                  const canManageInvite = isOwner || !isPrivilegedInvite;
+                  const canManageInvite = invite.role !== "owner" && (isOwner || !isPrivilegedInvite);
                   return (
                     <TableRow key={invite.id}>
                       <TableCell>
@@ -714,7 +714,7 @@ export default function AdminInvites() {
                               Owner only
                             </span>
                           )}
-                          {isOwner && (
+                          {isOwner && invite.role !== "owner" && (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -787,7 +787,7 @@ export default function AdminInvites() {
                         <SelectItem value="partner">{t("invites.role.partnerWholesale")}</SelectItem>
                         {isOwner && <SelectItem value="brandadmin">BrandAdmin</SelectItem>}
                         {isOwner && <SelectItem value="admin">Admin</SelectItem>}
-                        {isOwner && <SelectItem value="owner">Owner</SelectItem>}
+
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -954,7 +954,7 @@ export default function AdminInvites() {
                       <SelectItem value="tester">Tester</SelectItem>
                       <SelectItem value="agent">Agent</SelectItem>
                       {isOwner && <SelectItem value="admin">Admin</SelectItem>}
-                      {isOwner && <SelectItem value="owner">Owner</SelectItem>}
+
                       <SelectItem value="partner">Partner</SelectItem>
                       {isOwner && <SelectItem value="brandadmin">BrandAdmin</SelectItem>}
                     </SelectContent>

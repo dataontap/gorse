@@ -838,7 +838,7 @@ function OverviewTab({ data, userId }: { data: UserProfileData; userId: string }
   const { toast } = useToast();
   const { data: currentUser } = useQuery<User>({ queryKey: ["/api/auth/user"] });
   const isOwner = currentUser?.role === "owner";
-  
+
   const form = useForm({
     defaultValues: {
       name: user.name || "",
@@ -859,17 +859,17 @@ function OverviewTab({ data, userId }: { data: UserProfileData; userId: string }
     mutationFn: async (values: any) => {
       const { commsGroupId, linkedAccountIds, role, name, email, ...profileData } = values;
       const linkedAccountIdsArray = linkedAccountIds ? linkedAccountIds.split(",").map((s: string) => s.trim()).filter(Boolean) : [];
-      
+
       // Update user role, name, and email on the users table
       await apiRequest("PUT", `/api/crm/users/${userId}`, {
         role,
         name,
         email,
       });
-      
+
       // Update profile
       await apiRequest("PUT", `/api/crm/users/${userId}/profile`, profileData);
-      
+
       // Update preferences (for group features)
       await apiRequest("PUT", `/api/crm/users/${userId}/preferences`, {
         ...preferences,
@@ -917,7 +917,7 @@ function OverviewTab({ data, userId }: { data: UserProfileData; userId: string }
                   <FormItem>
                     <FormLabel>Email Address</FormLabel>
                     <FormControl>
-                      <Input {...field} type="email" />
+                      <Input {...field} type="email" readOnly={user.role === "owner"} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -929,7 +929,7 @@ function OverviewTab({ data, userId }: { data: UserProfileData; userId: string }
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>User Role</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select disabled={user.role === "owner"} onValueChange={field.onChange} defaultValue={field.value}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select role" />
@@ -939,8 +939,8 @@ function OverviewTab({ data, userId }: { data: UserProfileData; userId: string }
                         <SelectItem value="user">Standard User</SelectItem>
                         <SelectItem value="tester">Tester</SelectItem>
                         <SelectItem value="admin">Administrator</SelectItem>
-                        {(isOwner || user.role === "owner") && (
-                          <SelectItem value="owner">System Owner</SelectItem>
+                        {user.role === "owner" && (
+                          <SelectItem value="owner">System Owner (locked)</SelectItem>
                         )}
                       </SelectContent>
                     </Select>
@@ -2315,7 +2315,7 @@ function LogsTab({ data, userId }: { data: UserProfileData; userId: string }) {
 function GroupTab({ data, userId }: { data: UserProfileData; userId: string }) {
   const { preferences } = data;
   const { toast } = useToast();
-  
+
   const form = useForm({
     defaultValues: {
       commsGroupId: preferences?.commsGroupId || "",

@@ -47,6 +47,7 @@ export function checkoutRoutes(app:Express){
     const user=req.user as {id:string;role:string}|undefined;
     const subject=(req as any).clerkAuth?.userId;
     if(!user || !subject)return res.sendStatus(401);
+    if(user.role==='owner')return res.json({state:'owner'});
     if(user.role!=='user')return res.sendStatus(403);
     const action=req.params.action;
     if(!['start','status','confirm'].includes(action))return res.sendStatus(404);

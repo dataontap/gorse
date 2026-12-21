@@ -17,3 +17,7 @@ The $1 no-expiry eSIM is priced in Canadian dollars.
 “This will be going to production on carrier side not staging.”
 **Why:** Dot uses the production carrier for real eSIMs. A test payment must never issue a real line.
 **How to apply:** Keep Stripe sandbox independent of the carrier. Use verified live payments only. The user specified “Use current OXIO production keys environmentand secrets.” This exception does not authorize importing old users or reconnecting other Gorse services.
+
+“I only need one owner now and I want to claim it first and leave it unchangeable.”
+**Why:** The owner wants exclusive control, not first-come-first-served administration.
+**How to apply:** Reserve a single verified identity per environment, without expiry or in-app transfer. Require separate authorization for recovery.

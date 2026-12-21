@@ -515,7 +515,7 @@ export default function AdminAccessRequests() {
                   <SelectItem value="tester">Tester</SelectItem>
                   <SelectItem value="agent">Agent</SelectItem>
                   <SelectItem value="admin">Admin</SelectItem>
-                  <SelectItem value="owner">Owner</SelectItem>
+
                 </SelectContent>
               </Select>
             </div>

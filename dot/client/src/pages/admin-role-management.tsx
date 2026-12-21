@@ -671,7 +671,7 @@ export default function AdminRoleManagement() {
                         ) : (
                           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                             {roleUsers.map((u) => {
-                              const canEditThisUser = isOwner || u.role !== "owner";
+                              const canEditThisUser = u.role !== "owner";
                               const isPending =
                                 changeRoleMutation.isPending &&
                                 changeRoleMutation.variables?.id === u.id;
@@ -688,6 +688,7 @@ export default function AdminRoleManagement() {
                                     <p className="text-sm font-medium truncate">{u.name || "Unnamed"}</p>
                                     <p className="text-xs text-muted-foreground truncate">{u.email}</p>
                                   </div>
+                                  {u.role === "owner" && <Badge variant="outline">Locked</Badge>}
                                   {canEditThisUser && (
                                     <Select
                                       value={u.role}
@@ -721,7 +722,7 @@ export default function AdminRoleManagement() {
                                         <SelectItem value="agent">Agent</SelectItem>
                                         <SelectItem value="partner">Partner</SelectItem>
                                         {isOwner && <SelectItem value="admin">Admin</SelectItem>}
-                                        {isOwner && <SelectItem value="owner">Owner</SelectItem>}
+
                                       </SelectContent>
                                     </Select>
                                   )}

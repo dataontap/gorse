@@ -26,6 +26,7 @@ export default function DotCheckout(){
         const r=await fetch('/api/dot/checkout/'+path,{method:'POST',credentials:'include',signal:controller.signal});
         if(!r.ok)throw Error();
         const data=await r.json();if(controller.signal.aborted)return;
+        if(data.state==='owner'){window.location.replace('/home');return}
         if(data.url){window.location.replace(data.url);return}
         const next=['open','none'].includes(data.state)?'confirming':data.state;
         setState(next);

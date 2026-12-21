@@ -2449,41 +2449,8 @@ export async function registerRoutes(
 
       const isOwnerActor = actor.role === "owner";
 
-      // Privileged role transitions require Owner
-      if (newRole === "owner" && !isOwnerActor) {
-        return res.status(403).json({ error: "Only owners can grant the Owner role" });
-      }
-      if (target.role === "owner" && !isOwnerActor) {
-        return res.status(403).json({ error: "Only owners can change another owner's role" });
-      }
-      // Admin can only set non-owner roles on non-owner users
-      if (!isOwnerActor && (newRole === "admin" || newRole === "owner")) {
-        if (newRole === "admin" && actor.role !== "owner") {
-          return res.status(403).json({ error: "Only owners can grant the Admin role" });
-        }
-      }
-
-      // If demoting an owner, ensure at least one other Owner remains
-      if (target.role === "owner" && newRole !== "owner") {
-        const otherOwners = await storage.getAllUsers();
-        const remaining = otherOwners.filter((u: any) => u.id !== target.id && u.role === "owner");
-        if (remaining.length === 0) {
-          return res.status(400).json({
-            error: "Cannot demote the last Owner. Promote another user to Owner first.",
-          });
-        }
-      }
-
-      // Self-demotion guard for the acting Owner
-      if (isOwnerActor && actor.id === target.id && newRole !== "owner") {
-        const allUsers = await storage.getAllUsers();
-        const otherOwners = allUsers.filter((u: any) => u.id !== actor.id && u.role === "owner");
-        if (otherOwners.length === 0) {
-          return res.status(400).json({
-            error: "You are the last Owner. Promote another user to Owner before demoting yourself.",
-          });
-        }
-      }
+      if (target.role === 'owner' || newRole === 'owner') return res.status(403).json({error:'The sole Owner role is locked.'});
+      if (!isOwnerActor && newRole === 'admin') return res.status(403).json({error:'Only owners can grant the Admin role'});
 
       // Partner and Agent roles require a valid administrator-controlled
       // organization. Other roles clear stale tenant scope.
@@ -7793,7 +7760,8 @@ export async function registerRoutes(
       }
       const { email, role, organizationId, message, expiresInHours, sendEmail } = parsed.data;
 
-      if ((role === "owner" || role === "admin") && actor.role !== "owner") {
+      if (String(role) === "owner") return res.status(403).json({error:"The sole Owner role is locked."});
+      if (role === "admin" && actor.role !== "owner") {
         return res.status(403).json({ error: "Only owners can grant the owner or admin role" });
       }
       if (role === "partner") {
