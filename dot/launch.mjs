@@ -1,7 +1,7 @@
-// Keep the previous application's integrations and credentials out of this process.
+// Pass only explicitly approved integrations to Dot.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { directDatabaseUrl, validateProductionConfig } from './production-config.mjs';
+import { carrierEnvironment, directDatabaseUrl, validateProductionConfig } from './production-config.mjs';
 const prod=process.env.NODE_ENV==='production';
 const env={};
 for(const name of ['PATH','HOME','LANG','PORT','NODE_ENV','DOT_DATABASE_URL','CLERK_SECRET_KEY','CLERK_PUBLISHABLE_KEY','VITE_CLERK_PUBLISHABLE_KEY','VITE_CLERK_PROXY_URL','REPL_ID','REPLIT_DEV_DOMAIN','REPLIT_DOMAINS','REPLIT_DEPLOYMENT']) {
@@ -22,15 +22,8 @@ if(prod){
   }
 }
 if(prod && process.env.DOT_IMEI_COMPATIBILITY_KEY) env.IMEI_COMPATIBILITY_KEY=process.env.DOT_IMEI_COMPATIBILITY_KEY;
-// Preview has no carrier credentials. Use dedicated production credentials only.
-if(prod){
-  env.OXIO_ENV='production';
-  for(const key of ['KEY','AUTH_TOKEN','BRAND_ID']) {
-    const value=process.env['DOT_CARRIER_'+key];
-    if(value)env['OXIO_PROD_'+key]=value;
-  }
-  env.DOT_LIVE_CHECKOUT=process.env.DOT_LIVE_CHECKOUT;
-}
+Object.assign(env, carrierEnvironment(process.env));
+if(prod && process.env.DOT_LIVE_CHECKOUT==='enabled')env.DOT_LIVE_CHECKOUT='enabled';
 env.APP_SKIP_AUTOMATIC_JOBS='1';
 const child=spawn(process.execPath,prod?['dist/index.js']:['--import','tsx','server/index.ts'],{env,stdio:'inherit'});
 for(const signal of ['SIGTERM','SIGINT']) process.on(signal,()=>child.kill(signal));

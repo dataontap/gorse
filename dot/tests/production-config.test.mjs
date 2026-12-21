@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {directDatabaseUrl, validateProductionConfig} from '../production-config.mjs';
+import {carrierEnvironment, directDatabaseUrl, validateProductionConfig} from '../production-config.mjs';
 
 const config = {
   DOT_DATABASE_URL: 'postgresql://new.example.com/dot_production?sslmode=verify-full',
@@ -27,3 +27,16 @@ for (const [name, override] of Object.entries({
   'missing Clerk publishable key': {CLERK_PUBLISHABLE_KEY: undefined},
   'shared session and encryption secrets': {DOT_SESSION_SECRET: config.DOT_CREDENTIAL_ENCRYPTION_KEY},
 })) test(`reject ${name}`, () => assert.throws(() => validateProductionConfig({...config, ...override})));
+
+const carrier={NODE_ENV:'production',OXIO_ENVIRONMENT:'https://api.brandvno.com/',
+  OXIO_API_KEY:'sample',OXIO_AUTH_TOKEN:'example',OXIO_BRAND_ID:'brand'};
+test('map the existing carrier credentials only in production',()=>{
+  assert.deepEqual(carrierEnvironment(carrier),{OXIO_ENV:'production',OXIO_PROD_KEY:'sample',OXIO_PROD_AUTH_TOKEN:'example',OXIO_PROD_BRAND_ID:'brand'});
+  assert.deepEqual(carrierEnvironment({...carrier,NODE_ENV:'development'}),{});
+});
+test('never reuse credentials on staging, redirected hosts or incomplete settings',()=>{
+  for(const override of [{OXIO_ENVIRONMENT:'https://api-staging.brandvno.com'}, {OXIO_ENVIRONMENT:'https://api.brandvno.com.example.com'}, {OXIO_BRAND_ID:''}, {OXIO_AUTH_TOKEN:undefined}]){
+    assert.deepEqual(carrierEnvironment({...carrier,...override}),{OXIO_ENV:'production'});
+    assert.throws(()=>carrierEnvironment({...carrier,...override,DOT_LIVE_CHECKOUT:'enabled'}));
+  }
+});

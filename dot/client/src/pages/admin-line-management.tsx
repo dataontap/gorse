@@ -150,7 +150,7 @@ export default function AdminLineManagement() {
       case "developer_portal_production":
         return "Developer Portal (Production)";
       case "env_production":
-        return "DOT_CARRIER_BRAND_ID production secret";
+        return "Dot production brand ID";
       case "env":
         return "Dot carrier brand ID environment variable (fallback)";
       case "override":
@@ -331,7 +331,7 @@ export default function AdminLineManagement() {
                   Validation is using the <code className="font-mono">Dot carrier brand ID</code> environment fallback. Prefer
                   environment-specific validation metadata from a{" "}
                   {brandIdInfo?.oxioEnvironment === "production" ? "Production" : "Staging"} Developer Portal credential row
-                  {brandIdInfo?.oxioEnvironment === "production" ? " or DOT_CARRIER_BRAND_ID" : ""}. This metadata is not part of the create-line payload.
+                  {brandIdInfo?.oxioEnvironment === "production" ? " or the production brand ID secret" : ""}. This metadata is not part of the create-line payload.
                 </p>
               )}
               <p className="text-xs text-muted-foreground">
@@ -354,7 +354,7 @@ export default function AdminLineManagement() {
                 )}
                 <p className="text-amber-800 dark:text-amber-300">
                   {brandIdInfo?.oxioEnvironment === "production"
-                    ? "Set the DOT_CARRIER_BRAND_ID secret, or add a Production row in the Developer Portal API credentials, to enable Brand ID validation. Dot will continue to infer the actual brand from the production credentials."
+                    ? "Set the production brand ID secret, or add a Production row in the Developer Portal API credentials, to enable Brand ID validation. Dot will continue to infer the actual brand from the production credentials."
                     : "Add a Staging row in the Developer Portal API credentials to enable Brand ID validation. Dot will continue to infer the actual brand from those credentials."}
                 </p>
                 {brandIdInfo?.oxioBaseUrl && (
