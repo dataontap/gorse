@@ -9,3 +9,7 @@ The user chose “Fresh Clerk accounts and databases” and “keep all dot bran
 “Skip Google sign in . Only rely on the clerk email sign in.”
 **Why:** The user chose email-only authentication for Dot.
 **How to apply:** Keep social providers off in both environments and use Clerk email verification for membership.
+
+The $1 no-expiry eSIM is priced in Canadian dollars.
+**Why:** The user specified Canadian dollars despite the Stripe sandbox defaulting to USD.
+**How to apply:** Use a one-time CA$1.00 price for this eSIM in both test and live checkout.
