@@ -26,7 +26,7 @@ export function buildAcpKeySetupGuide(input: AcpKeySetupInput): string {
   if (permissions.has("order:physical")) actions.push("- Legacy physical SIM order access");
 
   return [
-    `ChatGPT Actions — OXIO ACP setup for ${input.name}`,
+    `ChatGPT Actions — Dot ACP setup for ${input.name}`,
     "",
     `Key identifier: ${input.keyPrefix}${"•".repeat(12)}`,
     `OpenAPI import URL: ${input.openApiUrl}`,

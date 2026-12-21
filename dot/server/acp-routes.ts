@@ -217,7 +217,7 @@ export function buildAcpOpenApiSpec(serverUrl: string) {
             status: { type: "string", const: "completed" },
             message: {
               type: "string",
-              const: "Your line is active. Sign in at OXIOnetwork.com/me to retrieve your eSIM profile.",
+              const: "Your line is active. Sign in to Dot at https://gorse.dotmobile.app/me/plans to retrieve your eSIM profile.",
             },
             manageUrl: { type: "string", const: "https://OXIOnetwork.com/me" },
           },

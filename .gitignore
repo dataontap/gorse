@@ -236,3 +236,4 @@ dot/.local/
 **/.credential_key
 dot/uploads/
 !dot/preview-session.sql
+!dot/checkout.sql

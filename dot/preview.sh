@@ -20,4 +20,5 @@ if [[ $(psql "${pg[@]}" -d dot_preview -Atc "SELECT to_regclass('public.users') 
   psql "${pg[@]}" -d dot_preview -c "SELECT count(*) FROM users" >/dev/null
 fi
 psql "${pg[@]}" -v ON_ERROR_STOP=1 -d dot_preview -f preview-session.sql
+psql "${pg[@]}" -v ON_ERROR_STOP=1 -d dot_preview -f checkout.sql
 exec node launch.mjs

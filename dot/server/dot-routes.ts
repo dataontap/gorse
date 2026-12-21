@@ -6,6 +6,7 @@ export function dotRoutes(app:Express){
  for(const [route,file] of Object.entries({'/privacy':'privacy','/about':'about','/terms':'terms','/download/android':'android'})){
   app.get(route,(_req,res)=>res.sendFile(path.join(assets,`${file}.html`)));
  }
+ app.get('/about-oxio',(_req,res)=>res.redirect('/about'));
  app.get('/dashboard',(_req,res)=>res.redirect('/home'));
  app.post('/api/imei-compatibility',rateLimit({windowMs:60000,limit:5}),async(req,res)=>{
    const imei=req.body?.imei;

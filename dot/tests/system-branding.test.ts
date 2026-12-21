@@ -99,24 +99,24 @@ describe("resolveSystemLogo", () => {
     },
   };
 
-  it("hides OXIO full logo and icon in Custom (default) theme across light and dark modes when unconfigured", () => {
+  it("shows Dot full logo and icon in Custom (default) theme across light and dark modes when unconfigured", () => {
     for (const mode of ["light", "dark"] as const) {
       for (const variant of ["full", "icon"] as const) {
         const res = resolveSystemLogo("default", mode, variant, emptyLogos);
-        assert.equal(res.visible, false);
-        assert.equal(res.src, null);
+        assert.equal(res.visible, true);
+        assert.equal(res.src, variant === "full" ? "/logo.svg" : "/favicon.png");
       }
     }
   });
 
-  it("always shows default OXIO logos in Brand (oxio) and Other (oxion) themes even when custom logos exist", () => {
+  it("always shows default Dot logos in Brand (oxio) and Other (oxion) themes even when custom logos exist", () => {
     for (const brand of ["oxio", "oxion"] as const) {
       for (const mode of ["light", "dark"] as const) {
         const full = resolveSystemLogo(brand, mode, "full", lightAndDarkLogos);
-        assert.deepEqual(full, { visible: true, src: "/oxio-logo.png", alt: "OXIO", isCustom: false });
+        assert.deepEqual(full, { visible: true, src: "/logo.svg", alt: "Dot", isCustom: false });
 
         const icon = resolveSystemLogo(brand, mode, "icon", lightAndDarkLogos);
-        assert.deepEqual(icon, { visible: true, src: "/oxio-favicon.png", alt: "OXIO", isCustom: false });
+        assert.deepEqual(icon, { visible: true, src: "/favicon.png", alt: "Dot", isCustom: false });
       }
     }
   });

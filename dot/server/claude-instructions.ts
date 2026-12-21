@@ -104,7 +104,7 @@ function apiInventoryMarkdown(routes: AuditedRoute[]): string {
 export async function generateClaudeInstructions(app: Express): Promise<{ filename: string; markdown: string }> {
   const now = new Date();
   const dateStamp = now.toISOString().slice(0, 10);
-  const filename = `oxio-platform-claude-instructions-${dateStamp}.md`;
+  const filename = `dot-platform-claude-instructions-${dateStamp}.md`;
 
   const routes = walkExpressApp(app);
   const readme = readFileSafe("README.md");

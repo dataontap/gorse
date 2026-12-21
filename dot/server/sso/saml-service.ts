@@ -382,8 +382,8 @@ export class SAMLService {
     cert.validity.notAfter.setFullYear(cert.validity.notAfter.getFullYear() + 2); // 2 years
 
     const attrs = [
-      { name: "commonName", value: `OXIO SSO - ${tenantName}` },
-      { name: "organizationName", value: "OXIO" },
+      { name: "commonName", value: `Dot SSO - ${tenantName}` },
+      { name: "organizationName", value: "Dot" },
       { shortName: "OU", value: "SSO Service" },
     ];
 

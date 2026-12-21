@@ -6690,7 +6690,7 @@ export const broadbandDevices = pgTable("broadband_devices", {
   subscriptionId: integer("subscription_id")
     .references(() => broadbandSubscriptions.id, { onDelete: "cascade" })
     .notNull(),
-  model: text("model").notNull().default("OXIO Home Gateway G1"),
+  model: text("model").notNull().default("Dot Home Gateway G1"),
   macAddress: text("mac_address"),
   serialNumber: text("serial_number"),
   status: text("status").notNull().default("offline"), // online|offline|low_power
@@ -6715,7 +6715,7 @@ export const broadbandDeviceConfigs = pgTable("broadband_device_configs", {
     .references(() => broadbandDevices.id, { onDelete: "cascade" })
     .notNull()
     .unique(),
-  ssid: text("ssid").notNull().default("OXIO-Home"),
+  ssid: text("ssid").notNull().default("Dot-Home"),
   encryptedWifiPassword: text("encrypted_wifi_password"),
   guestNetworkEnabled: boolean("guest_network_enabled").default(false),
   parentalControls: jsonb("parental_controls"),

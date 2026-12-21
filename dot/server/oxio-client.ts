@@ -163,7 +163,7 @@ async function oxioFetch<T = OxioJsonValue>(
 ): Promise<T> {
   const correlationId = crypto.randomUUID();
   if (!cfg.configured) {
-    throw new OxioError("Dot credentials not configured (OXIO_KEY / OXIO_AUTH_TOKEN missing)", 0, null, correlationId);
+    throw new OxioError("Dot carrier credentials are not configured", 0, null, correlationId);
   }
   const url = `${cfg.baseUrl}${path}`;
   const headers: Record<string, string> = {

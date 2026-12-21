@@ -445,6 +445,17 @@ subscriberRouter.post("/me/subscriptions", async (req, res) => {
 // The has-line check is the canonical oxio_lines lookup (current env,
 // non-archived) — errors propagate as 500 so clients FAIL CLOSED (the offer
 // only renders on a positive eligible:true).
+// Clerk retail members receive their first eSIM only from the paid order worker.
+subscriberRouter.use(["/me/payg-offer", "/me/oxio/activate-line"], async (req,res,next)=>{
+  if (!(req as any).clerkAuth || getSubscriberActorRole(req)!=='user') return next();
+  try {
+    const {sessionPool}=await import('@shared/db');
+    const issued=await sessionPool.query(`SELECT 1 FROM dot_esim_orders WHERE user_id=$1 AND state='issued'`,[getUserId(req)]);
+    if(issued.rowCount)return next();
+    if(req.method==='GET')return res.json({eligible:false,plan:null});
+    return res.status(402).json({message:'Complete your CA$1 eSIM checkout first.',checkout:'/checkout'});
+  } catch {return res.sendStatus(503)}
+});
 subscriberRouter.get("/me/payg-offer", async (req, res) => {
   try {
     const { getGlobalPaygOfferState } = await import("./payg-offer");
@@ -2344,7 +2355,7 @@ async function buildEsimActivationPayload(
       smdpAddress = parsed.smdpAddress;
       matchingId = parsed.matchingId;
     } else if (demoFallbackAllowed) {
-      smdpAddress = "rsp-smdp.oxionetwork.com";
+      smdpAddress = "demo.dot.invalid";
       matchingId = `${(sub ? sub.id.toString(36) : "LINE").toUpperCase()}-${userId.slice(0, 6).toUpperCase()}`;
       activationCode = `LPA:1$${smdpAddress}$${matchingId}`;
     }

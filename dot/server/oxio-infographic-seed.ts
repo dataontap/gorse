@@ -6,7 +6,7 @@ import { mediaAssets } from "@shared/schema";
 import { sql } from "drizzle-orm";
 import { writeAssetFileAsync, assetFileAvailable, backfillBlobIfMissing } from "./media-storage";
 
-const SEED_KEY = "oxio-features-infographic-v1";
+const SEED_KEY = "dot-features-infographic-v1";
 const SEED_TAG = "Dot Features";
 
 type MediaAssetInsert = typeof mediaAssets.$inferInsert;
@@ -26,18 +26,18 @@ const INFOGRAPHICS: InfographicSpec[] = [
     seedKey: `${SEED_KEY}-en`,
     title: "Dot — Platform Features Infographic (EN)",
     description: `${SEED_TAG}: One-page poster covering the 8 Dot pillars (Plan & Catalog, Subscriber & CRM, Billing & Orders, Brands & Suppliers, WNOC, Network Intelligence, AI-First & LLM Agents, Admin & Governance), the Humans ⇄ LLM Agents shared-surface bridge, the 12 named telecom AI agents, and the major integrations.`,
-    prompt: "One-page visual overview of OXIOnetwork.com (Dot) covering the 8 capability pillars, the AI-first humans+agents shared-surface bridge, the 12 named telecom AI agents, and the major integrations.",
-    sourcePath: path.join(process.cwd(), "client", "public", "oxio-features-infographic.jpg"),
-    fileName: "oxio-features-infographic.jpg",
+    prompt: "One-page visual overview of Dot covering the 8 capability pillars, the AI-first humans+agents shared-surface bridge, the 12 named telecom AI agents, and the major integrations.",
+    sourcePath: path.join(process.cwd(), "client", "public", "dot-features-infographic.jpg"),
+    fileName: "dot-features-infographic.jpg",
     language: "en",
   },
   {
     seedKey: `${SEED_KEY}-es`,
     title: "Dot — Infografía de Funciones de la Plataforma (ES)",
     description: `${SEED_TAG}: Póster de una página que cubre los 8 pilares de Dot, el puente compartido Humanos ⇄ Agentes LLM, los 12 agentes IA de telecomunicaciones nombrados y las integraciones principales.`,
-    prompt: "Resumen visual de una página de OXIOnetwork.com (Dot) que cubre los 8 pilares de capacidades, el puente humanos+agentes con superficie compartida diseñada AI-first, los 12 agentes IA de telecomunicaciones nombrados y las integraciones principales.",
-    sourcePath: path.join(process.cwd(), "client", "public", "oxio-features-infographic-es.jpg"),
-    fileName: "oxio-features-infographic-es.jpg",
+    prompt: "Resumen visual de una página de Dot que cubre los 8 pilares de capacidades, el puente humanos+agentes con superficie compartida diseñada AI-first, los 12 agentes IA de telecomunicaciones nombrados y las integraciones principales.",
+    sourcePath: path.join(process.cwd(), "client", "public", "dot-features-infographic-es.jpg"),
+    fileName: "dot-features-infographic-es.jpg",
     language: "es",
   },
 ];

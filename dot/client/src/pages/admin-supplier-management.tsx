@@ -320,7 +320,7 @@ function SupplierFormDialog({
           </div>
           <div>
             <Label>Provider Code *</Label>
-            <Input value={form.providerCode} onChange={(e) => setForm({ ...form, providerCode: e.target.value })} placeholder="e.g., OXIO_USA" />
+            <Input value={form.providerCode} onChange={(e) => setForm({ ...form, providerCode: e.target.value })} placeholder="e.g., DOT_CA" />
           </div>
           <div>
             <Label>Coverage Regions (comma-separated)</Label>

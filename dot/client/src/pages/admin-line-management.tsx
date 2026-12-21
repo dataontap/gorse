@@ -150,9 +150,9 @@ export default function AdminLineManagement() {
       case "developer_portal_production":
         return "Developer Portal (Production)";
       case "env_production":
-        return "OXIO_PROD_BRAND_ID production secret";
+        return "DOT_CARRIER_BRAND_ID production secret";
       case "env":
-        return "OXIO_BRAND_ID environment variable (fallback)";
+        return "Dot carrier brand ID environment variable (fallback)";
       case "override":
         return "request override";
       default:
@@ -328,10 +328,10 @@ export default function AdminLineManagement() {
               )}
               {brandIdInfo?.source === "env" && (
                 <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="warn-brand-id-env-fallback">
-                  Validation is using the <code className="font-mono">OXIO_BRAND_ID</code> environment fallback. Prefer
+                  Validation is using the <code className="font-mono">Dot carrier brand ID</code> environment fallback. Prefer
                   environment-specific validation metadata from a{" "}
                   {brandIdInfo?.oxioEnvironment === "production" ? "Production" : "Staging"} Developer Portal credential row
-                  {brandIdInfo?.oxioEnvironment === "production" ? " or OXIO_PROD_BRAND_ID" : ""}. This metadata is not part of the create-line payload.
+                  {brandIdInfo?.oxioEnvironment === "production" ? " or DOT_CARRIER_BRAND_ID" : ""}. This metadata is not part of the create-line payload.
                 </p>
               )}
               <p className="text-xs text-muted-foreground">
@@ -354,7 +354,7 @@ export default function AdminLineManagement() {
                 )}
                 <p className="text-amber-800 dark:text-amber-300">
                   {brandIdInfo?.oxioEnvironment === "production"
-                    ? "Set the OXIO_PROD_BRAND_ID secret, or add a Production row in the Developer Portal API credentials, to enable Brand ID validation. Dot will continue to infer the actual brand from the production credentials."
+                    ? "Set the DOT_CARRIER_BRAND_ID secret, or add a Production row in the Developer Portal API credentials, to enable Brand ID validation. Dot will continue to infer the actual brand from the production credentials."
                     : "Add a Staging row in the Developer Portal API credentials to enable Brand ID validation. Dot will continue to infer the actual brand from those credentials."}
                 </p>
                 {brandIdInfo?.oxioBaseUrl && (

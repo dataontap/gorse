@@ -253,6 +253,7 @@ export async function provisionOxioLine(params: {
   force?: boolean;
   brandId?: string;
   subscriptionId?: number | null;
+  expectedEndUserId?: string;
   actor: ProvisionActor;
 }): Promise<ProvisionResult> {
   // Serialized per user: the canonical existing-line predicate is re-checked
@@ -267,6 +268,7 @@ async function doProvisionOxioLine(params: {
   force?: boolean;
   brandId?: string;
   subscriptionId?: number | null;
+  expectedEndUserId?: string;
   actor: ProvisionActor;
 }): Promise<ProvisionResult> {
   const { oxioLines, users: usersTable } = await import("@shared/schema");
@@ -285,6 +287,7 @@ async function doProvisionOxioLine(params: {
 
   const user = await db.query.users.findFirst({ where: (users, { eq: e }) => e(users.id, params.userId) });
   if (!user) return fail(404, { error: "User not found", message: "User not found" });
+  if (params.expectedEndUserId && user.oxioEndUserId !== params.expectedEndUserId) return fail(409,{reason:"identity_changed"});
   if (!user.oxioEndUserId) {
     return fail(400, {
       error: "User does not have an Dot end user ID",
@@ -368,7 +371,8 @@ async function doProvisionOxioLine(params: {
   // verify the subscriber by exact email under the active credentials.
   const lastSyncEnv = (user as { oxioLastSyncEnv?: string | null }).oxioLastSyncEnv || null;
   const { isOxioSyncEnvCurrent } = await import("./oxio-provisioning");
-  if (!isOxioSyncEnvCurrent(lastSyncEnv, cfg.baseUrl) || cfg.environment === "production") {
+  if (params.expectedEndUserId && !isOxioSyncEnvCurrent(lastSyncEnv,cfg.baseUrl)) return fail(409,{reason:"environment_mismatch"});
+  if (!params.expectedEndUserId && (!isOxioSyncEnvCurrent(lastSyncEnv, cfg.baseUrl) || cfg.environment === "production")) {
     console.log(
       `[oxio] stage=identity-preflight user=${user.id} stored environment is missing or stale; rebinding before createLine`,
     );
@@ -508,9 +512,9 @@ async function doProvisionOxioLine(params: {
   const emptyCreateResponse = () =>
     fail(502, {
       error:
-        "Dot returned no line for the submitted allocation. The outcome is uncertain; do not retry and run Sync from OXIO.",
+        "Dot returned no line for the submitted allocation. The outcome is uncertain; do not retry and run Sync from Dot.",
       message:
-        "Dot returned no line for the submitted allocation. The outcome is uncertain; do not retry and run Sync from OXIO.",
+        "Dot returned no line for the submitted allocation. The outcome is uncertain; do not retry and run Sync from Dot.",
       reason: "persistence_uncertain",
       stage: "empty-create-response",
       submissionDisposition: "uncertain",
@@ -535,7 +539,7 @@ async function doProvisionOxioLine(params: {
       // Auto-recovery: if Dot says it doesn't know this end user, try the
       // email lookup once and retry the create.
       if (
-        canRetryCreateAfterEndUserRebind(
+        !params.expectedEndUserId && canRetryCreateAfterEndUserRebind(
           diag.reason,
           diag.upstreamStatus,
         )
@@ -562,8 +566,8 @@ async function doProvisionOxioLine(params: {
                 const recovered = await recoverUncertainCreate();
                 if (recovered) return recovered;
                 return fail(502, {
-                  error: "The retried Dot line request has an uncertain outcome. Do not retry; run Sync from OXIO.",
-                  message: "The retried Dot line request has an uncertain outcome. Do not retry; run Sync from OXIO.",
+                  error: "The retried Dot line request has an uncertain outcome. Do not retry; run Sync from Dot.",
+                  message: "The retried Dot line request has an uncertain outcome. Do not retry; run Sync from Dot.",
                   reason: "persistence_uncertain",
                   stage: "post-rebind-create-reconcile",
                   submissionDisposition: "uncertain",
@@ -686,8 +690,8 @@ async function doProvisionOxioLine(params: {
     const recovered = await recoverUncertainCreate();
     if (recovered) return recovered;
     return fail(500, {
-      error: "Dot accepted the line request, but local reconciliation is not yet complete. Do not retry; run Sync from OXIO.",
-      message: "Dot accepted the line request, but local reconciliation is not yet complete. Do not retry; run Sync from OXIO.",
+      error: "Dot accepted the line request, but local reconciliation is not yet complete. Do not retry; run Sync from Dot.",
+      message: "Dot accepted the line request, but local reconciliation is not yet complete. Do not retry; run Sync from Dot.",
       reason: "persistence_uncertain",
       stage: "local-persistence",
     });

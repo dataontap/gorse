@@ -26,7 +26,7 @@ import {
 export const ACP_ACTIVATION_PERMISSION = "line:activate";
 export const ACP_ACCOUNT_URL = "https://OXIOnetwork.com/me";
 export const ACP_ACTIVATION_SUCCESS_MESSAGE =
-  "Your line is active. Sign in at OXIOnetwork.com/me to retrieve your eSIM profile.";
+  "Your line is active. Sign in to Dot at https://gorse.dotmobile.app/me/plans to retrieve your eSIM profile.";
 export const ACP_GENERIC_INELIGIBLE = GENERIC_INVITATION;
 
 export type AcpActivationOutcome =

@@ -957,10 +957,10 @@ export default function HelpCenter() {
               </div>
             </div>
 
-            <Link href="/about-oxio">
+            <a href="/about">
               <Card
                 className="mb-8 cursor-pointer hover:shadow-md transition-shadow border-blue-200 dark:border-blue-900 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40"
-                data-testid="card-about-oxio"
+                data-testid="card-about-dot"
               >
                 <CardContent className="p-4 flex items-center gap-4">
                   <div className="p-3 rounded-lg bg-blue-100 dark:bg-blue-900/40 border border-blue-200 dark:border-blue-800">
@@ -968,18 +968,18 @@ export default function HelpCenter() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-foreground">
-                      {lang === "en" ? "About Dot — features at a glance" : "Acerca de Dot — funciones de un vistazo"}
+                      {lang === "en" ? "About Dot" : "Acerca de Dot"}
                     </p>
                     <p className="text-xs text-muted-foreground line-clamp-2">
                       {lang === "en"
-                        ? "See the full platform on a single visual map. Great for onboarding new teammates or briefing prospects."
-                        : "Ve toda la plataforma en un solo mapa visual. Ideal para incorporar nuevos compañeros o presentaciones a prospectos."}
+                        ? "Learn about Dot and mobile connectivity for Canadians."
+                        : "Descubre Dot y la conectividad móvil para los canadienses."}
                     </p>
                   </div>
                   <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                 </CardContent>
               </Card>
-            </Link>
+            </a>
 
             <Card
               className="mb-8 cursor-pointer border-violet-200 bg-gradient-to-r from-violet-50 to-blue-50 transition-shadow hover:shadow-md dark:border-violet-900 dark:from-violet-950/40 dark:to-blue-950/40"

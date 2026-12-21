@@ -7,8 +7,8 @@ const field = (key: string, label: string, value: string, kind?: "url"): Website
 const optionalField = (f: WebsiteField): WebsiteField => ({ ...f, optional: true });
 export const websiteLandingFields: Record<string, WebsiteField[]> = {
   home: [
-    optionalField(field("headerTagline", "Site-wide header tagline · beside the OXIO logo", "PRIVATE NETWORK DEMO")),
-    field("kicker", "Hero introduction", "The OXIO knowledge network"),
+    optionalField(field("headerTagline", "Site-wide header tagline · beside the Dot logo", "PRIVATE NETWORK DEMO")),
+    field("kicker", "Hero introduction", "The Dot knowledge network"),
     field("accentTitle", "Hero highlighted heading", "An open place\nto start."),
     field("primaryLabel", "Primary button label", "Start building"), field("primaryUrl", "Primary button destination", "/website/developers/quickstart", "url"),
     field("secondaryLabel", "Secondary button label", "Explore our thinking"), field("secondaryUrl", "Secondary button destination", "/website/articles", "url"),
@@ -31,11 +31,11 @@ export const websiteLandingFields: Record<string, WebsiteField[]> = {
     field("boundaryKicker", "Public information introduction", "An open window. A clear boundary."),
     field("boundaryTitle", "Public information heading", "Shared knowledge.\nProtected operations."),
     field("boundarySubtitle", "Review heading", "Public by review.\nNot by accident."),
-    field("boundarySummary", "Public information description", "This is OXIO's public knowledge space. Published resources are reviewed separately from private account, network and operational systems."),
+    field("boundarySummary", "Public information description", "This is Dot's public knowledge space. Published resources are reviewed separately from private account, network and operational systems."),
     field("boundaryLabel", "Platform link label", "Understand the platform →"), field("boundaryUrl", "Platform destination", "/website/developers/about", "url"),
     field("ctaTitle", "Closing heading", "Your next idea starts here."), field("ctaSummary", "Closing description", "Take the first step. The developer guide will meet you there."),
     field("ctaLabel", "Closing button label", "Open the quickstart"), field("ctaUrl", "Closing destination", "/website/developers/quickstart", "url"),
-    optionalField(field("footerText", "Site-wide footer · left text", "OXIO · A world more connected.")),
+    optionalField(field("footerText", "Site-wide footer · left text", "Dot · A world more connected.")),
     optionalField(field("footerLinkOneLabel", "Site-wide footer · first link label", "About the platform")),
     optionalField(field("footerLinkOneUrl", "Site-wide footer · first link destination", "/website/developers/about", "url")),
     optionalField(field("footerLinkTwoLabel", "Site-wide footer · second link label", "Support")),
@@ -43,7 +43,7 @@ export const websiteLandingFields: Record<string, WebsiteField[]> = {
     optionalField(field("footerNote", "Site-wide footer · right text", "Public knowledge. Reviewed.")),
   ],
   knowledge: [
-    field("kicker", "Introduction", "The OXIO fieldnotes"), field("searchLabel", "Search label", "Explore the knowledge network"),
+    field("kicker", "Introduction", "The Dot fieldnotes"), field("searchLabel", "Search label", "Explore the knowledge network"),
     field("searchPlaceholder", "Search placeholder", "Search titles and summaries…"),
   ],
   support: [

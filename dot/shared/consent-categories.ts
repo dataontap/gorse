@@ -20,7 +20,7 @@ export const CONSENT_CATEGORIES: ConsentCategoryDef[] = [
     id: "network_diagnostics",
     title: "Network diagnostics for troubleshooting",
     shares:
-      "Your line status, eSIM/SIM provisioning state, and recent connection events with OXIO support staff and the support assistant.",
+      "Your line status, eSIM/SIM provisioning state, and recent connection events with Dot support staff and the support assistant.",
     value:
       "Faster, more precise troubleshooting — support can see what's wrong without asking you to read out settings.",
   },

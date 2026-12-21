@@ -52,9 +52,9 @@ export function resolveSystemLogo(
     };
   }
 
-  // Custom ("default") theme hides Dot branding and shows only Owner-uploaded custom logos.
+  // Keep Dot visible until an owner-supplied logo for this theme is available.
   if (!logos) {
-    return { visible: false, src: null, alt: "", isCustom: false };
+    return {visible:true,src:variant === "full" ? "/logo.svg" : "/favicon.png",alt:"Dot",isCustom:false};
   }
 
   const asset =
@@ -67,7 +67,7 @@ export function resolveSystemLogo(
         : logos.iconLight;
 
   if (!asset?.url) {
-    return { visible: false, src: null, alt: "", isCustom: false };
+    return {visible:true,src:variant === "full" ? "/logo.svg" : "/favicon.png",alt:"Dot",isCustom:false};
   }
 
   return {
@@ -103,7 +103,7 @@ export function SystemLogo({ variant, className, "data-testid": testId }: System
       alt={resolved.alt}
       className={cn("object-contain", className)}
       data-testid={testId ?? `system-logo-${variant}`}
-      data-logo-source={resolved.isCustom ? "custom" : "oxio"}
+      data-logo-source={resolved.isCustom ? "custom" : "dot"}
     />
   );
 }

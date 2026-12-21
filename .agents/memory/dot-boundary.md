@@ -13,3 +13,7 @@ The user chose “Fresh Clerk accounts and databases” and “keep all dot bran
 The $1 no-expiry eSIM is priced in Canadian dollars.
 **Why:** The user specified Canadian dollars despite the Stripe sandbox defaulting to USD.
 **How to apply:** Use a one-time CA$1.00 price for this eSIM in both test and live checkout.
+
+“This will be going to production on carrier side not staging.”
+**Why:** Dot uses the production carrier for real eSIMs. A test payment must never issue a real line.
+**How to apply:** Keep Stripe sandbox independent of the carrier. Use verified live payments and dedicated production credentials only for fulfillment.

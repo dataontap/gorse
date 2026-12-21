@@ -22,7 +22,7 @@ function Entry(){
  const root=useRef<HTMLDivElement>(null);
  const [verify,setVerify]=useState(false);
  useEffect(()=>{
-   if(isSignedIn) location.replace(home?'/home':target);
+   if(isSignedIn) location.replace(home?'/home':joining&&!query.has('invite')?'/checkout':target);
  },[isSignedIn]);
  useEffect(()=>{
    if(!root.current)return;

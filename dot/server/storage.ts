@@ -8930,7 +8930,7 @@ export async function changeSubscriptionPlan(
         )).limit(1))[0]
       : null;
     if (owner === "oxio" && !oxioLine) {
-      throw new Error("OXIO-owned plan change requires an active Dot line");
+      throw new Error("Dot-owned plan change requires an active Dot line");
     }
     // A request event is intentionally distinct from plan_changed: the
     // subscription remains on oldPlanId until the outcome transaction below.

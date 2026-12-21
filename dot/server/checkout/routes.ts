@@ -1,0 +1,70 @@
+import type {Express} from 'express';
+import {rateLimit} from 'express-rate-limit';
+import {sessionPool as pool} from '@shared/db';
+import {currentPrice,ensureStripe,live,origin} from './stripe';
+import {carrierReady,reconcile} from './fulfill';
+import {getStripeSync,getUncachableStripeClient} from '../stripeClient';
+
+export async function startSession(userId:string,email:string){
+  const price=await currentPrice();
+  const {rows:[order]}=await pool.query(`INSERT INTO dot_esim_orders(user_id,price_id,live) VALUES($1,$2,$3)
+    ON CONFLICT(user_id) DO UPDATE SET user_id=excluded.user_id RETURNING *`,[userId,price,live]);
+  if(order.live!==live)throw Error('Mode changed');
+  if(order.state!=='open')return {state:order.state};
+  if(order.session_id){
+    await (await getStripeSync()).syncSingleEntity(order.session_id);
+    const {rows:[existing]}=await pool.query('SELECT status,url FROM stripe.checkout_sessions WHERE id=$1 AND livemode=$2',[order.session_id,live]);
+    if(existing?.status==='open' && existing.url)return {url:existing.url};
+    if(existing?.status!=='expired')return {state:'confirming'};
+    const next=await pool.query(`UPDATE dot_esim_orders SET attempt=attempt+1,session_id=NULL,price_id=$2,updated_at=now()
+      WHERE id=$1 AND session_id=$3 AND state='open' RETURNING attempt`,[order.id,price,order.session_id]);
+    if(!next.rowCount)return {state:'confirming'};
+    order.attempt=next.rows[0].attempt;
+    order.price_id=price;
+  }
+  if(order.price_id!==price)throw Error('Catalog changed');
+  const stripe=await getUncachableStripeClient();
+  const session=await stripe.checkout.sessions.create({
+    branding_settings:{icon:{type:'url',url:origin()+'/favicon.png'},display_name:'Dot',background_color:'#222222',button_color:'#509aff'},
+    mode:'payment',payment_method_types:['card'],customer_email:email,customer_creation:'always',
+    line_items:[{price,quantity:1}],adaptive_pricing:{enabled:false},
+    client_reference_id:order.id,metadata:{sku:'esim_beta',order_id:order.id},
+    success_url:origin()+'/checkout?result=success',cancel_url:origin()+'/checkout?result=cancel',
+  },{idempotencyKey:`dot-checkout-${order.id}-${order.attempt}`});
+  if(!session.url||session.livemode!==live||session.currency!=='cad'||session.amount_total!==100)throw Error('Checkout mismatch');
+  const saved=await pool.query(`UPDATE dot_esim_orders SET session_id=$2,updated_at=now() WHERE id=$1 AND attempt=$3 AND state='open' AND (session_id IS NULL OR session_id=$2)`,[order.id,session.id,order.attempt]);
+  if(!saved.rowCount)return {state:'confirming'};
+  return {url:session.url};
+}
+
+export function checkoutRoutes(app:Express){
+  const run=async()=>{try{await ensureStripe();await reconcile()}catch{console.error('[checkout] Payment sync unavailable; will retry')}};
+  if(!live||process.env.DOT_LIVE_CHECKOUT==='enabled'){
+    void run();setInterval(run,30000).unref();
+  }
+  app.post('/api/dot/checkout/:action',rateLimit({windowMs:60000,limit:35}),async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    const user=req.user as {id:string;role:string}|undefined;
+    const subject=(req as any).clerkAuth?.userId;
+    if(!user || !subject)return res.sendStatus(401);
+    if(user.role!=='user')return res.sendStatus(403);
+    const action=req.params.action;
+    if(!['start','status','confirm'].includes(action))return res.sendStatus(404);
+    try{
+      const {rows:[member]}=await pool.query(`SELECT u.email,u.oxio_end_user_id,u.oxio_line_id,o.state,o.session_id FROM users u JOIN auth_identities a ON a.user_id=u.id
+        LEFT JOIN dot_esim_orders o ON o.user_id=u.id AND o.live=$3
+        WHERE u.id=$1 AND a.subject=$2 AND a.provider='clerk' AND a.revoked_at IS NULL AND u.enabled AND u.role='user' AND lower(u.email)=lower(a.verified_email)`,[user.id,subject,live]);
+      if(!member)return res.sendStatus(403);
+      if(member.state && member.state!=='open')return res.json({state:!live && member.state==='paid'?'testPaid':member.state,waiting:!carrierReady()});
+      if(action==='status')return res.json({state:member.state||'none'});
+      if(live&&!carrierReady())return res.sendStatus(503);
+      await ensureStripe();
+      if(action==='confirm'){
+        if(member.session_id){await (await getStripeSync()).syncSingleEntity(member.session_id);await reconcile()}
+        return res.json({state:'confirming'});
+      }
+      if(member.oxio_end_user_id||member.oxio_line_id)return res.json({state:'existing'});
+      return res.json(await startSession(user.id,member.email));
+    }catch{console.warn('[checkout] Could not process request');return res.sendStatus(503)}
+  });
+}

@@ -76,9 +76,9 @@ function installationEmail(activation: string, qrDataUrl: string | null) {
     ? `<p><img alt="eSIM installation QR code" src="${qrDataUrl}" style="max-width:280px;height:auto"></p>`
     : "";
   return {
-    subject: "Your eSIM installation details",
-    text: `Your active eSIM installation details were requested.\n\nActivation information:\n${activation}\n\nIf you did not request this email, contact OXIOnetwork.com support.`,
-    html: `<h1>Your eSIM installation details</h1><p>Your active eSIM installation details were requested.</p>${qr}<p><strong>Activation information:</strong><br>${safe}</p><p>If you did not request this email, contact OXIOnetwork.com support.</p>`,
+    subject: "Your Dot eSIM installation details",
+    text: `Your active eSIM installation details were requested.\n\nActivation information:\n${activation}\n\nIf you did not request this email, contact Dot support.`,
+    html: `<h1>Your Dot eSIM installation details</h1><p>Your active eSIM installation details were requested.</p>${qr}<p><strong>Activation information:</strong><br>${safe}</p><p>If you did not request this email, contact Dot support.</p>`,
   };
 }
 

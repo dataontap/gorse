@@ -368,7 +368,7 @@ function HelpArticlesManagement() {
             {helpLang === "en" ? "Help Articles" : "Artículos de Ayuda"} ({filteredHelpArticles.length})
           </CardTitle>
           <CardDescription>
-            Source: help.brandvno.com &middot; {helpLang === "en" ? "English" : "Español"}
+            Source: carrier documentation &middot; {helpLang === "en" ? "English" : "Español"}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -632,7 +632,7 @@ function HelpArticlesManagement() {
                   <a href={previewArticle.sourceUrl[helpLang]} target="_blank" rel="noopener noreferrer"
                     className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1">
                     <ExternalLink className="h-3 w-3" />
-                    View original at help.brandvno.com
+                    View original carrier documentation
                   </a>
                 </div>
               )}

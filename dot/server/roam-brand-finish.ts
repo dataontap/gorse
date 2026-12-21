@@ -10,7 +10,7 @@ export const ROAM_BRAND_FINISH_PAYLOAD = {
     url: ROAM_SKILL_URL,
     previewUrl: ROAM_SKILL_PREVIEW_URL,
     description:
-      "Governs the OXION brand theme + Media & Content Studio brand finish.",
+      "Governs the Dot brand theme + Media & Content Studio brand finish.",
     registered: false,
     instructionId: null as string | null,
   },

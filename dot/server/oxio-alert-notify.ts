@@ -52,7 +52,7 @@ async function buildCandidates(): Promise<OxioAlertCandidate[]> {
       severity: "critical",
       title: "[Dot] Credentials not configured",
       message:
-        "Dot API credentials are missing (OXIO_KEY / OXIO_AUTH_TOKEN). New user provisioning will fail until they are set.",
+        "Dot carrier credentials are missing. New user provisioning will fail until they are set.",
       metadata: { reason: "not_configured", redirectUrl: ADMIN_LINK },
     });
     return candidates;

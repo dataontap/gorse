@@ -1,3 +1,4 @@
+import DotCheckout from "./dot/Checkout";
 import { useEffect } from "react";
 import { Switch, Route, useLocation, Router as WouterRouter } from "wouter";
 import { ClerkProvider, Show } from "@clerk/react";
@@ -185,6 +186,7 @@ function HomeRedirect() {
 function Router() {
   return (
     <Switch>
+      <Route path="/checkout"><ProtectedRoute><DotCheckout /></ProtectedRoute></Route>
       {/* Legacy alias: forwards to /sign-in with the same query string. */}
       <Route path="/login" component={DotEntry} />
       <Route path="/signup" component={DotEntry} />

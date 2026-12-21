@@ -784,7 +784,7 @@ const TOOLS: AssistantTool[] = [
   {
     name: "resend_esim",
     description:
-      "Re-fetch a subscriber's eSIM activation (LPA) from OXIO and regenerate the QR/download. Identify the subscriber by email. Real OXIO call; records an agent action event.",
+      "Re-fetch a subscriber's eSIM activation (LPA) from Dot and regenerate the QR/download. Identify the subscriber by email. Real Dot call; records an agent action event.",
     requiredRoles: ["agent", "admin", "owner"],
     parameters: {
       email: { type: "string", description: "Subscriber email", required: true },
@@ -800,7 +800,7 @@ const TOOLS: AssistantTool[] = [
   {
     name: "suspend_service",
     description:
-      "Suspend (pause) a subscriber's OXIO line. Identify by email. Real OXIO status change (PAUSED); records an agent action event. Destructive — requires confirmation.",
+      "Suspend (pause) a subscriber's Dot line. Identify by email. Real Dot status change (PAUSED); records an agent action event. Destructive — requires confirmation.",
     requiredRoles: ["agent", "admin", "owner"],
     requiresConfirmation: true,
     parameters: {
@@ -817,7 +817,7 @@ const TOOLS: AssistantTool[] = [
   {
     name: "deactivate_service",
     description:
-      "Deactivate a subscriber's OXIO line. Identify by email. Real OXIO status change (DEACTIVATED); records an agent action event. Destructive — requires confirmation.",
+      "Deactivate a subscriber's Dot line. Identify by email. Real Dot status change (DEACTIVATED); records an agent action event. Destructive — requires confirmation.",
     requiredRoles: ["agent", "admin", "owner"],
     requiresConfirmation: true,
     parameters: {
@@ -834,7 +834,7 @@ const TOOLS: AssistantTool[] = [
   {
     name: "reactivate_line",
     description:
-      "Reactivate a suspended/expired OXIO line. Identify by email. Real OXIO status change (ACTIVATED); records an agent action event.",
+      "Reactivate a suspended/expired Dot line. Identify by email. Real Dot status change (ACTIVATED); records an agent action event.",
     requiredRoles: ["agent", "admin", "owner"],
     requiresConfirmation: true,
     parameters: {
@@ -851,7 +851,7 @@ const TOOLS: AssistantTool[] = [
   {
     name: "sim_swap",
     description:
-      "Swap the SIM on a subscriber's OXIO line. Identify by email. newSimType PHYSICAL requires newIccid. Real OXIO call; records an agent action event. Destructive — requires confirmation.",
+      "Swap the SIM on a subscriber's Dot line. Identify by email. newSimType PHYSICAL requires newIccid. Real Dot call; records an agent action event. Destructive — requires confirmation.",
     requiredRoles: ["agent", "admin", "owner"],
     requiresConfirmation: true,
     parameters: {
@@ -879,13 +879,13 @@ const TOOLS: AssistantTool[] = [
   {
     name: "change_number",
     description:
-      "Assign a new OXIO-issued number to a subscriber's line (no other carrier involved). Identify by email; provide an exact phoneNumber (+1XXXXXXXXXX) OR a 3-digit preferredAreaCode. PROD-773: may be staging-limited — the real OXIO outcome is surfaced. Destructive — requires confirmation.",
+      "Assign a new Dot-issued number to a subscriber's line (no other carrier involved). Identify by email; provide an exact phoneNumber (+1XXXXXXXXXX) OR a 3-digit preferredAreaCode. PROD-773: may be staging-limited — the real Dot outcome is surfaced. Destructive — requires confirmation.",
     requiredRoles: ["agent", "admin", "owner"],
     requiresConfirmation: true,
     parameters: {
       email: { type: "string", description: "Subscriber email", required: true },
       phoneNumber: { type: "string", description: "Exact new number, E.164 (+1XXXXXXXXXX)" },
-      preferredAreaCode: { type: "string", description: "3-digit area code to let OXIO pick a number" },
+      preferredAreaCode: { type: "string", description: "3-digit area code to let Dot pick a number" },
     },
     handler: async (params, ctx) => {
       const mod = await import("../oxio-agent-actions");
@@ -938,7 +938,7 @@ const TOOLS: AssistantTool[] = [
   {
     name: "update_subscriber_profile",
     description:
-      "Update a subscriber's OXIO end-user profile (name, email, contact phone, address). Identify by email. Real OXIO call; records an agent action event. Requires confirmation.",
+      "Update a subscriber's Dot end-user profile (name, email, contact phone, address). Identify by email. Real Dot call; records an agent action event. Requires confirmation.",
     requiredRoles: ["agent", "admin", "owner"],
     requiresConfirmation: true,
     parameters: {
@@ -978,7 +978,7 @@ const TOOLS: AssistantTool[] = [
   {
     name: "send_sms",
     description:
-      "Send an SMS notification to a subscriber via OXIO (SMS only — OXIO has NO email channel). Identify by email; body 1–500 chars. Real OXIO call; records an agent action event. Requires confirmation.",
+      "Send an SMS notification to a subscriber via Dot (SMS only — Dot has NO email channel). Identify by email; body 1–500 chars. Real Dot call; records an agent action event. Requires confirmation.",
     requiredRoles: ["agent", "admin", "owner"],
     requiresConfirmation: true,
     parameters: {
@@ -3864,15 +3864,15 @@ function summarizeWriteAction(tool: string, args: any): string {
     case "delete_brand":
       return `Permanently delete brand "${a.brandName ?? ""}".`;
     case "suspend_service":
-      return `Suspend (pause) the OXIO line for subscriber ${a.email ?? ""}.`;
+      return `Suspend (pause) the Dot line for subscriber ${a.email ?? ""}.`;
     case "deactivate_service":
-      return `Deactivate the OXIO line for subscriber ${a.email ?? ""}.`;
+      return `Deactivate the Dot line for subscriber ${a.email ?? ""}.`;
     case "reactivate_line":
-      return `Reactivate the OXIO line for subscriber ${a.email ?? ""}.`;
+      return `Reactivate the Dot line for subscriber ${a.email ?? ""}.`;
     case "sim_swap":
       return `Swap the SIM (${a.newSimType ?? "EMBEDDED"}) on subscriber ${a.email ?? ""}'s line${a.newIccid ? ` to ICCID ${a.newIccid}` : ""}.`;
     case "change_number":
-      return `Change subscriber ${a.email ?? ""}'s OXIO number${a.phoneNumber ? ` to ${a.phoneNumber}` : a.preferredAreaCode ? ` (area code ${a.preferredAreaCode})` : ""}.`;
+      return `Change subscriber ${a.email ?? ""}'s Dot number${a.phoneNumber ? ` to ${a.phoneNumber}` : a.preferredAreaCode ? ` (area code ${a.preferredAreaCode})` : ""}.`;
     case "submit_port_in":
       return `Submit a port-in of ${a.phoneNumber ?? ""} onto subscriber ${a.email ?? ""}'s line.`;
     case "update_subscriber_profile": {
@@ -3880,7 +3880,7 @@ function summarizeWriteAction(tool: string, args: any): string {
       for (const k of ["firstName", "lastName", "newEmail", "contactPhoneNumber", "address1", "city", "state", "postalCode", "country"]) {
         if (a[k] !== undefined && a[k] !== "") f.push(k);
       }
-      return `Update subscriber ${a.email ?? ""}'s OXIO profile${f.length ? ` (${f.join(", ")})` : ""}.`;
+      return `Update subscriber ${a.email ?? ""}'s Dot profile${f.length ? ` (${f.join(", ")})` : ""}.`;
     }
     case "send_sms":
       return `Send an SMS to subscriber ${a.email ?? ""}: "${String(a.body ?? "").slice(0, 60)}".`;

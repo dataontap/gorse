@@ -300,7 +300,7 @@ export default function AdminAcpConfig() {
       const response = await fetch(details.openApiUrl, { headers: { Accept: "application/json" } });
       if (!response.ok) throw new Error(`Schema request returned ${response.status}`);
       const schema = await response.text();
-      downloadText(schema, "oxio-acp-openapi.json", "application/json;charset=utf-8");
+      downloadText(schema, "dot-acp-openapi.json", "application/json;charset=utf-8");
     } catch (error) {
       toast({
         title: "Schema download failed",
@@ -1140,7 +1140,7 @@ export default function AdminAcpConfig() {
           <CardContent className="space-y-5">
             <div className="rounded-lg border bg-muted/40 p-4 text-sm">
               <div className="flex flex-wrap items-center gap-2 font-medium"><Shield className="h-4 w-4" /> OAuth 2.1 authorization code + PKCE <Badge variant="outline">Stateless Streamable HTTP</Badge></div>
-              {!mcpConfigured ? <p className="mt-2 text-muted-foreground">Production setup requires <code>OXIO_MCP_PUBLIC_BASE_URL</code>. Configure the public base URL before creating a client.</p> : (
+              {!mcpConfigured ? <p className="mt-2 text-muted-foreground">Production setup requires the public Dot MCP base URL. Configure the public base URL before creating a client.</p> : (
                 <div className="mt-3 grid gap-3 md:grid-cols-3">
                   {[
                     ["MCP endpoint", mcpUrl, "mcp-endpoint"],
@@ -1952,7 +1952,7 @@ export default function AdminAcpConfig() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => downloadText(keyDetails.setupGuide, `oxio-acp-${keyDetails.keyPrefix}-setup.txt`, "text/plain;charset=utf-8")}
+                    onClick={() => downloadText(keyDetails.setupGuide, `dot-acp-${keyDetails.keyPrefix}-setup.txt`, "text/plain;charset=utf-8")}
                   >
                     <Download className="mr-2 h-4 w-4" />Download instructions
                   </Button>

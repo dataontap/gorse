@@ -38,7 +38,7 @@ const COPY: Record<Lang, {
       "Use this map when onboarding new teammates or briefing prospects on what the platform covers.",
     viewHtml: "View high-res",
     downloadImg: "Download image",
-    downloadFilename: "oxio-features-infographic.jpg",
+    downloadFilename: "dot-features-infographic.jpg",
     imgAlt:
       "Dot platform features infographic showing network, SIM lifecycle, billing, compliance, and developer tooling capabilities",
     imgUnavailable:
@@ -50,8 +50,8 @@ const COPY: Record<Lang, {
       "Browse step-by-step guides for SIMs, end users, analytics, and notifications.",
     supportTitle: "Contact Support",
     supportDesc: "Reach the Dot team if you can't find what you need in the docs.",
-    htmlPath: "/oxio-features-infographic.html",
-    imgPath: "/oxio-features-infographic.jpg",
+    htmlPath: "/dot-features-infographic.html",
+    imgPath: "/dot-features-infographic.jpg",
   },
   es: {
     back: "Volver al Centro de Ayuda",
@@ -64,7 +64,7 @@ const COPY: Record<Lang, {
       "Usa este mapa al incorporar nuevos compañeros o al presentar la plataforma a prospectos.",
     viewHtml: "Ver alta resolución",
     downloadImg: "Descargar imagen",
-    downloadFilename: "oxio-features-infographic-es.jpg",
+    downloadFilename: "dot-features-infographic-es.jpg",
     imgAlt:
       "Infografía de funciones de la plataforma Dot que muestra capacidades de red, ciclo de vida del SIM, facturación, cumplimiento y herramientas para desarrolladores",
     imgUnavailable:
@@ -77,8 +77,8 @@ const COPY: Record<Lang, {
     supportTitle: "Contactar a Soporte",
     supportDesc:
       "Comunícate con el equipo de Dot si no encuentras lo que necesitas en la documentación.",
-    htmlPath: "/oxio-features-infographic-es.html",
-    imgPath: "/oxio-features-infographic-es.jpg",
+    htmlPath: "/dot-features-infographic-es.html",
+    imgPath: "/dot-features-infographic-es.jpg",
   },
 };
 

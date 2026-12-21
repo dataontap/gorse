@@ -1,3 +1,5 @@
+import {checkoutRoutes} from "./checkout/routes";
+import {stripeWebhook} from "./checkout/stripe";
 import {dotRoutes} from "./dot-routes";
 import express, { type Request, Response, NextFunction } from "express";
 import { createServer } from "http";
@@ -171,6 +173,7 @@ app.get("/api/recovery-status", (_req, res) => {
 //     clients retry instead of misinterpreting a half-initialized response.
 // Once `appReady` flips to true this middleware is a single boolean check.
 app.use(databaseAvailability.middleware);
+stripeWebhook(app);
 // Machine protocol authenticates before parsing and never enters session or API logging middleware.
 app.use("/api/walkthrough-recorder", walkthroughRecorderRouter);
 
@@ -220,6 +223,7 @@ app.use(clerkRequestMiddleware());
 app.use(clerkIdentityBridge);
 app.use(cookieWriteOriginGuard);
 dotRoutes(app);
+checkoutRoutes(app);
 app.use(brandWorkspaceBoundary);
 app.use(subscriberPortalBoundary);
 
@@ -2254,7 +2258,7 @@ CREATE TABLE IF NOT EXISTS walkthrough_recorder_presence (revision text PRIMARY 
       CREATE TABLE IF NOT EXISTS broadband_device_configs (
         id SERIAL PRIMARY KEY,
         device_id VARCHAR NOT NULL UNIQUE REFERENCES broadband_devices(id) ON DELETE CASCADE,
-        ssid TEXT NOT NULL DEFAULT 'OXIO-Home',
+        ssid TEXT NOT NULL DEFAULT 'Dot-Home',
         encrypted_wifi_password TEXT,
         guest_network_enabled BOOLEAN DEFAULT FALSE,
         parental_controls JSONB,

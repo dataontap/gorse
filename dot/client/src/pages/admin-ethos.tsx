@@ -161,7 +161,7 @@ export default function AdminEthos() {
       }
       const disposition = res.headers.get("Content-Disposition") || "";
       const match = disposition.match(/filename="([^"]+)"/);
-      const filename = match?.[1] || `oxio-platform-claude-instructions-${new Date().toISOString().slice(0, 10)}.md`;
+      const filename = match?.[1] || `dot-platform-claude-instructions-${new Date().toISOString().slice(0, 10)}.md`;
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");

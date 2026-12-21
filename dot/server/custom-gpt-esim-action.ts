@@ -12,7 +12,7 @@ import {
 
 const PATH = "/api/external/v1/custom-gpt/esim/resend";
 const DELIVERED = { status: "delivery_requested", message: "eSIM delivery was requested to the subscriber's stored account email." };
-const INVITE = { status: "invitation_required", message: "No eligible active line was found. Visit OXIOnetwork.com to request an invitation." };
+const INVITE = { status: "invitation_required", message: "No eligible active line was found. Visit https://gorse.dotmobile.app/signup to join Dot." };
 
 function safeEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(

@@ -1,6 +1,6 @@
 export const CONTROLLED_MANAGE_URL = "https://OXIOnetwork.com/me";
 export const CONTROLLED_SUCCESS_MESSAGE =
-  "Your line is active. Sign in at OXIOnetwork.com/me to retrieve your eSIM profile.";
+  "Your line is active. Sign in to Dot at https://gorse.dotmobile.app/me/plans to retrieve your eSIM profile.";
 export const GENERIC_INVITATION = {
   success: false,
   error: "invitation_required",

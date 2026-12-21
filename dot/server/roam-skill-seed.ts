@@ -4,7 +4,7 @@ import { storage } from "./storage";
 export const ROAM_SKILL_NAME = "Roam Web Design System";
 export const ROAM_SKILL_URL = "https://gitlab.com/roam-web/roam-web.gitlab.io.git";
 export const ROAM_SKILL_PREVIEW_URL = "https://roam-web.gitlab.io/";
-export const ROAM_SKILL_DESCRIPTION = `Governs the OXION brand theme (palette, Figtree typography, 8 px radius) and the Media & Content Studio brand finish (voice, capitalization, locale). Live preview: ${ROAM_SKILL_PREVIEW_URL}`;
+export const ROAM_SKILL_DESCRIPTION = `Governs the Dot brand theme (palette, Figtree typography, 8 px radius) and the Media & Content Studio brand finish (voice, capitalization, locale). Live preview: ${ROAM_SKILL_PREVIEW_URL}`;
 
 // Pinned ahead of Owner-added skills.
 export const ROAM_SKILL_SORT_ORDER = -1000;

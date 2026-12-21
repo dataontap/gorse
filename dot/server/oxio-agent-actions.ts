@@ -818,7 +818,7 @@ export async function simSwap(
       success: true,
       status: "succeeded",
       message: stale
-        ? `Swapped the SIM on line ${lineId}, but Dot kept the OLD activation code for the new ICCID — the eSIM download is blocked and operators have been notified to escalate to OXIO.`
+        ? `Swapped the SIM on line ${lineId}, but Dot kept the OLD activation code for the new ICCID — the eSIM download is blocked and operators have been notified to escalate to Dot.`
         : `Swapped the SIM on line ${lineId} to a ${params.newSimType} SIM.`,
       data: { lineId, iccid: details.iccid, newSimType: params.newSimType, staleActivationCode: stale },
     };

@@ -82,7 +82,7 @@ export class StubBroadbandProvider implements BroadbandProvider {
       .toUpperCase();
     const serial = `OXG1-${seed.slice(6, 10).toString("hex").toUpperCase()}`;
     return {
-      model: "OXIO Home Gateway G1",
+      model: "Dot Home Gateway G1",
       macAddress: macBytes,
       serialNumber: serial,
       firmwareVersion: "1.0.0",

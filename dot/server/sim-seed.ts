@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 // Default SIM Profiles configuration
 const DEFAULT_SIM_PROFILES = [
   {
-    name: "OXIO-US",
+    name: "Dot-US",
     displayName: "Dot United States",
     profileCode: "OXIO-US",
     description: "US mobile network profile for Dot subscribers",
@@ -21,7 +21,7 @@ const DEFAULT_SIM_PROFILES = [
     isActive: true,
   },
   {
-    name: "OXIO-MX",
+    name: "Dot-MX",
     displayName: "Dot Mexico",
     profileCode: "OXIO-MX",
     description: "Mexico mobile network profile for Dot subscribers",

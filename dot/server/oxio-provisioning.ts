@@ -219,7 +219,7 @@ export async function provisionUser(userId: string): Promise<ProvisionResult> {
 
   const cfg = cfg0;
   if (!cfg.configured) {
-    const errMsg = "Dot credentials not configured (OXIO_KEY / OXIO_AUTH_TOKEN missing)";
+    const errMsg = "Dot carrier credentials are not configured";
     await db
       .update(users)
       .set({
@@ -986,7 +986,7 @@ export async function runOxioIdentityRepair(opts?: {
                 reason: "Dot returned lines but no current line could be mirrored.",
                 guidance: "Run Sync from Dot and inspect archived/current-environment line records.",
               });
-              await markLineReconciliationFailure(candidate.id, "Dot returned lines but no current line could be mirrored. Run Sync from OXIO.");
+              await markLineReconciliationFailure(candidate.id, "Dot returned lines but no current line could be mirrored. Run Sync from Dot.");
             }
           } catch (refreshErr) {
             const message = refreshErr instanceof OxioError
@@ -1044,7 +1044,7 @@ export async function runOxioIdentityRepair(opts?: {
                 reason: "Dot returned lines but no current line could be mirrored.",
                 guidance: "Run Sync from Dot and inspect archived/current-environment line records.",
               });
-              await markLineReconciliationFailure(candidate.id, "Dot returned lines but no current line could be mirrored. Run Sync from OXIO.");
+              await markLineReconciliationFailure(candidate.id, "Dot returned lines but no current line could be mirrored. Run Sync from Dot.");
             }
           } catch (refreshErr) {
             const message = refreshErr instanceof OxioError

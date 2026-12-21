@@ -43,14 +43,14 @@ export async function importExistingSiteLogos(
   await db.query(`CREATE TABLE IF NOT EXISTS system_branding_imports (
     name text PRIMARY KEY, imported_at timestamptz NOT NULL DEFAULT now()
   )`);
-  const name = "oxionetwork-originals";
+  const name = "dot-originals";
   const done = await db.query("SELECT 1 FROM system_branding_imports WHERE name = $1", [name]);
   if (done.rows.length) return;
 
-  const files = await Promise.all(["oxio-logo.png", "oxio-favicon.png"].map(async filename => {
+  const files = await Promise.all(["logo.svg", "favicon.png"].map(async filename => {
     const content = await readFile(resolve(publicDir, filename));
     const image = detectAndValidateLogoImage(content);
-    if (!image.ok || image.mimeType !== "image/png") throw new Error(`Invalid site asset: ${filename}`);
+    if (!image.ok || image.mimeType !== (filename.endsWith(".svg") ? "image/svg+xml" : "image/png")) throw new Error(`Invalid site asset: ${filename}`);
     return [filename, content, crypto.createHash("sha256").update(content).digest("hex")];
   }));
   // Claim and insert in one statement. A concurrent boot cannot import twice,
@@ -61,7 +61,7 @@ export async function importExistingSiteLogos(
       ON CONFLICT DO NOTHING RETURNING name
     )
     INSERT INTO system_branding_logos (slot, mime_type, original_filename, size_bytes, content, sha256)
-    SELECT slot, 'image/png', filename, octet_length(bytes), bytes, digest
+    SELECT slot, CASE WHEN slot='full_light' THEN 'image/svg+xml' ELSE 'image/png' END, filename, octet_length(bytes), bytes, digest
     FROM claimed CROSS JOIN (VALUES
       ('full_light', $2::text, $3::bytea, $4::text),
       ('icon_light', $5::text, $6::bytea, $7::text)
