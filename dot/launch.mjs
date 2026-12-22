@@ -32,6 +32,14 @@ if(prod){
   if(process.env.FROM_EMAIL)env.DOT_ESIM_EMAIL_FROM=process.env.FROM_EMAIL;
   if(process.env.STRIPE_ACP_WEBHOOK_SECRET)env.STRIPE_ACP_WEBHOOK_SECRET=process.env.STRIPE_ACP_WEBHOOK_SECRET;
 }
+// DOTM rewards. This key controls the token contract, so the preview only gets it
+// for a deliberate Sepolia test (DOT_TEST_MINT=1). The network is fixed by NODE_ENV.
+if(prod?process.env.DOT_TOKEN_MINTING==='enabled':process.env.DOT_TEST_MINT==='1'){
+  Object.assign(env,{DOT_TOKEN_MINTING:'enabled',DOT_REWARD_KEY:process.env.ADMIN_PRIVATE_KEY?.trim()});
+  for(const key of ['INFURA_API_KEY','INFURA_API_KEY_SECRET'])env[key]=process.env[key]?.trim();
+  // Rewards are still recorded without these, and are sent once they are set.
+  if(!env.DOT_REWARD_KEY||!env.INFURA_API_KEY||!env.INFURA_API_KEY_SECRET)console.warn('[rewards] Minting is paused: ADMIN_PRIVATE_KEY, INFURA_API_KEY or INFURA_API_KEY_SECRET is missing');
+}
 env.APP_SKIP_AUTOMATIC_JOBS='1';
 const child=spawn(process.execPath,prod?['dist/index.js']:['--import','tsx','server/index.ts'],{env,stdio:'inherit'});
 for(const signal of ['SIGTERM','SIGINT']) process.on(signal,()=>child.kill(signal));

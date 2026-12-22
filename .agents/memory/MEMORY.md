@@ -1,3 +1,4 @@
 - [Dot replacement boundaries](dot-boundary.md) — fresh identities and databases, original Dot presentation, carrier and payment rules.
 - [Autoscale startup probe](autoscale-startup-probe.md) — "build failed" with no install error usually means the container never passed the Cloud Run startup health check; keep import-time work fast.
 - [ChatGPT eSIM tools](chatgpt-esim-mcp.md) — Clerk OAuth approval page, no API keys, digital-goods rule, single-use delivery links.
+- [DOTM rewards](dotm-rewards.md) — customer-owned wallets only, plain mint, shared owner key, Infura secret.

@@ -58,3 +58,17 @@ ALTER TABLE dot_esim_orders ADD COLUMN IF NOT EXISTS emailed_at timestamptz DEFA
   ADD COLUMN IF NOT EXISTS revoked_at timestamptz;
 ALTER TABLE dot_esim_orders ALTER COLUMN emailed_at DROP DEFAULT;
 UPDATE dot_esim_orders SET emailed_at=NULL WHERE state='open' AND emailed_at IS NOT NULL;
+-- DOTM rewards: one row per paid order, so an order can never be rewarded twice.
+CREATE TABLE IF NOT EXISTS dot_wallets (
+  user_id varchar PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  address text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS dot_rewards (
+  order_key text PRIMARY KEY, user_id varchar REFERENCES users(id) ON DELETE SET NULL,
+  live boolean NOT NULL, amount_cents integer NOT NULL CHECK(amount_cents>0), session_id text NOT NULL,
+  state text NOT NULL DEFAULT 'waiting' CHECK(state IN ('waiting','sent','minted','canceled','review')),
+  -- The signed transaction is saved before it is sent, so a retry repeats it and cannot mint again.
+  wallet text, nonce integer, raw_tx text, tx_hash text UNIQUE, problem text, checked_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now(), created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS dot_rewards_one_sending ON dot_rewards(live) WHERE state='sent';

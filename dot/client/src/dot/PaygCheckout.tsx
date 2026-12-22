@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {LoaderCircle} from 'lucide-react';
+import {rewardAmount} from '@shared/rewards';
 
 const page='/checkout?plan=global-payg';
 const messages:Record<string,string>={
@@ -59,6 +60,7 @@ export default function PaygCheckout(){
       <div className="flex flex-wrap justify-between gap-2 border-y border-white/20 py-4"><span>10 GB, valid for 30 days</span><strong>US$20.00</strong></div>
       {['ready','cancel'].includes(state)&&<div className="space-y-3 leading-7">
         <p>One-time payment. Data only, for use in the USA, Canada, Mexico, Australia and the UAE.</p>
+        <p>You also earn {rewardAmount(2000)} DOTM tokens.</p>
         <p className="text-sm text-white/70">If you still have GLOBAL PAYG data, buying again may replace what’s left.</p>
       </div>}
       {messages[state]&&<p role="status" className="leading-7">{(waiting||state==='opening')&&<LoaderCircle className="mr-2 inline animate-spin" size={18}/>}{messages[state]}</p>}
@@ -67,6 +69,7 @@ export default function PaygCheckout(){
       {state==='noLine'&&<a className={button} href="/me/plans">Open My eSIM</a>}
       {['delayed','error'].includes(state)&&<a className={button} href={page+'&result=success'}>Check order status</a>}
       {state==='review'&&<a className={button} href="/support">Contact support</a>}
+      {['issued','testPaid'].includes(state)&&<p>You earned {rewardAmount(2000)} DOTM tokens. <a className="underline underline-offset-4" href="/me/billing">Add your wallet</a> to receive them.</p>}
       <a className="block text-center underline underline-offset-4" href={['issued','testPaid'].includes(state)?'/me/billing':'/me/plans'}>{['issued','testPaid'].includes(state)?'View payment history':'Back to plans'}</a>
     </section>
   </main>;

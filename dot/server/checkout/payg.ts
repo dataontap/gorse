@@ -6,7 +6,7 @@ import {sessionPool as pool} from '@shared/db';
 import {getStripeSync,getUncachableStripeClient} from '../stripeClient';
 import {attachTopUpPlanToLine} from '../oxio-plan-attach';
 import {refreshOxioLinesForUser} from '../oxio-line-refresh';
-import {ensureStripe,live,origin} from './stripe';
+import {earns,ensureStripe,live,origin} from './stripe';
 import {carrierReady,reconcile} from './fulfill';
 
 export const PAYG_PLAN='07e0b1a8-9958-4417-9571-b7d1c1bfa2c8';
@@ -48,7 +48,7 @@ export async function startPayg(userId:string,email:string,lineId:string|null){
   const session=await stripe.checkout.sessions.create({
     branding_settings:{icon:{type:'url',url:origin()+'/favicon.png'},display_name:'Dot',background_color:'#222222',button_color:'#509aff'},
     mode:'payment',payment_method_types:['card'],customer_email:email,customer_creation:'always',
-    line_items:[{price,quantity:1}],adaptive_pricing:{enabled:false},
+    line_items:[{price,quantity:1}],adaptive_pricing:{enabled:false},custom_text:{submit:{message:earns(2000)}},
     client_reference_id:order.id,metadata:{sku:'global_payg',order_id:order.id},
     success_url:`${origin()}${page}&result=success`,cancel_url:`${origin()}${page}&result=cancel`,
   },{idempotencyKey:`dot-payg-${order.id}-${order.attempt}`});

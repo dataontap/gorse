@@ -1,6 +1,7 @@
 import { sessionPool as pool } from '@shared/db';
 import { live } from './stripe';
 import { paymentReversed, sandboxLine, sendAccessEmails } from './access';
+import { rewardPass } from './rewards';
 import { acceptPaygPayments, deliverPayg } from './payg';
 import { clerkIssuer } from '../clerk-auth';
 import { getStripeSync } from '../stripeClient';
@@ -178,10 +179,11 @@ export async function reconcile(){
   await acceptPayments();
   await acceptAcpPayments();
   await acceptPaygPayments();
-  if(!live){await issueAcpPaid(order=>sandboxLine(order));await sendAccessEmails();return}
+  if(!live){await issueAcpPaid(order=>sandboxLine(order));await sendAccessEmails();await rewardPass();return}
   if(!carrierReady())return;
   await issuePaid();
   await issueAcpPaid();
   await deliverPayg();
   await sendAccessEmails();
+  await rewardPass();
 }

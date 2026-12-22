@@ -197,5 +197,36 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
     await deliverPayg(attach('unknown','uncertain'));await deliverPayg(attach('attached'));
     assert.equal(sent,1,'an uncertain result is never sent again');assert.equal(await third.state(),'review');
     assert.equal(await count('payments'),3);
+
+    // DOTM rewards: each paid order is minted once, to the customer's own wallet.
+    const {recordRewards,mintRewards,walletAddress}=await import('./rewards');const {rewardUnits,rewardAmount,DOTM_TOKEN}=await import('@shared/rewards');
+    assert.deepEqual([rewardUnits(100),rewardUnits(2000)],[103300000000000000n,2066000000000000000n]);assert.deepEqual([rewardAmount(100),rewardAmount(2000)],['0.1033','2.066']);
+    const wallet='0x52908400098527886E0F7030069857D2E4169EE7';
+    assert.equal(walletAddress(' '+wallet.toLowerCase()+' '),wallet);
+    for(const bad of ['',null,'0x123',wallet.slice(0,-1)+'8','0x'+'0'.repeat(40),DOTM_TOKEN])assert.equal(walletAddress(bad),null,String(bad));
+    await sql(`delete from dot_acp_orders`);await sql(`delete from dot_esim_orders`);
+    await sql(`update dot_payg_orders set paid_at='2026-12-01' where id=$1`,[second.id]);
+    const minted:any[]=[];let mined=0,failSend=false,signFails=false;const seen=new Map<string,number>();
+    const {keccak256}=await import('viem');
+    const chain:any={nonce:async(tag:string)=>tag==='latest'?mined:Math.max(mined,...[...seen.values()].map(n=>n+1)),
+      receipt:async(hash:string)=>{const n=seen.get(hash);return n!==undefined&&n<mined?{ok:true,final:true}:null},
+      sign:async(to:string,units:bigint,nonce:number)=>{if(signFails)throw Error('Network fees are high');minted.push({to,units,nonce});return '0x'+Buffer.from(JSON.stringify([to,String(units),nonce])).toString('hex')},
+      send:async(raw:any)=>{if(failSend)throw Error('offline');seen.set(keccak256(raw),JSON.parse(Buffer.from(raw.slice(2),'hex').toString())[2])}};
+    const reward=async(id:string)=>(await sql('select * from dot_rewards where order_key=$1',['payg:'+id])).rows[0];
+    await Promise.all([recordRewards(),recordRewards()]);assert.equal(await count('dot_rewards'),2,'earlier orders were not promised a reward');
+    await mintRewards(chain,paidStill);assert.equal(minted.length,0,'waits for a wallet');
+    await sql('insert into dot_wallets values($1,$2)',[user,wallet]);
+    signFails=true;await mintRewards(chain,paidStill);assert.equal((await reward(first.id)).state,'waiting','waits for lower fees');signFails=false;
+    // The send fails after the transaction is saved: the very same one is repeated.
+    failSend=true;await mintRewards(chain,paidStill);assert.equal((await reward(first.id)).state,'sent');failSend=false;
+    await Promise.all([mintRewards(chain,paidStill),mintRewards(chain,paidStill)]);await mintRewards(chain,paidStill);
+    assert.deepEqual(minted,[{to:wallet,units:2066000000000000000n,nonce:0}],'signed once');assert.equal(seen.size,1);
+    mined=1;await mintRewards(chain,paidStill);await mintRewards(chain,paidStill);
+    assert.equal((await reward(first.id)).state,'minted');assert.equal(minted.length,1);assert.equal((await reward(third.id)).state,'waiting','not delivered yet');
+    await sql(`update dot_payg_orders set state='issued' where id=$1`,[third.id]);
+    await mintRewards(chain,async()=>true);assert.equal((await reward(third.id)).state,'canceled','a refunded payment earns nothing');
+    // A used nonce without a receipt is never minted again by guesswork.
+    await sql(`update dot_rewards set state='waiting' where order_key=$1`,['payg:'+third.id]);await mintRewards(chain,paidStill);seen.clear();mined=5;
+    await mintRewards(chain,paidStill);assert.equal((await reward(third.id)).state,'review');await mintRewards(chain,paidStill);assert.equal(minted.length,2);
   }finally{await pool.end()}
 });

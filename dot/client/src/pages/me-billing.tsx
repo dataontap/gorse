@@ -31,6 +31,7 @@ import { z } from "zod";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { RewardsCard } from "@/dot/Rewards";
 import { MetricInfo } from "@/components/metric-info";
 import type { Invoice, Payment, PaymentMethod } from "@shared/schema";
 
@@ -137,6 +138,8 @@ export default function MeBilling() {
           </h1>
           <p className="text-muted-foreground mt-1">{t("subscriber.billing.subtitle")}</p>
         </div>
+
+        <RewardsCard />
 
         <Tabs defaultValue="invoices">
           <TabsList>

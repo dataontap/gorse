@@ -8,6 +8,7 @@ import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {z} from 'zod';
 import {sessionPool as pool} from '@shared/db';
+import {rewardAmount} from '@shared/rewards';
 import {clerkIssuer,loadVerifiedClerkProfile} from '../clerk-auth';
 import {emailBlocked,id,load,paymentPage,product,settle} from './acp';
 import {paymentReversed,resendAccess,revokeIfReversed,sendAccessEmails} from './access';
@@ -69,7 +70,7 @@ const explain:Record<string,string>={
 const mask=(email:string)=>email.replace(/^(.).*(@.*)$/,'$1***$2');
 const iso=(value:Date|null)=>value?.toISOString()??null;
 const describe=(order:Order,checkoutUrl:string|null=null)=>({order_id:order.id,status:status(order),message:explain[status(order)],
-  checkout_url:checkoutUrl,amount:100,currency:'usd',email:mask(order.email),created_at:iso(order.created_at)!,paid_at:iso(order.paid_at),
+  checkout_url:checkoutUrl,amount:100,currency:'usd',dotm_reward:rewardAmount(100),email:mask(order.email),created_at:iso(order.created_at)!,paid_at:iso(order.paid_at),
   access_email_sent_at:iso(order.emailed_at),access_link_expires_at:iso(order.access_expires_at),access_link_used:Boolean(order.access_used_at),test_mode:!live});
 const own=async(customer:Customer,orderId?:string):Promise<Order|undefined>=>(await pool.query(`SELECT * FROM dot_acp_orders WHERE mcp_subject=$1 AND live=$2
   AND ($3::text IS NULL OR id=$3) ORDER BY created_at DESC LIMIT 1`,[customer.subject,live,orderId??null])).rows[0];
@@ -114,11 +115,11 @@ export async function resendEmail(customer:Customer,orderId:string){
 }
 
 const orderShape={order_id:z.string(),status:z.enum(['awaiting_payment','preparing_esim','sending_email','access_email_sent','needs_review','refunded','canceled']),message:z.string(),
-  checkout_url:z.string().nullable(),amount:z.number().int(),currency:z.string(),email:z.string(),created_at:z.string(),paid_at:z.string().nullable(),
+  checkout_url:z.string().nullable(),amount:z.number().int(),currency:z.string(),dotm_reward:z.string(),email:z.string(),created_at:z.string(),paid_at:z.string().nullable(),
   access_email_sent_at:z.string().nullable(),access_link_expires_at:z.string().nullable(),access_link_used:z.boolean(),test_mode:z.boolean()};
 const orderId=z.string().regex(/^acp_cs_[a-f0-9]{24}$/).describe('The order_id returned by create_checkout');
 export function toolServer(customer:Customer){
-  const server=new McpServer({name:'dot-esim',version:'1.0.0'},{instructions:'Sells one Dot eSIM profile for US$1.00 with no data plan. The customer pays on Stripe, never in chat. Only get_order_status can confirm a payment. Activation codes are sent by email and are never shown here.'});
+  const server=new McpServer({name:'dot-esim',version:'1.0.0'},{instructions:'Sells one Dot eSIM profile for US$1.00 with no data plan. The customer pays on Stripe, never in chat. Only get_order_status can confirm a payment. Each purchase also earns the number of DOTM tokens in dotm_reward, sent to a wallet the customer adds at gorse.dotmobile.app/me/billing. Activation codes are sent by email and are never shown here.'});
   const security={securitySchemes:[{type:'oauth2',scopes}]};
   const answer=(data:Record<string,unknown>|null,missing:string)=>data?{structuredContent:data,content:[{type:'text' as const,text:JSON.stringify(data)}]}:{isError:true,content:[{type:'text' as const,text:missing}]};
   const safely=async(run:()=>Promise<ReturnType<typeof answer>>)=>{
@@ -126,9 +127,9 @@ export function toolServer(customer:Customer){
     catch(error){console.warn('[esim-mcp] Tool failed:',error instanceof Error?error.message:'unknown');return answer(null,'Dot checkout is temporarily unavailable. Please try again. You have not been charged by this request.')}
   };
   server.registerTool('get_products',{title:'Get eSIM products',description:'Use this to see the Dot eSIM for sale, its price and what is included.',inputSchema:{},
-    outputSchema:{products:z.array(z.object({id:z.string(),name:z.string(),description:z.string(),amount:z.number().int(),currency:z.string(),recurring:z.boolean(),includes_data_plan:z.boolean(),delivery:z.string()})),test_mode:z.boolean()},
+    outputSchema:{products:z.array(z.object({id:z.string(),name:z.string(),description:z.string(),amount:z.number().int(),currency:z.string(),dotm_reward:z.string(),recurring:z.boolean(),includes_data_plan:z.boolean(),delivery:z.string()})),test_mode:z.boolean()},
     annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false},_meta:security},
-    ()=>safely(async()=>{const item=await product();return answer({products:[{id:item.id,name:'Dot eSIM profile',description:noPlan,amount:item.unit_amount,currency:item.currency,recurring:false,includes_data_plan:false,delivery:'Private single-use link by email after payment'}],test_mode:!live},'')}));
+    ()=>safely(async()=>{const item=await product();return answer({products:[{id:item.id,name:'Dot eSIM profile',description:noPlan,amount:item.unit_amount,currency:item.currency,dotm_reward:rewardAmount(item.unit_amount),recurring:false,includes_data_plan:false,delivery:'Private single-use link by email after payment'}],test_mode:!live},'')}));
   server.registerTool('create_checkout',{title:'Create eSIM checkout',description:'Use this when the customer wants to buy one Dot eSIM profile for US$1.00. Returns a Stripe payment page; it does not charge anyone. The eSIM goes to the signed-in email address. Repeating the request returns the same unfinished order.',
     inputSchema:{product_id:z.literal('esim_beta').describe('Product id from get_products')},outputSchema:orderShape,
     annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true,openWorldHint:true},_meta:security},

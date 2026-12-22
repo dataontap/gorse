@@ -1,5 +1,6 @@
 import express, {type Express} from 'express';
 import {runMigrations} from 'stripe-replit-sync';
+import {rewardAmount} from '@shared/rewards';
 import {getDatabaseUrl} from '@shared/database-url';
 import {sessionPool} from '@shared/db';
 import {getStripeSync,getUncachableStripeClient} from '../stripeClient';
@@ -10,6 +11,7 @@ export const live=process.env.NODE_ENV==='production';
 export const productId='esim_beta';
 const livePrice='price_1S7Yc6JnTfh0bNQQVeLeprXe';
 export const noPlan='This is an eSIM profile only. No data plan is included.';
+export const earns=(cents:number)=>`You also earn ${rewardAmount(cents)} DOTM tokens with this purchase.`;
 export function origin(){
   const host=live?'gorse.dotmobile.app':process.env.REPLIT_DEV_DOMAIN;
   if(!host || !/^[a-z0-9.-]+$/i.test(host))throw Error('Missing checkout origin');

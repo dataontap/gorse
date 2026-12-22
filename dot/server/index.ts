@@ -4,6 +4,7 @@ import {acpCheckout} from "./checkout/acp";
 import {accessRoutes} from "./checkout/access";
 import {esimMcp} from "./checkout/mcp";
 import {paygRoutes} from "./checkout/payg";
+import {rewardRoutes} from "./checkout/rewards";
 import {reconcile} from "./checkout/fulfill";
 import {dotRoutes} from "./dot-routes";
 import express, { type Request, Response, NextFunction } from "express";
@@ -233,6 +234,7 @@ app.use(cookieWriteOriginGuard);
 dotRoutes(app);
 checkoutRoutes(app);
 paygRoutes(app);
+rewardRoutes(app);
 app.use(brandWorkspaceBoundary);
 app.use(subscriberPortalBoundary);
 

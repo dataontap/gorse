@@ -69,6 +69,9 @@ In the sandbox (preview) the carrier is never contacted: orders get a labelled e
             "currency": {
               "type": "string"
             },
+            "dotm_reward": {
+              "type": "string"
+            },
             "recurring": {
               "type": "boolean"
             },
@@ -85,6 +88,7 @@ In the sandbox (preview) the carrier is never contacted: orders get a labelled e
             "description",
             "amount",
             "currency",
+            "dotm_reward",
             "recurring",
             "includes_data_plan",
             "delivery"
@@ -181,6 +185,9 @@ In the sandbox (preview) the carrier is never contacted: orders get a labelled e
       "currency": {
         "type": "string"
       },
+      "dotm_reward": {
+        "type": "string"
+      },
       "email": {
         "type": "string"
       },
@@ -219,6 +226,7 @@ In the sandbox (preview) the carrier is never contacted: orders get a labelled e
       "checkout_url",
       "amount",
       "currency",
+      "dotm_reward",
       "email",
       "created_at",
       "paid_at",
@@ -306,6 +314,9 @@ In the sandbox (preview) the carrier is never contacted: orders get a labelled e
       "currency": {
         "type": "string"
       },
+      "dotm_reward": {
+        "type": "string"
+      },
       "email": {
         "type": "string"
       },
@@ -344,6 +355,7 @@ In the sandbox (preview) the carrier is never contacted: orders get a labelled e
       "checkout_url",
       "amount",
       "currency",
+      "dotm_reward",
       "email",
       "created_at",
       "paid_at",

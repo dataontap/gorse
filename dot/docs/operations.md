@@ -15,6 +15,8 @@ Rules for publishing, data, payments and the carrier. Setup is in the main [READ
 | `DOT_CARRIER_KEY`, `DOT_CARRIER_AUTH_TOKEN`, `DOT_CARRIER_BRAND_ID` | The production carrier. The address is fixed in code. |
 | `RESEND_API_KEY`, `FROM_EMAIL` | Invitation and eSIM emails only. Other app email stays off. |
 | `STRIPE_ACP_WEBHOOK_SECRET` | The ChatGPT checkout webhook |
+| `DOT_TOKEN_MINTING=enabled` | Sends DOTM rewards on Ethereum mainnet. Without it, rewards are recorded but not sent. |
+| `ADMIN_PRIVATE_KEY`, `INFURA_API_KEY`, `INFURA_API_KEY_SECRET` | The wallet that owns the DOTM contract, and access to Ethereum |
 | `DOT_LIVE_CHECKOUT=enabled` | Turns on real payments. Set for production only. |
 
 Stripe keys come from the Replit connection. The `OXIO_*` secrets belong to Gorse and are for carrier staging. Dot never uses them.
@@ -42,6 +44,18 @@ If something goes wrong, stop new orders and background jobs first. Keep new ord
 - GLOBAL PAYG is the `global_data_10gb` product at a pinned US$20 price (`server/checkout/payg.ts`). It needs an active line. Its plan row stays `inactive` so that older free activation paths cannot use it.
 - Test payments must never reach the carrier.
 - Compare orders in `review` with carrier records before you act. Never simply retry them.
+
+## DOTM rewards
+
+Every paid order earns 10.33% of its US dollar price in DOTM, at a fixed 1 DOTM per US$1 (`shared/rewards.ts`, `server/checkout/rewards.ts`).
+
+- Customers add their own wallet at `/me/billing`. Rewards wait until they do. Dot never creates wallets or holds customers' keys.
+- A reward is sent after the purchase is delivered. A payment refunded before then earns nothing. Tokens already sent cannot be taken back.
+- `dot_rewards` has one row per order. The signed transaction is saved before it is sent, so a retry repeats it and cannot mint twice.
+- A reward in `review` needs a person: look up its `tx_hash` on Etherscan before you change it. Do not use the contract-owner wallet for anything else while rewards are running.
+- The owner wallet pays network fees in ETH. Keep it topped up. Rewards wait when fees go above 5 gwei.
+- Use the contract's `mint`, not `rewardDataPurchase`, which mints almost nothing.
+- The preview records rewards but does not mint. Start it with `DOT_TEST_MINT=1` to mint on the Sepolia test network.
 
 ## ChatGPT
 

@@ -4,7 +4,7 @@ import express,{Router,type Express,type NextFunction,type Request,type Response
 import {rateLimit} from 'express-rate-limit';
 import {sessionPool as pool} from '@shared/db';
 import {getStripeSync,getUncachableStripeClient} from '../stripeClient';
-import {currentPrice,ensureStripe,live,noPlan,origin,productId} from './stripe';
+import {currentPrice,earns,ensureStripe,live,noPlan,origin,productId} from './stripe';
 import {carrierReady,findIdentity,reconcile} from './fulfill';
 
 type Order=Record<string,any>;
@@ -55,7 +55,7 @@ export async function paymentPage(order:Order):Promise<string|null>{
     branding_settings:{icon:{type:'url',url:origin()+'/favicon.png'},display_name:'Dot',background_color:'#222222',button_color:'#509aff'},
     mode:'payment',payment_method_types:['card'],line_items:[{price:order.price_id,quantity:1}],adaptive_pricing:{enabled:false},
     ...(order.email?{customer_email:order.email}:{}),client_reference_id:order.id,
-    custom_text:{submit:{message:noPlan}},
+    custom_text:{submit:{message:`${noPlan} ${earns(100)}`}},
     success_url:`${origin()}/esim/success?session_id={CHECKOUT_SESSION_ID}&acp_session=${order.id}`,
     cancel_url:`${origin()}/?canceled=true&acp_session=${order.id}`,
     metadata:{acp_session_id:order.id,source:'acp_chatgpt',product:productId,firebase_uid:'',user_email:order.email||''},

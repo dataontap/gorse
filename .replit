@@ -82,3 +82,4 @@ timeoutMs = 120000
 
 [userenv.production]
 DOT_LIVE_CHECKOUT = "enabled"
+DOT_TOKEN_MINTING = "enabled"

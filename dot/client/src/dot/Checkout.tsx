@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {LoaderCircle} from 'lucide-react';
+import {rewardAmount} from '@shared/rewards';
 import PaygCheckout from './PaygCheckout';
 
 const messages:Record<string,string>={
@@ -55,6 +56,7 @@ function EsimCheckout(){
       {state==='error'&&<a className={button} href={action==='confirm'?'/checkout?result=success':'/checkout'}>Try again</a>}
       {['delayed','paid'].includes(state)&&<a className={button} href="/checkout?result=success">Check payment status</a>}
       {['review','emailConflict'].includes(state)&&<a className={button} href="/support">Contact support</a>}
+      {['paid','activating','issued','testPaid'].includes(state)&&<p>You earned {rewardAmount(100)} DOTM tokens. <a className="underline underline-offset-4" href="/me/billing">Add your wallet</a> to receive them.</p>}
       <a className="block text-center underline underline-offset-4" href={state==='issued'?'/me/plans':'/me'}>{state==='issued'?'Open My eSIM':'Go to my account'}</a>
     </section>
   </main>;
