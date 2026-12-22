@@ -59,6 +59,14 @@ isValidation = true
 localPort = 5000
 externalPort = 80
 
+[[ports]]
+localPort = 5098
+externalPort = 3001
+
+[[ports]]
+localPort = 5099
+externalPort = 3000
+
 [agent]
 expertMode = true
 integrations = ["flask_stripe:1.0.0"]
