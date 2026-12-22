@@ -20,7 +20,7 @@ import { publishableKeyFromHost, parsePublishableKey } from "@clerk/shared/keys"
 import { sessionPool } from "@shared/db";
 import type { User } from "@shared/schema";
 import { storage } from "./storage";
-import { getClerkProxyHost } from "./middlewares/clerkProxyMiddleware";
+import { CLERK_PROXY_PATH, getClerkProxyHost } from "./middlewares/clerkProxyMiddleware";
 import { isDevTestLoginAllowed, isRecoveryMode } from "./recovery-mode";
 import { isDatabaseConnectionError } from "../shared/database-errors";
 import { logAuthActivity, logFailedLogin } from "./middleware/activity-logger";
@@ -198,6 +198,13 @@ export function clerkRequestMiddleware() {
       getClerkProxyHost(req) ?? "",
       process.env.CLERK_PUBLISHABLE_KEY,
     ),
+    // This server also serves the pages, so a returning visitor's document
+    // request can be redirected to Clerk to refresh the session. In production
+    // that must use the same proxy as the browser: clerk.<domain> has no
+    // certificate for managed apps. Same gate as clerkProxyMiddleware.
+    ...(process.env.NODE_ENV === "production"
+      ? { proxyUrl: `https://${getClerkProxyHost(req) ?? ""}${CLERK_PROXY_PATH}` }
+      : {}),
   }));
 }
 

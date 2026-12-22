@@ -7,6 +7,15 @@ mkdir -p "$store"
 if [[ ! -f "$store/pg/PG_VERSION" ]]; then
   initdb -D "$store/pg" -A trust -U dot --no-locale -E UTF8 >/dev/null
 fi
+# After a workspace restart an old lock's PID can belong to another program,
+# which stops PostgreSQL from starting. Clear only locks not held by postgres.
+for lock in "$store/pg/postmaster.pid" "$store/.s.PGSQL.5556.lock"; do
+  [[ -f "$lock" ]] || continue
+  pid=$(head -1 "$lock" | tr -d ' ')
+  if [[ "$(basename "$(readlink "/proc/$pid/exe" 2>/dev/null || true)")" != *postgres* ]]; then
+    rm -f "$lock"
+  fi
+done
 if ! pg_ctl -D "$store/pg" status >/dev/null; then
   pg_ctl -D "$store/pg" -o "-h '' -k $store -p 5556" -l "$store/log" start
 fi
