@@ -8,7 +8,7 @@ export const ACTIVITY_PERIOD_HOURS = [1, 6, 12, 24, 48, 168, 720] as const;
 
 export type ActivityPeriodHours = (typeof ACTIVITY_PERIOD_HOURS)[number];
 
-export type ActivitySource = "gitlab" | "local";
+export type ActivitySource = "github" | "local";
 
 export interface ActivityPeriod {
   from: string;

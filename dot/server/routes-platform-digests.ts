@@ -21,7 +21,7 @@ import {
   type DigestRecord,
   type DigestPeriod,
 } from "./platform-digest";
-import { isGitlabConfigured } from "./gitlab-activity";
+import { isGithubConfigured } from "./github-activity";
 import { sessionPool } from "@shared/db";
 import { audioStatus, digestRevision, generateAudio } from "./digest-audio";
 import { resolveDigestVoice } from "./elevenlabs";
@@ -58,13 +58,13 @@ platformDigestsRouter.post("/:id/refresh", async (req, res) => {
     if (!d) return res.status(404).json({ error: "Summary not found." });
     if (d.status !== "complete" || Date.parse(d.periodEnd) > Date.now()) return res.status(400).json({ error: "Only completed reports can be refreshed." });
     if (digestRevision(d) !== req.body?.revision) return res.status(409).json({ error: "Summary changed since preview. Preview again." });
-    if (!isGitlabConfigured()) return res.status(409).json({ error: "Verified GitLab reporting source is required for this refresh." });
+    if (!isGithubConfigured()) return res.status(409).json({ error: "Verified GitHub reporting source is required for this refresh." });
     const refreshed = await generateDigest({
       periodType: d.periodType, start: new Date(d.periodStart), end: new Date(d.periodEnd), label: d.periodLabel,
-    }, { generatedBy: "manual", preserveOperationalInputs: true, freshGitlab: true });
+    }, { generatedBy: "manual", preserveOperationalInputs: true, freshGithub: true });
     res.json({ id: refreshed.id, periodLabel: refreshed.periodLabel, action: "refreshed" });
   } catch {
-    res.status(503).json({ error: "Refresh failed. Check GitLab period coverage and retry from a new preview." });
+    res.status(503).json({ error: "Refresh failed. Check GitHub period coverage and retry from a new preview." });
   } finally {
     if (locked) await client.query("SELECT pg_advisory_unlock(hashtext($1))", [`digest-refresh:${req.params.id}`]);
     client.release();
@@ -139,7 +139,7 @@ interface SourceSnapshot {
 
 interface DigestEvidence {
   source: {
-    kind: "gitlab-mirror" | "local-git" | "unknown";
+    kind: "github-mirror" | "local-git" | "unknown";
     label: string;
     configured: boolean | null;
     latestCommitAt: string | null;
@@ -278,14 +278,14 @@ function evidenceFor(d: DigestRecord | JsonObject, source: SourceSnapshot): Dige
   const operationalCaptured = firstBoolean(operational.capturedForPeriod);
   const sourceName = coverage.source;
   const sourceKind: DigestEvidence["source"]["kind"] =
-    sourceName === "gitlab" || sourceName === "gitlab-mirror"
-      ? "gitlab-mirror"
+    sourceName === "github" || sourceName === "github-mirror"
+      ? "github-mirror"
       : sourceName === "local-git"
         ? "local-git"
         : "unknown";
   const sourceLabel =
-    sourceKind === "gitlab-mirror"
-      ? "GitLab mirror"
+    sourceKind === "github-mirror"
+      ? "GitHub"
       : sourceKind === "local-git"
         ? "local git"
         : "source unknown";
@@ -363,7 +363,7 @@ async function sourceSnapshot(): Promise<SourceSnapshot> {
     return { ...mirror, checkedAt: new Date().toISOString() };
   } catch (err: any) {
     return {
-      configured: isGitlabConfigured(),
+      configured: isGithubConfigured(),
       latestCommitDate: null,
       checkedAt: null,
       error: "Current source observation is unavailable; no live source tip was recorded. Retry to check it again.",
@@ -412,16 +412,16 @@ platformDigestsRouter.get("/", async (req, res) => {
   }
 });
 
-// One-click repair (Task #771): after the GitLab mirror catches up, regenerate
+// One-click repair (Task #771): after the GitHub mirror catches up, regenerate
 // every digest that was generated while the mirror was behind. Regeneration is
-// idempotent (upsert per period) and bypasses the GitLab cache so the fresh
+// idempotent (upsert per period) and bypasses the GitHub cache so the fresh
 // mirror state is used.
 // Processes one bounded batch per request and returns `remaining`; the client
 // keeps calling until remaining is 0, so one click repairs everything.
 platformDigestsRouter.post("/regenerate-stale", async (req, res) => {
   try {
-    if (!isGitlabConfigured()) {
-      return res.status(400).json(recoveryError("GitLab mirror is not configured", "Configure the source mirror before starting a repair."));
+    if (!isGithubConfigured()) {
+      return res.status(400).json(recoveryError("GitHub is not connected", "Connect GitHub before starting a repair."));
     }
     // Continuation calls (fresh=0) skip re-fetching the mirror tip.
     const fresh = req.body?.fresh !== false;
@@ -437,7 +437,7 @@ platformDigestsRouter.post("/regenerate-stale", async (req, res) => {
     });
   } catch (err: any) {
     console.error("[platform-digests] regenerate-stale error", err);
-    res.status(500).json(recoveryError("Failed to repair stale digests.", "Retry repair after confirming the GitLab mirror is reachable."));
+    res.status(500).json(recoveryError("Failed to repair stale digests.", "Retry repair after confirming GitHub is reachable."));
   }
 });
 

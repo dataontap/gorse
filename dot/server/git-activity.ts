@@ -141,7 +141,7 @@ async function cachedLocalPeriod(
 }
 
 // These aliases keep the legacy endpoints source-compatible while making the
-// period endpoint and GitLab reader share one wire-level contract.
+// period endpoint and GitHub reader share one wire-level contract.
 export type CommitInfo = ActivityCommit;
 export type DeploymentInfo = ActivityDeployment;
 export type ContributorInfo = ActivityContributor;

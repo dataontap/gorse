@@ -43,7 +43,7 @@ export default function DotCheckout(){
   const button='block rounded-md bg-[#509aff] px-5 py-3 text-center font-semibold text-white';
   return <main className="min-h-screen bg-[#222] text-white flex justify-center items-center px-5 py-12">
     <section className="w-full max-w-sm space-y-6">
-      <img src="/logo.svg" width="96" height="48" alt="Dot"/>
+      <img src="/logo.svg" width="72" height="72" alt="Dot"/>
       <h1 className="text-4xl font-semibold tracking-tight text-[#fff478]">Dot no-expiry eSIM</h1>
       <div className="flex flex-wrap justify-between gap-2 border-y border-white/20 py-4"><span>One-time payment</span><strong>CA$1.00</strong></div>
       <p role="status" className="leading-7">{busy&&<LoaderCircle className="mr-2 inline animate-spin" size={18}/>}{messages[state]}</p>

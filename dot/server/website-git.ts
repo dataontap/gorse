@@ -2,10 +2,10 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createHash } from "node:crypto";
 import type { PublicGitActivity } from "@shared/public-website";
-import { getGitlabCommitsBetween, isGitlabConfigured } from "./gitlab-activity";
+import { getGithubCommitsBetween, isGithubConfigured } from "./github-activity";
 
 const exec = promisify(execFile);
-export const websiteGitProvider = { isConfigured: isGitlabConfigured, commits: getGitlabCommitsBetween };
+export const websiteGitProvider = { isConfigured: isGithubConfigured, commits: getGithubCommitsBetween };
 // Cache is private and short-lived. Nothing in it is anonymously accessible
 // until an editor explicitly approves that snapshot as a page revision.
 let cached: { at: number; value: PublicGitActivity } | undefined;
@@ -14,13 +14,13 @@ export async function captureWebsiteGit(): Promise<PublicGitActivity> {
   const now = new Date();
   const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 83));
   const base = {
-    source: (websiteGitProvider.isConfigured() ? "gitlab" : "local") as "gitlab" | "local", from: from.toISOString(), to: now.toISOString(),
+    source: (websiteGitProvider.isConfigured() ? "github" : "local") as "github" | "local", from: from.toISOString(), to: now.toISOString(),
     generatedAt: now.toISOString(), days: [], contributors: [], totalCommits: 0, activeDays: 0,
   };
   try {
     let rows: string[][];
     let incomplete = false;
-    if (base.source === "gitlab") {
+    if (base.source === "github") {
       // Use the existing strict bounded reader; never combine a partial mirror
       // with local history or label a fallback as the mirror's complete data.
       const commits = await websiteGitProvider.commits(base.from, base.to, { fresh: true });

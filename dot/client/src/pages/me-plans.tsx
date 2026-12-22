@@ -1,3 +1,4 @@
+import { isDefaultTemplate } from "@shared/global-templates";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Smartphone, ArrowRight, PauseCircle, PlayCircle, XCircle, Repeat, QrCode, Loader2, Wifi, Download, Copy, Check, Sparkles, RefreshCw, History, ArrowLeftRight, SlidersHorizontal, AlertCircle, Phone, CreditCard, MapPin, Layers3, Clock3, ChevronDown } from "lucide-react";
@@ -1211,6 +1212,7 @@ export default function MePlans() {
   const featuredQuery = useQuery<
     Array<{
       templateId: number;
+      templateUid: string | null;
       name: string;
       description: string | null;
       price: string | null;
@@ -1220,6 +1222,7 @@ export default function MePlans() {
       voiceType: string | null;
       smsType: string | null;
       recurrence: string | null;
+      duration: string | null;
       subscribable: boolean;
       catalogPlanId: string | null;
     }>
@@ -1772,7 +1775,7 @@ export default function MePlans() {
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {[1, 2, 3].map((i) => <Skeleton key={i} className="h-64 w-full" />)}
             </div>
-          ) : (catalogQuery.data?.length ?? 0) === 0 ? (
+          ) : (catalogQuery.data?.length ?? 0) === 0 && featuredPreviews.length === 0 ? (
             <Card>
               <CardContent className="py-10 text-center text-muted-foreground">
                 {t("subscriber.plans.noCatalog")}
@@ -1805,23 +1808,26 @@ export default function MePlans() {
                     <div className="flex items-center justify-between gap-2">
                       <CardTitle className="text-base">{f.name}</CardTitle>
                       <Badge variant="secondary" data-testid={`badge-featured-${f.templateId}`}>
-                        {t("subscriber.plans.featured")}
+                        {isDefaultTemplate(f) ? t("subscriber.plans.default") : t("subscriber.plans.featured")}
                       </Badge>
                     </div>
                     <CardDescription>{f.description}</CardDescription>
                   </CardHeader>
                   <CardContent>
-                    {(f.generalDataAmount || f.voiceType) && (
+                    {(f.generalDataAmount || (f.voiceType && f.voiceType !== "NoVoice")) && (
                       <div className="text-xs text-muted-foreground mb-2">
                         {f.generalDataAmount ? `${f.generalDataAmount} ${f.generalDataUnit || "GB"}` : null}
-                        {f.generalDataAmount && f.voiceType ? " · " : ""}
-                        {f.voiceType ? `${f.voiceType} voice` : null}
+                        {f.generalDataAmount && f.voiceType && f.voiceType !== "NoVoice" ? " · " : ""}
+                        {f.voiceType && f.voiceType !== "NoVoice" ? `${f.voiceType} voice` : null}
                       </div>
                     )}
                     {f.price && (
                       <div className="text-2xl font-bold mb-3">
                         {formatCurrency(f.price, f.currency || "USD", language)}
-                        <span className="text-sm font-normal text-muted-foreground ml-1">/mo</span>
+                        <span className="text-sm font-normal text-muted-foreground ml-1">
+                          {f.currency || "USD"}
+                          {f.recurrence === "PayAsYouGo" ? "" : f.duration === "365Days" ? "/yr" : "/mo"}
+                        </span>
                       </div>
                     )}
                     <Button variant="outline" disabled className="w-full" data-testid={`button-featured-${f.templateId}`}>

@@ -1503,6 +1503,7 @@ export const es: Record<string, string> = {
 
   // Task #731 — planes destacados (basados en plantillas)
   "subscriber.plans.featured": "Destacado",
+  "subscriber.plans.default": "Predeterminado",
   "subscriber.plans.featuredComingSoon": "Próximamente",
   "subscriber.plans.featuredNote": "Los planes destacados son vistas previas — estarán disponibles para suscripción cuando se verifiquen en la red del operador.",
 };

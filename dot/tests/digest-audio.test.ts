@@ -31,7 +31,7 @@ test("spoken evidence warnings and revision identity include evidence and genera
   assert.match(spokenDigest(digest), /incomplete or unknown/);
   assert.notEqual(digestRevision(digest), digestRevision({ ...digest, generatedAt: "2024-02-01" }));
   assert.notEqual(digestRevision(digest), digestRevision({ ...digest, narrative: "changed" }));
-  assert.notEqual(digestRevision(digest), digestRevision({ ...digest, sourceData: { ...digest.sourceData, commitDataFrom: "gitlab" } }));
+  assert.notEqual(digestRevision(digest), digestRevision({ ...digest, sourceData: { ...digest.sourceData, commitDataFrom: "github" } }));
 });
 test("voice inventory only resolves exact unique approved AA_Voice2", async () => {
   provider([{ ...voice, fine_tuning: { is_allowed_to_fine_tune: false, state: {} },

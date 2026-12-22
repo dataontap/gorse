@@ -69,3 +69,8 @@ defaultBucketID = "replit-objstore-dc71f7b2-f90c-4257-a823-37d4ee756a56"
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 120000
+
+[userenv]
+
+[userenv.production]
+DOT_LIVE_CHECKOUT = "enabled"

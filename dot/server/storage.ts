@@ -297,6 +297,7 @@ import { desc, eq, ne, sql, or, and, gt, gte, lte, lt, count, isNull, isNotNull,
 import * as exclusionMod from "./coverage-exclusions";
 import { wsManager } from "./websocket";
 import { stripUserSecrets } from "./password";
+import { defaultTemplateFirst } from "@shared/global-templates";
 
 // AI Configuration functions
 export async function getAiConfigurations() {
@@ -851,12 +852,12 @@ export async function deletePlan(id: string) {
 // Template functions
 export async function getTemplates(userId?: string) {
   if (!userId) {
-    return await db.select().from(templates).orderBy(desc(templates.createdAt));
+    return defaultTemplateFirst(await db.select().from(templates).orderBy(desc(templates.createdAt), templates.id));
   }
-  return await db.select()
+  return defaultTemplateFirst(await db.select()
     .from(templates)
     .where(or(eq(templates.userId, userId), eq(templates.isGlobal, true)))
-    .orderBy(desc(templates.createdAt));
+    .orderBy(desc(templates.createdAt), templates.id));
 }
 
 export async function getSubscriberCatalogBrandIds(userId: string): Promise<string[]> {
@@ -884,15 +885,23 @@ export async function getSubscriberCatalogBrandIds(userId: string): Promise<stri
 export async function getGlobalTemplates(options: {
   administrative?: boolean; brandIds?: string[]; environment?: "staging" | "production";
 } = {}) {
-  const rows = await transactionDb.select().from(templates)
-    .where(eq(templates.isGlobal, true)).orderBy(desc(templates.createdAt));
+  const rows = defaultTemplateFirst(await transactionDb.select().from(templates)
+    .where(eq(templates.isGlobal, true)).orderBy(desc(templates.createdAt), templates.id));
   if (options.administrative) return rows;
+  // Dot's built-in templates are visible to everyone. Visible does not mean
+  // orderable: ordering still checks the catalog plan and the carrier.
+  const { GLOBAL_TEMPLATE_UIDS } = await import("./plan-seed");
+  const builtIn = (template: typeof rows[number]) => GLOBAL_TEMPLATE_UIDS.has(template.templateUid ?? "");
   const brandIds = [...new Set(options.brandIds ?? [])];
-  if (!brandIds.length) return [];
+  if (!brandIds.length) return rows.filter(builtIn);
   const environment = options.environment ?? getRuntimeCatalogEnvironment();
   const { getCatalogReadiness } = await import("./catalog-readiness");
   const available = [];
   for (const template of rows) {
+    if (builtIn(template)) {
+      available.push(template);
+      continue;
+    }
     const [revision] = await transactionDb.select({ id: catalogCommercialTemplateRevisions.id })
       .from(catalogCommercialTemplates)
       .innerJoin(catalogCommercialTemplateRevisions,

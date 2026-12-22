@@ -1,15 +1,8 @@
 #!/bin/bash
-# Post-merge hook: mirror to GitLab, then install dependencies.
+# Post-merge hook: install dependencies and prepare development data.
 #
-# IMPORTANT: we deliberately do NOT use `set -e` here. Under `set -e` a
-# failure in `npm install` aborted the whole script before the GitLab mirror
-# push ran, so a transient error — or the configured hook timeout — could
-# silently leave the mirror behind. Instead we:
-#   - run the best-effort GitLab mirror sync first, before any bounded setup
-#     work can consume the hook's time budget;
-#   - run each setup step, capture its exit code, and keep going;
-#   - exit with the first real setup failure so the platform alert still
-#     fires and setup keeps failing loud.
+# `set -e` is deliberately not used: each step runs, its exit code is captured,
+# and the script exits with the first failure.
 #
 # Apply the reviewed communications migration to DEVELOPMENT explicitly.
 # Do not rely on startup jobs (which may be disabled), or run a broad schema
@@ -33,22 +26,6 @@ run_step() {
     fi
   fi
 }
-
-# Sync the freshly-merged commit to the GitLab mirror.
-# This must NEVER fail the post-merge step — the merge into Replit's main
-# is the source of truth; the GitLab push is best-effort. We log the
-# outcome but never let it change FINAL_STATUS.
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [ -x "$SCRIPT_DIR/gitlab-sync.sh" ]; then
-  echo "[post-merge] Mirroring commit to GitLab..."
-  if "$SCRIPT_DIR/gitlab-sync.sh" main; then
-    echo "[post-merge] GitLab mirror sync OK."
-  else
-    echo "[post-merge] GitLab mirror sync FAILED (continuing). See docs/gitlab-sync.md." >&2
-  fi
-else
-  echo "[post-merge] GitLab mirror sync script is missing or not executable (continuing)." >&2
-fi
 
 run_step "npm install" npm install
 run_step "development communications schema" env NODE_ENV=development node scripts/setup-communications-development.mjs

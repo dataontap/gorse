@@ -15,17 +15,17 @@ import {
   getCommitGraph,
 } from "./git-activity";
 import {
-  getGitlabActivityPeriod,
-  isGitlabConfigured,
-  getGitlabOverviewStats,
-  getGitlabRecentCommits,
-  getGitlabHeatmap,
-  getGitlabContributors,
-  getGitlabBranches,
-  getGitlabDeployments,
-  getGitlabCommitGraph,
-  GITLAB_REPO_URL,
-} from "./gitlab-activity";
+  getGithubActivityPeriod,
+  isGithubConfigured,
+  getGithubOverviewStats,
+  getGithubRecentCommits,
+  getGithubHeatmap,
+  getGithubContributors,
+  getGithubBranches,
+  getGithubDeployments,
+  getGithubCommitGraph,
+  GITHUB_REPO_URL,
+} from "./github-activity";
 import {
   parseActivityPeriodHours,
   type ActivityPeriodHours,
@@ -44,22 +44,22 @@ function hasLocalGit(): boolean {
 }
 
 /**
- * Prefer GitLab whenever the token is configured; fall back to local git only
- * when GitLab is unavailable AND a .git directory exists (dev). Return a clear
+ * Prefer GitHub whenever it is connected; fall back to local git only
+ * when GitHub is unavailable AND a .git directory exists (dev). Return a clear
  * error payload (never silent zeros) when neither source works.
  */
-function sendWithSource<A, B>(res: Response, gitlabFn: () => Promise<A>, localFn: () => Promise<B>) {
+function sendWithSource<A, B>(res: Response, githubFn: () => Promise<A>, localFn: () => Promise<B>) {
   (async () => {
-    let gitlabError: string | null = null;
-    if (isGitlabConfigured()) {
+    let githubError: string | null = null;
+    if (isGithubConfigured()) {
       try {
-        const data = await gitlabFn();
-        res.setHeader("X-Activity-Source", "gitlab");
+        const data = await githubFn();
+        res.setHeader("X-Activity-Source", "github");
         res.json(data);
         return;
       } catch (err: any) {
-        gitlabError = err?.message || String(err);
-        console.error(`[git-activity] GitLab source failed: ${gitlabError}`);
+        githubError = err?.message || String(err);
+        console.error(`[git-activity] GitHub source failed: ${githubError}`);
       }
     }
     if (hasLocalGit()) {
@@ -71,18 +71,18 @@ function sendWithSource<A, B>(res: Response, gitlabFn: () => Promise<A>, localFn
       } catch (err: any) {
         res.status(502).json({
           error: "git_activity_unavailable",
-          message: `GitLab: ${gitlabError || "GITLAB_TOKEN not configured"}; local git: ${err?.message || String(err)}`,
-          repoUrl: GITLAB_REPO_URL,
+          message: `GitHub: ${githubError || "GitHub is not connected"}; local git: ${err?.message || String(err)}`,
+          repoUrl: GITHUB_REPO_URL,
         });
         return;
       }
     }
     res.status(502).json({
       error: "git_activity_unavailable",
-      message: gitlabError
-        ? `GitLab is unreachable (${gitlabError}) and no local git repository is available.`
-        : "GITLAB_TOKEN is not configured and no local git repository is available.",
-      repoUrl: GITLAB_REPO_URL,
+      message: githubError
+        ? `GitHub is unreachable (${githubError}) and no local git repository is available.`
+        : "GitHub is not connected and no local git repository is available.",
+      repoUrl: GITHUB_REPO_URL,
     });
   })();
 }
@@ -90,46 +90,46 @@ function sendWithSource<A, B>(res: Response, gitlabFn: () => Promise<A>, localFn
 gitActivityRouter.get("/overview", (_req: Request, res: Response) =>
   sendWithSource(
     res,
-    () => getGitlabOverviewStats(),
-    async () => ({ ...(await getOverviewStats()), source: "local" as const, repoUrl: GITLAB_REPO_URL }),
+    () => getGithubOverviewStats(),
+    async () => ({ ...(await getOverviewStats()), source: "local" as const, repoUrl: GITHUB_REPO_URL }),
   ),
 );
 
 gitActivityRouter.get("/commits", (req: Request, res: Response) => {
   const limit = Math.min(Math.max(parseInt(String(req.query.limit || "50")) || 50, 1), 200);
-  sendWithSource(res, () => getGitlabRecentCommits(limit), () => getRecentCommits(limit));
+  sendWithSource(res, () => getGithubRecentCommits(limit), () => getRecentCommits(limit));
 });
 
 gitActivityRouter.get("/heatmap", (req: Request, res: Response) => {
   const days = Math.min(Math.max(parseInt(String(req.query.days || "84")) || 84, 7), 365);
-  sendWithSource(res, () => getGitlabHeatmap(days), () => getCommitHeatmap(days));
+  sendWithSource(res, () => getGithubHeatmap(days), () => getCommitHeatmap(days));
 });
 
 gitActivityRouter.get("/contributors", (req: Request, res: Response) => {
   const days = Math.min(Math.max(parseInt(String(req.query.days || "30")) || 30, 1), 365);
   const limit = Math.min(Math.max(parseInt(String(req.query.limit || "25")) || 25, 1), 100);
-  sendWithSource(res, () => getGitlabContributors(days, limit), () => getContributors(days, limit));
+  sendWithSource(res, () => getGithubContributors(days, limit), () => getContributors(days, limit));
 });
 
 gitActivityRouter.get("/branches", (req: Request, res: Response) => {
-  // limit is optional; when omitted, GitLab returns ALL branches.
+  // limit is optional; when omitted, GitHub returns ALL branches.
   const rawLimit = parseInt(String(req.query.limit || "0")) || 0;
   const limit = rawLimit > 0 ? Math.min(rawLimit, 500) : 0;
   sendWithSource(
     res,
-    () => getGitlabBranches(limit),
+    () => getGithubBranches(limit),
     () => getBranches(limit > 0 ? limit : 100),
   );
 });
 
 gitActivityRouter.get("/deployments", (req: Request, res: Response) => {
   const limit = Math.min(Math.max(parseInt(String(req.query.limit || "20")) || 20, 1), 100);
-  sendWithSource(res, () => getGitlabDeployments(limit), () => getDeployments(limit));
+  sendWithSource(res, () => getGithubDeployments(limit), () => getDeployments(limit));
 });
 
 gitActivityRouter.get("/graph", (req: Request, res: Response) => {
   const limit = Math.min(Math.max(parseInt(String(req.query.limit || "20")) || 20, 1), 100);
-  sendWithSource(res, () => getGitlabCommitGraph(limit), () => getCommitGraph(limit));
+  sendWithSource(res, () => getGithubCommitGraph(limit), () => getCommitGraph(limit));
 });
 
 /**
@@ -151,25 +151,25 @@ gitActivityRouter.get("/period", (req: Request, res: Response) => {
   }
 
   (async () => {
-    let gitlabError: string | null = null;
-    if (isGitlabConfigured()) {
+    let githubError: string | null = null;
+    if (isGithubConfigured()) {
       try {
-        const snapshot = await getGitlabActivityPeriod(hours as ActivityPeriodHours, req.query.refresh === "1");
-        res.setHeader("X-Activity-Source", "gitlab");
+        const snapshot = await getGithubActivityPeriod(hours as ActivityPeriodHours, req.query.refresh === "1");
+        res.setHeader("X-Activity-Source", "github");
         res.json(snapshot);
         return;
       } catch (error: any) {
-        gitlabError = error?.message || String(error);
-        console.error(`[git-activity] GitLab period source failed: ${gitlabError}`);
+        githubError = error?.message || String(error);
+        console.error(`[git-activity] GitHub period source failed: ${githubError}`);
       }
     }
     if (hasLocalGit()) {
       try {
-        const snapshot = await getLocalActivityPeriod(hours as ActivityPeriodHours, GITLAB_REPO_URL, req.query.refresh === "1");
-        const errors = gitlabError
-          ? [`GitLab period source failed: ${gitlabError}`, ...snapshot.errors]
+        const snapshot = await getLocalActivityPeriod(hours as ActivityPeriodHours, GITHUB_REPO_URL, req.query.refresh === "1");
+        const errors = githubError
+          ? [`GitHub period source failed: ${githubError}`, ...snapshot.errors]
           : snapshot.errors;
-        const fallback = gitlabError
+        const fallback = githubError
           ? {
               ...snapshot,
               incomplete: true,
@@ -184,14 +184,14 @@ gitActivityRouter.get("/period", (req: Request, res: Response) => {
       } catch (error: any) {
         const localError = error?.message || String(error);
         const errors = [
-          ...(gitlabError ? [`GitLab period source failed: ${gitlabError}`] : []),
+          ...(githubError ? [`GitHub period source failed: ${githubError}`] : []),
           `local git period source failed: ${localError}`,
         ];
         res.status(502).json({
           error: "git_activity_unavailable",
           message: errors.join("; "),
           source: null,
-          repoUrl: GITLAB_REPO_URL,
+          repoUrl: GITHUB_REPO_URL,
           stale: false,
           incomplete: true,
           status: { stale: false, incomplete: true, error: errors[0] || null, errors },
@@ -201,14 +201,14 @@ gitActivityRouter.get("/period", (req: Request, res: Response) => {
       }
     }
     const errors = [
-      ...(gitlabError ? [`GitLab period source failed: ${gitlabError}`] : ["GITLAB_TOKEN is not configured"]),
+      ...(githubError ? [`GitHub period source failed: ${githubError}`] : ["GitHub is not connected"]),
       "no local git repository is available",
     ];
     res.status(502).json({
       error: "git_activity_unavailable",
       message: errors.join("; "),
       source: null,
-      repoUrl: GITLAB_REPO_URL,
+      repoUrl: GITHUB_REPO_URL,
       stale: false,
       incomplete: true,
       status: { stale: false, incomplete: true, error: errors[0] || null, errors },
@@ -221,7 +221,7 @@ gitActivityRouter.get("/period", (req: Request, res: Response) => {
         error: "git_activity_unavailable",
         message,
         source: null,
-        repoUrl: GITLAB_REPO_URL,
+        repoUrl: GITHUB_REPO_URL,
         stale: false,
         incomplete: true,
         status: { stale: false, incomplete: true, error: message, errors: [message] },

@@ -67,7 +67,7 @@ export interface CodeActivityOverview {
   repositoryTotalCommits?: number | null;
   repositoryTotalBranches?: number | null;
   repositoryTotalTags?: number | null;
-  source?: "gitlab" | "local" | string;
+  source?: "github" | "local" | string;
   repoUrl?: string | null;
 }
 
@@ -146,7 +146,7 @@ export interface GitActivityPeriodSnapshot extends Omit<SharedGitActivityPeriodS
     to: string;
     hours: GitActivityPeriodHours;
   };
-  source: "gitlab" | "local" | string;
+  source: "github" | "local" | string;
   repoUrl: string | null;
   generatedAt: string;
 }
@@ -440,7 +440,7 @@ export function CodeDeploymentsView({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {!legacyMode && <Button variant="outline" size="sm" disabled={anyFetching} onClick={() => void activity.refetch()} data-testid="refresh-git-activity"><RefreshCw className="mr-1 h-3 w-3" />Refresh</Button>}
-              {(snapshot?.repoUrl || overview?.repoUrl) && <a href={snapshot?.repoUrl || overview?.repoUrl || undefined} target="_blank" rel="noopener noreferrer" data-testid="link-gitlab-repo"><Badge variant="secondary" className="cursor-pointer"><ExternalLink className="mr-1 h-3 w-3" />{(snapshot?.source || overview?.source) === "local" ? t("developers.codeDeployments.sourceLocal") : t("developers.codeDeployments.sourceGitlab")}</Badge></a>}
+              {(snapshot?.repoUrl || overview?.repoUrl) && <a href={snapshot?.repoUrl || overview?.repoUrl || undefined} target="_blank" rel="noopener noreferrer" data-testid="link-github-repo"><Badge variant="secondary" className="cursor-pointer"><ExternalLink className="mr-1 h-3 w-3" />{(snapshot?.source || overview?.source) === "local" ? t("developers.codeDeployments.sourceLocal") : t("developers.codeDeployments.sourceGithub")}</Badge></a>}
               {(legacyMode || overview) && <Badge variant="outline"><GitCommit className="mr-1 h-3 w-3" />{t("developers.codeDeployments.updated")} {overview ? (legacyMode ? new Date(overview.generatedAt || "").toLocaleTimeString() : formatDate(snapshot?.generatedAt || overview.generatedAt || "")) : "—"}</Badge>}
               {status.stale && <Badge variant="outline" className="border-amber-400 text-amber-700 dark:text-amber-300">{t("developers.codeDeployments.stale")}</Badge>}
               {status.incomplete && <Badge variant="outline" className="border-amber-400 text-amber-700 dark:text-amber-300">{t("developers.codeDeployments.incomplete")}</Badge>}

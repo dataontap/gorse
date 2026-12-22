@@ -85,7 +85,7 @@ interface MirrorInfo {
 
 interface DigestEvidence {
   source: {
-    kind: "gitlab-mirror" | "local-git" | "unknown" | string;
+    kind: "github-mirror" | "local-git" | "unknown" | string;
     label: string;
     configured: boolean | null;
     latestCommitAt: string | null;
@@ -430,15 +430,15 @@ export default function AdminStandups() {
     },
     onSuccess: (r) => {
       const bits = [`${r.repaired} fully repaired`];
-      if (r.partial) bits.push(`${r.partial} refreshed but still waiting on the mirror`);
+      if (r.partial) bits.push(`${r.partial} refreshed but still waiting on newer GitHub commits`);
       if (r.failed) bits.push(`${r.failed} failed`);
       if (r.failedLabels?.length) {
         bits.push(`Failed periods: ${r.failedLabels.slice(0, 3).join(", ")}${r.failedLabels.length > 3 ? "…" : ""}`);
       }
       if (r.remaining) bits.push(`${r.remaining} still pending — run again`);
-      if (r.pending) bits.push(`${r.pending} flagged until the mirror catches up further`);
+      if (r.pending) bits.push(`${r.pending} flagged until newer commits reach GitHub`);
       if (r.continuationError) bits.push(`Continuation stopped: ${r.continuationError}. Run repair again.`);
-      if (r.stoppedWithoutProgress) bits.push("No progress was reported; verify the mirror tip before retrying.");
+      if (r.stoppedWithoutProgress) bits.push("No progress was reported; check the newest GitHub commit before retrying.");
       toast({
         title: r.continuationError || r.remaining || r.failed || r.stoppedWithoutProgress ? "Repair incomplete" : "Stale digests repaired",
         description: bits.join(" · "),
@@ -490,7 +490,7 @@ export default function AdminStandups() {
               <div className="flex items-start gap-2 min-w-0">
                 <GitCommitHorizontal className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" />
                 <div className="text-xs">
-                  <p className="font-medium">Evidence source: {mirror.configured === true ? "GitLab mirror" : mirror.configured === false ? "GitLab mirror not configured" : "source status unknown"}</p>
+                  <p className="font-medium">Evidence source: {mirror.configured === true ? "GitHub" : mirror.configured === false ? "GitHub not connected" : "source status unknown"}</p>
                   <p className="text-muted-foreground mt-0.5">
                     Latest source commit: {mirror.latestCommitDate ? fmtDate(mirror.latestCommitDate) : "unknown"}.
                     {mirror.checkedAt ? ` Live tip checked ${fmtDate(mirror.checkedAt)}.` : " Live source check unavailable."}
@@ -525,11 +525,11 @@ export default function AdminStandups() {
                   <p className="text-xs text-muted-foreground mt-1">
                     Commit and inferred publish/release activity may be incomplete for the flagged periods.
                     {mirror.latestCommitDate
-                      ? ` Mirror's newest commit: ${fmtDate(mirror.latestCommitDate)}.`
+                      ? ` Newest commit on GitHub: ${fmtDate(mirror.latestCommitDate)}.`
                       : ""}
                     {regenerableCount > 0
-                       ? ` The mirror now has newer data — repair will refresh ${regenerableCount} digest${regenerableCount === 1 ? "" : "s"}.`
-                       : " The mirror has not caught up past these periods yet — repair once it syncs."}
+                       ? ` GitHub now has newer data — repair will refresh ${regenerableCount} digest${regenerableCount === 1 ? "" : "s"}.`
+                       : " GitHub has no commits past these periods yet — repair once newer work is pushed."}
                   </p>
                 </div>
               </div>
@@ -760,7 +760,7 @@ export default function AdminStandups() {
                       className="w-fit text-[10px] gap-1 border-amber-500 text-amber-700 dark:text-amber-400"
                       data-testid="badge-detail-mirror-stale"
                     >
-                       <AlertTriangle className="h-3 w-3" /> Generated while the source mirror was behind — evidence
+                       <AlertTriangle className="h-3 w-3" /> Generated while GitHub was behind — evidence
                       may be incomplete
                     </Badge>
                   )}

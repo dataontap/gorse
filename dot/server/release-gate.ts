@@ -61,7 +61,6 @@ const SECRET_CHECKS: SecretCheck[] = [
   // Auth
   { name: "API_BASIC_AUTH_PASSWORD", category: "auth", required: false, description: "Basic-auth fallback for API" },
   { name: "CREDENTIAL_ENCRYPTION_KEY", category: "auth", required: false, description: "Brand credential encryption key" },
-  { name: "GITLAB_TOKEN", category: "auth", required: false, description: "GitLab CI/deploy token" },
 
   // SSO / OAuth / OIDC
   { name: "CLERK_PUBLISHABLE_KEY", category: "sso", required: true, description: "Clerk email sign-in publishable key" },

@@ -1,3 +1,4 @@
+import { isDefaultTemplate } from "@shared/global-templates";
 import { SubscriberPlan, DraftBar, type SubscriberContext } from "@/components/plan-wizard/subscriber-draft";
 import { draftChanges } from "@/lib/subscriber-plan-draft";
 import StepNavigation from "@/components/plan-wizard/step-navigation";
@@ -71,6 +72,32 @@ function CreatePlanContent({subscriber}: {subscriber?: SubscriberContext}) {
     },gcTime:0, refetchOnWindowFocus:false} : {}),
     enabled: !!planId,
   });
+
+  // A brand-new plan starts from the default template (GLOBAL PAYG). Saved
+  // drafts and explicitly chosen templates always win.
+  const [startFromDefault] = useState(() =>
+    !subscriber && !planId && !templateId && initialMode === "create" &&
+    !sessionStorage.getItem("plan_wizard_draft") && !sessionStorage.getItem("edit_template_data"));
+  const defaultApplied = useRef(false);
+  const { isDirty } = wizard.form.formState;
+  const { data: globalTemplates } = useQuery<any[]>({
+    queryKey: ["/api/templates/global"],
+    enabled: startFromDefault,
+  });
+  useEffect(() => {
+    if (!startFromDefault || defaultApplied.current || !globalTemplates) return;
+    defaultApplied.current = true;
+    const template = globalTemplates.find(isDefaultTemplate);
+    if (!template || isDirty) return;
+    const { planData } = template;
+    wizard.form.reset({
+      ...wizard.form.getValues(),
+      ...planData,
+      ...(planData.voiceType === "NoVoice" ? { voiceMinutes: "0" } : {}),
+      ...(planData.smsType === "NoSMS" ? { smsCount: "0" } : {}),
+      templateUid: template.templateUid,
+    });
+  }, [startFromDefault, globalTemplates, isDirty]);
 
   const { data: templateData, isLoading: templateLoading } = useQuery<any>({
     queryKey: [`/api/templates/${templateId}`],

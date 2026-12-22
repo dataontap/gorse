@@ -15,8 +15,8 @@ export function DigestRefresh() {
     setBusy(true); setError(""); setPeriods(null); setResults([]);
     try {
       const r = await (await apiRequest("GET", "/api/platform-digests/refresh-preview")).json();
-      if (!r.source.configured || r.source.error) throw new Error("GitLab source health unavailable. Check the reporting connection before refreshing.");
-      setSource(`Latest observed GitLab commit: ${r.source.latestCommitDate || "unknown"}. Tip recency is not synchronization or deployment certification.`);
+      if (!r.source.configured || r.source.error) throw new Error("GitHub source health unavailable. Check the reporting connection before refreshing.");
+      setSource(`Latest observed GitHub commit: ${r.source.latestCommitDate || "unknown"}. Tip recency is not synchronization or deployment certification.`);
       setPeriods(r.periods);
     } catch (e: any) { setError(e.message); }
     finally { setBusy(false); }

@@ -1,6 +1,6 @@
 import { db } from "@shared/db";
 import { repositoryProvenance } from "./git-activity-provenance";
-import { fetchGitlabActivity, gitlabTransport, gitlabTransportConfigured } from "./gitlab-transport";
+import { GITHUB_BRANCH, GITHUB_REPOSITORY, githubActivity, githubTransportConfigured } from "./github-transport";
 import { sql } from "drizzle-orm";
 import {
   activityPeriodCacheKey,
@@ -21,18 +21,14 @@ import type {
   GraphNode,
 } from "./git-activity";
 
-const GITLAB_API_BASE = process.env.GITLAB_API_BASE || "https://gitlab.com/api/v4";
-const GITLAB_PROJECT_PATH = process.env.GITLAB_PROJECT_PATH || "oxio/brandvno/oxiotaas";
-const GITLAB_BRANCH = process.env.GITLAB_ACTIVITY_BRANCH || "main";
-export const GITLAB_REPO_URL = `https://gitlab.com/${GITLAB_PROJECT_PATH}`;
+export const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPOSITORY}`;
 
-const PROJECT_ENC = encodeURIComponent(GITLAB_PROJECT_PATH);
 const MAX_COMMIT_PAGES = 100; // up to 10,000 detailed commits (with stats)
 const MAX_COUNT_PAGES = 500; // up to 50,000 commits for the exact total count
 const TTL_MS = 5 * 60_000;
 
-export function isGitlabConfigured(): boolean {
-  return gitlabTransportConfigured();
+export function isGithubConfigured(): boolean {
+  return githubTransportConfigured();
 }
 
 interface CacheEntry<T> {
@@ -42,7 +38,7 @@ interface CacheEntry<T> {
 const cache = new Map<string, CacheEntry<unknown>>();
 // One in-flight promise per cache key so concurrent callers (the 7 tab
 // queries all hitting the same underlying commit pagination) share a single
-// GitLab fetch instead of each starting their own.
+// GitHub fetch instead of each starting their own.
 const inflight = new Map<string, Promise<unknown>>();
 
 interface CacheOptions<T> {
@@ -82,7 +78,7 @@ function saveSnapshot(key: string, value: unknown): void {
         DO UPDATE SET payload = EXCLUDED.payload, generated_at = EXCLUDED.generated_at
       `);
     } catch (err: any) {
-      console.error(`[gitlab-activity] snapshot save failed for ${key}: ${err?.message || err}`);
+      console.error(`[github-activity] snapshot save failed for ${key}: ${err?.message || err}`);
     }
   })();
 }
@@ -140,7 +136,7 @@ async function cached<T>(key: string, fn: () => Promise<T>, opts: CacheOptions<T
   if (hit && hit.expires > Date.now()) return hit.value as T;
   if (hit) {
     refresh(key, fn, persist, opts).catch((err: any) => {
-      console.error(`[gitlab-activity] background refresh failed for ${key}: ${err?.message || err}`);
+      console.error(`[github-activity] background refresh failed for ${key}: ${err?.message || err}`);
     });
     return hit.value as T;
   }
@@ -149,7 +145,7 @@ async function cached<T>(key: string, fn: () => Promise<T>, opts: CacheOptions<T
     if (snap) {
       cache.set(key, { value: snap.value, expires: 0 });
       refresh(key, fn, persist, opts).catch((err: any) => {
-        console.error(`[gitlab-activity] background refresh failed for ${key}: ${err?.message || err}`);
+        console.error(`[github-activity] background refresh failed for ${key}: ${err?.message || err}`);
       });
       return snap.value as T;
     }
@@ -157,47 +153,48 @@ async function cached<T>(key: string, fn: () => Promise<T>, opts: CacheOptions<T
   return refresh(key, fn, persist, opts);
 }
 
-async function glFetch(pathname: string, params: Record<string, string> = {}): Promise<{ json: unknown; headers: Headers }> {
-  const res = await fetchGitlabActivity(GITLAB_API_BASE, GITLAB_PROJECT_PATH, pathname, params);
+async function ghFetch(pathname: string, params: Record<string, string> = {}): Promise<{ json: unknown; headers: Headers }> {
+  const res = await githubActivity.fetch(pathname, params);
   if (!res.ok) {
-    throw new Error(`GitLab API ${pathname} failed: ${res.status} ${res.statusText}`);
+    const detail = await res.json().then((body: any) => body?.message, () => null);
+    throw Object.assign(new Error(`GitHub API ${pathname} failed: ${res.status} ${detail || res.statusText}`), { status: res.status });
   }
   return { json: await res.json(), headers: res.headers };
 }
 
 /**
- * Fetch every page from a GitLab list endpoint. A partial list is not useful
+ * Fetch every page from a GitHub list endpoint. A partial list is not useful
  * as evidence: callers would otherwise mistake a pagination cap, malformed
  * next-page header, or non-list response for an empty tail. Fail explicitly
  * instead of returning a silently incomplete result.
  */
-async function glFetchAll<T>(pathname: string, params: Record<string, string>, maxPages: number): Promise<T[]> {
+async function ghFetchAll<T>(pathname: string, params: Record<string, string>, maxPages: number): Promise<T[]> {
   const all: T[] = [];
   let page = 1;
   while (page <= maxPages) {
-    const { json, headers } = await glFetch(pathname, { ...params, per_page: "100", page: String(page) });
+    const { json, headers } = await ghFetch(pathname, { ...params, per_page: "100", page: String(page) });
     const arr = json as T[];
     if (!Array.isArray(arr)) {
-      throw new Error(`GitLab API ${pathname} returned a non-list response on page ${page}`);
+      throw new Error(`GitHub API ${pathname} returned a non-list response on page ${page}`);
     }
     const next = headers.get("x-next-page");
     if (arr.length === 0) {
       if (next) {
-        throw new Error(`GitLab API ${pathname} returned an empty page ${page} with a next-page cursor`);
+        throw new Error(`GitHub API ${pathname} returned an empty page ${page} with a next-page cursor`);
       }
       return all;
     }
     all.push(...arr);
     if (!next) return all;
     if (!/^\d+$/.test(next) || Number(next) <= page) {
-      throw new Error(`GitLab API ${pathname} returned an invalid next-page cursor "${next}" on page ${page}`);
+      throw new Error(`GitHub API ${pathname} returned an invalid next-page cursor "${next}" on page ${page}`);
     }
     if (page >= maxPages) {
-      throw new Error(`GitLab API ${pathname} pagination exceeded the ${maxPages}-page evidence limit`);
+      throw new Error(`GitHub API ${pathname} pagination exceeded the ${maxPages}-page evidence limit`);
     }
     page = Number(next);
   }
-  throw new Error(`GitLab API ${pathname} pagination exceeded the ${maxPages}-page evidence limit`);
+  throw new Error(`GitHub API ${pathname} pagination exceeded the ${maxPages}-page evidence limit`);
 }
 
 interface BoundedFetchResult<T> {
@@ -205,7 +202,7 @@ interface BoundedFetchResult<T> {
   complete: boolean;
   error: string | null;
 }
-interface GlCommit {
+interface GhCommit {
   id: string;
   short_id: string;
   title: string;
@@ -216,16 +213,16 @@ interface GlCommit {
   stats?: { additions: number; deletions: number };
 }
 
-interface GlBranch {
+interface GhBranch {
   name: string;
   default: boolean;
   commit: { id: string; short_id: string; title: string; author_name: string; committed_date: string };
 }
 
-interface GlTag {
+interface GhTag {
   name: string;
   commit: { id: string; short_id: string; title: string; author_name: string; created_at: string };
-  /** Some GitLab versions include a release/tag event timestamp. */
+  /** Some GitHub versions include a release/tag event timestamp. */
   created_at?: string;
   taggerdate?: string;
   release?: {
@@ -242,35 +239,35 @@ const INITIAL_COMMIT_PAGES = 10; // 1,000 detailed commits on first load
 const INITIAL_FETCH_BUDGET_MS = 25_000;
 
 interface CommitFetchResult {
-  commits: GlCommit[];
+  commits: GhCommit[];
   truncated: boolean;
 }
 
 async function fetchCommits(maxPages: number, budgetMs?: number): Promise<CommitFetchResult> {
   const deadline = budgetMs ? Date.now() + budgetMs : Infinity;
-  const all: GlCommit[] = [];
+  const all: GhCommit[] = [];
   let page = 1;
   let truncated = false;
   while (true) {
-    const { json, headers } = await glFetch("/repository/commits", {
-      ref_name: GITLAB_BRANCH,
+    const { json, headers } = await ghFetch("/commits", {
+      ref_name: GITHUB_BRANCH,
       with_stats: "true",
       per_page: "100",
       page: String(page),
     });
-    const arr = json as GlCommit[];
+    const arr = json as GhCommit[];
     if (!Array.isArray(arr)) {
-      throw new Error(`GitLab API /repository/commits returned a non-list response on page ${page}`);
+      throw new Error(`GitHub API /commits returned a non-list response on page ${page}`);
     }
     const next = headers.get("x-next-page");
     if (arr.length === 0) {
-      if (next) throw new Error(`GitLab API /repository/commits returned an empty page ${page} with a next-page cursor`);
+      if (next) throw new Error(`GitHub API /commits returned an empty page ${page} with a next-page cursor`);
       break;
     }
     all.push(...arr);
     if (!next) break;
     if (!/^\d+$/.test(next) || Number(next) <= page) {
-      throw new Error(`GitLab API /repository/commits returned an invalid next-page cursor "${next}" on page ${page}`);
+      throw new Error(`GitHub API /commits returned an invalid next-page cursor "${next}" on page ${page}`);
     }
     page = Number(next);
     if (page > maxPages || Date.now() > deadline) {
@@ -285,7 +282,7 @@ let deepFetchDone = false;
 let deepFetchRunning = false;
 
 /** Test isolation hook; production callers should rely on TTL/SWR behavior. */
-export function resetGitlabActivityCachesForTests(): void {
+export function resetGithubActivityCachesForTests(): void {
   cache.clear();
   inflight.clear();
   deepFetchDone = false;
@@ -298,9 +295,9 @@ function scheduleDeepFetch(): void {
     try {
       const full = await fetchCommits(MAX_COMMIT_PAGES);
       deepFetchDone = true;
-      cache.set("gl:commits", { value: full, expires: Date.now() + TTL_MS });
+      cache.set("gh:commits", { value: full, expires: Date.now() + TTL_MS });
     } catch (err: any) {
-      console.error(`[gitlab-activity] background deep commit fetch failed: ${err?.message || err}`);
+      console.error(`[github-activity] background deep commit fetch failed: ${err?.message || err}`);
     } finally {
       deepFetchRunning = false;
     }
@@ -308,7 +305,7 @@ function scheduleDeepFetch(): void {
 }
 
 async function getCommitFetch(): Promise<CommitFetchResult> {
-  const result = await cached<CommitFetchResult>("gl:commits", () =>
+  const result = await cached<CommitFetchResult>("gh:commits", () =>
     deepFetchDone
       ? fetchCommits(MAX_COMMIT_PAGES)
       : fetchCommits(INITIAL_COMMIT_PAGES, INITIAL_FETCH_BUDGET_MS),
@@ -317,20 +314,20 @@ async function getCommitFetch(): Promise<CommitFetchResult> {
   return result;
 }
 
-async function getAllCommits(): Promise<GlCommit[]> {
+async function getAllCommits(): Promise<GhCommit[]> {
   return (await getCommitFetch()).commits;
 }
 
 const PERIOD_COMMIT_PAGE_CAP = 200;
 /** Exact commit count on the activity branch. */
 async function countCommits(): Promise<number> {
-  return cached("gl:commit-count", async () => {
+  return cached("gh:commit-count", async () => {
     const { commits: detailed, truncated } = await getCommitFetch();
     if (!truncated) return detailed.length;
     // Cheap path: the project statistics endpoint reports the commit count
     // directly, avoiding a long stats-free pagination run.
     try {
-      const { json } = await glFetch("", { statistics: "true" });
+      const { json } = await ghFetch("", { statistics: "true" });
       const cc = (json as any)?.statistics?.commit_count;
       if (typeof cc === "number" && cc > 0) return cc;
     } catch {
@@ -339,77 +336,34 @@ async function countCommits(): Promise<number> {
     let count = 0;
     let page = 1;
     while (page <= MAX_COUNT_PAGES) {
-      const { json, headers } = await glFetch("/repository/commits", {
-        ref_name: GITLAB_BRANCH,
+      const { json, headers } = await ghFetch("/commits", {
+        ref_name: GITHUB_BRANCH,
         per_page: "100",
         page: String(page),
       });
       const arr = json as unknown[];
       if (!Array.isArray(arr)) {
-        throw new Error(`GitLab API /repository/commits returned a non-array count page ${page}`);
+        throw new Error(`GitHub API /commits returned a non-array count page ${page}`);
       }
       const next = headers.get("x-next-page");
       if (arr.length === 0) {
-        if (next) throw new Error(`GitLab API /repository/commits returned an empty page ${page} with a next-page cursor`);
+        if (next) throw new Error(`GitHub API /commits returned an empty page ${page} with a next-page cursor`);
         break;
       }
       count += arr.length;
       if (!next) break;
       if (!/^\d+$/.test(next) || Number(next) <= page) {
-        throw new Error(`GitLab API /repository/commits returned an invalid next-page cursor "${next}" on page ${page}`);
+        throw new Error(`GitHub API /commits returned an invalid next-page cursor "${next}" on page ${page}`);
       }
       const nextPage = Number(next);
       if (nextPage > MAX_COUNT_PAGES) {
-        throw new Error(`GitLab API /repository/commits exceeded the ${MAX_COUNT_PAGES}-page count cap`);
+        throw new Error(`GitHub API /commits exceeded the ${MAX_COUNT_PAGES}-page count cap`);
       }
       page = nextPage;
     }
     return count;
   });
 }
-/** Exact commit count on the activity branch. */
-async function countCommitsBoundedLegacy(): Promise<number> {
-  return cached("gl:commit-count", async () => {
-    const { commits: detailed, truncated } = await getCommitFetch();
-    if (!truncated) return detailed.length;
-    // Cheap path: the project statistics endpoint reports the commit count
-    // directly, avoiding a long stats-free pagination run.
-    try {
-      const { json } = await glFetch("", { statistics: "true" });
-      const cc = (json as any)?.statistics?.commit_count;
-      if (typeof cc === "number" && Number.isInteger(cc) && cc >= 0) return cc;
-    } catch {
-      // fall through to pagination count
-    }
-    let count = 0;
-    let page = 1;
-    while (page <= MAX_COUNT_PAGES) {
-      const { json, headers } = await glFetch("/repository/commits", {
-        ref_name: GITLAB_BRANCH,
-        per_page: "100",
-        page: String(page),
-      });
-      const arr = json as unknown[];
-      if (!Array.isArray(arr)) {
-        throw new Error(`GitLab /repository/commits returned a non-array count page ${page}`);
-      }
-      if (arr.length === 0) break;
-      count += arr.length;
-      const next = headers.get("x-next-page");
-      if (!next) break;
-      const nextPage = Number.parseInt(next, 10);
-      if (!Number.isInteger(nextPage) || nextPage <= page) {
-        throw new Error(`GitLab /repository/commits returned an invalid next page ${next}`);
-      }
-      if (nextPage > MAX_COUNT_PAGES) {
-        throw new Error(`GitLab /repository/commits exceeded the ${MAX_COUNT_PAGES}-page count cap`);
-      }
-      page = nextPage;
-    }
-    return count;
-  });
-}
-
 function dayKey(d: Date): string {
   const y = d.getUTCFullYear();
   const m = String(d.getUTCMonth() + 1).padStart(2, "0");
@@ -422,80 +376,33 @@ function startOfDayUtc(d: Date): Date {
 }
 
 /**
- * Period-bounded commit fetch: pages GitLab's /repository/commits with
+ * Period-bounded commit fetch: pages GitHub's /commits with
  * since/until so the result is complete for the window regardless of how
  * deep the repository history is (no fixed recent-history cap).
  */
-async function getGitlabCommitsBetweenStrictLegacy(
+export async function getGithubCommitsBetween(
   sinceIso: string,
   untilIso: string,
   opts?: { fresh?: boolean },
 ): Promise<CommitInfo[]> {
-  const key = `gl:between:${sinceIso}:${untilIso}`;
+  const key = `gh:between:${sinceIso}:${untilIso}`;
   const fn = async () => {
-    const commits = await glFetchAll<GlCommit>(
-      "/repository/commits",
-      { ref_name: GITLAB_BRANCH, since: sinceIso, until: untilIso },
-      1_000,
-    );
-    const since = Date.parse(sinceIso);
-    const until = Date.parse(untilIso);
-    if (!Number.isFinite(since) || !Number.isFinite(until) || since >= until) {
-      throw new Error("Invalid GitLab commit evidence window");
-    }
-    return commits
-      .map((c) => {
-        const at = Date.parse(c.created_at);
-        if (!c.id || !c.short_id || !Number.isFinite(at)) {
-          throw new Error("GitLab returned a commit with incomplete evidence fields");
-        }
-        return {
-          sha: c.id,
-          shortSha: c.short_id,
-          subject: c.title,
-          authorName: c.author_name,
-          authorEmail: c.author_email,
-          date: c.created_at,
-        };
-      })
-      // GitLab's `until` interpretation has varied between endpoint versions;
-      // enforce our end-exclusive digest window locally as well.
-      .filter((c) => {
-        const at = Date.parse(c.date);
-        return at >= since && at < until;
-      });
-  };
-  if (opts?.fresh) return refresh(key, fn, true);
-  return cached(key, fn, { persist: true });
-}
-/**
- * Period-bounded commit fetch: pages GitLab's /repository/commits with
- * since/until so the result is complete for the window regardless of how
- * deep the repository history is (no fixed recent-history cap).
- */
-export async function getGitlabCommitsBetween(
-  sinceIso: string,
-  untilIso: string,
-  opts?: { fresh?: boolean },
-): Promise<CommitInfo[]> {
-  const key = `gl:between:${sinceIso}:${untilIso}`;
-  const fn = async () => {
-    const result = await glFetchAllBounded<GlCommit>(
-      "/repository/commits",
-      { ref_name: GITLAB_BRANCH, since: sinceIso, until: untilIso },
+    const result = await ghFetchAllBounded<GhCommit>(
+      "/commits",
+      { ref_name: GITHUB_BRANCH, since: sinceIso, until: untilIso },
       200,
     );
-    if (!result.complete) throw new Error(result.error || "GitLab commit pagination was incomplete");
+    if (!result.complete) throw new Error(result.error || "GitHub commit pagination was incomplete");
     const since = Date.parse(sinceIso);
     const until = Date.parse(untilIso);
     if (!Number.isFinite(since) || !Number.isFinite(until) || since >= until) {
-      throw new Error("Invalid GitLab commit evidence window");
+      throw new Error("Invalid GitHub commit evidence window");
     }
     return result.items
       .map((c) => {
         const at = Date.parse(c.created_at);
         if (!c.id || !c.short_id || !Number.isFinite(at)) {
-          throw new Error("GitLab returned a commit with incomplete evidence fields");
+          throw new Error("GitHub returned a commit with incomplete evidence fields");
         }
         return {
           sha: c.id,
@@ -522,16 +429,16 @@ export async function getGitlabCommitsBetween(
  * while the mirror was behind. `fresh` bypasses the SWR cache so a
  * post-repair check sees the caught-up mirror immediately.
  */
-export async function getGitlabLatestCommitDate(opts?: { fresh?: boolean }): Promise<string | null> {
-  const key = "gl:latest-commit-date";
+export async function getGithubLatestCommitDate(opts?: { fresh?: boolean }): Promise<string | null> {
+  const key = "gh:latest-commit-date";
   const fn = async () => {
-    const { json } = await glFetch("/repository/commits", {
-      ref_name: GITLAB_BRANCH,
+    const { json } = await ghFetch("/commits", {
+      ref_name: GITHUB_BRANCH,
       per_page: "1",
       page: "1",
     });
-    const arr = json as GlCommit[];
-    if (!Array.isArray(arr)) throw new Error("GitLab latest-commit endpoint returned a non-list response");
+    const arr = json as GhCommit[];
+    if (!Array.isArray(arr)) throw new Error("GitHub latest-commit endpoint returned a non-list response");
     return arr[0]?.created_at || null;
   };
   if (opts?.fresh) return refresh(key, fn, true);
@@ -542,74 +449,19 @@ export async function getGitlabLatestCommitDate(opts?: { fresh?: boolean }): Pro
  * Period-bounded deployments: all tags whose commit falls inside the window
  * plus every in-window commit whose subject marks a publish/deploy.
  */
-async function getGitlabDeploymentsBetweenStrictLegacy(
+export async function getGithubDeploymentsBetween(
   sinceIso: string,
   untilIso: string,
   opts?: { fresh?: boolean },
 ): Promise<DeploymentInfo[]> {
   const [tags, commits] = await Promise.all([
-    // Tags cannot be time-filtered by GitLab. Page the complete tag list and
-    // fail if it cannot be completed; swallowing this error turns a deployment
-    // report into an unlabelled, incomplete commit-only report.
-    glFetchAll<GlTag>("/repository/tags", {}, 1_000),
-    getGitlabCommitsBetween(sinceIso, untilIso, opts),
+    // Reject as soon as tags fail, without waiting for the commit request.
+    ghFetchAllBounded<GhTag>("/tags", {}, 20).then((result) => {
+      if (!result.complete) throw new Error(result.error || "GitHub tag pagination was incomplete");
+      return result.items;
+    }),
+    getGithubCommitsBetween(sinceIso, untilIso, opts),
   ]);
-  const sinceT = new Date(sinceIso).getTime();
-  const untilT = new Date(untilIso).getTime();
-  const items: DeploymentInfo[] = [];
-  const seen = new Set<string>();
-  for (const t of tags) {
-    const commit = t?.commit;
-    const ts = Date.parse(commit?.created_at || "");
-    if (!commit?.id || !commit?.short_id || !Number.isFinite(ts)) {
-      throw new Error("GitLab returned a tag with incomplete deployment evidence fields");
-    }
-    if (ts < sinceT || ts >= untilT) continue;
-    if (seen.has(commit.id)) continue;
-    seen.add(commit.id);
-    items.push({
-      sha: commit.id,
-      shortSha: commit.short_id,
-      subject: commit.title,
-      authorName: commit.author_name,
-      date: commit.created_at,
-      tag: t.name,
-      source: "tag",
-    });
-  }
-  for (const c of commits) {
-    if (seen.has(c.sha)) continue;
-    if (/publish(ed)?\s+(your\s+)?app|deploy/i.test(c.subject)) {
-      seen.add(c.sha);
-      items.push({
-        sha: c.sha,
-        shortSha: c.shortSha,
-        subject: c.subject,
-        authorName: c.authorName,
-        date: c.date,
-        tag: null,
-        source: "commit",
-      });
-    }
-  }
-  items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  return items;
-}
-/**
- * Period-bounded deployments: all tags whose commit falls inside the window
- * plus every in-window commit whose subject marks a publish/deploy.
- */
-export async function getGitlabDeploymentsBetween(
-  sinceIso: string,
-  untilIso: string,
-  opts?: { fresh?: boolean },
-): Promise<DeploymentInfo[]> {
-  const [tagResult, commits] = await Promise.all([
-    glFetchAllBounded<GlTag>("/repository/tags", {}, 20),
-    getGitlabCommitsBetween(sinceIso, untilIso, opts),
-  ]);
-  if (!tagResult.complete) throw new Error(tagResult.error || "GitLab tag pagination was incomplete");
-  const tags = tagResult.items;
   const sinceT = new Date(sinceIso).getTime();
   const untilT = new Date(untilIso).getTime();
   const items: DeploymentInfo[] = [];
@@ -662,8 +514,8 @@ export async function getGitlabDeploymentsBetween(
   return items;
 }
 
-export async function getGitlabRecentCommits(limit = 50): Promise<CommitInfo[]> {
-  return cached(`gl:recent:${limit}`, () => computeRecentCommits(limit), { persist: true });
+export async function getGithubRecentCommits(limit = 50): Promise<CommitInfo[]> {
+  return cached(`gh:recent:${limit}`, () => computeRecentCommits(limit), { persist: true });
 }
 
 async function computeRecentCommits(limit: number): Promise<CommitInfo[]> {
@@ -678,8 +530,8 @@ async function computeRecentCommits(limit: number): Promise<CommitInfo[]> {
   }));
 }
 
-export async function getGitlabHeatmap(days = 84): Promise<HeatmapPoint[]> {
-  return cached(`gl:heatmap:${days}`, () => computeHeatmap(days), { persist: true });
+export async function getGithubHeatmap(days = 84): Promise<HeatmapPoint[]> {
+  return cached(`gh:heatmap:${days}`, () => computeHeatmap(days), { persist: true });
 }
 
 async function computeHeatmap(days: number): Promise<HeatmapPoint[]> {
@@ -700,8 +552,8 @@ async function computeHeatmap(days: number): Promise<HeatmapPoint[]> {
   return Array.from(buckets.entries()).map(([date, count]) => ({ date, count }));
 }
 
-export async function getGitlabContributors(days = 30, limit = 25): Promise<ContributorInfo[]> {
-  return cached(`gl:contributors:${days}:${limit}`, () => computeContributors(days, limit), { persist: true });
+export async function getGithubContributors(days = 30, limit = 25): Promise<ContributorInfo[]> {
+  return cached(`gh:contributors:${days}:${limit}`, () => computeContributors(days, limit), { persist: true });
 }
 
 async function computeContributors(days: number, limit: number): Promise<ContributorInfo[]> {
@@ -742,116 +594,43 @@ async function computeContributors(days: number, limit: number): Promise<Contrib
 const DIVERGENCE_CAP = 100;
 
 /**
- * Count commits reachable from `ref` committed since `sinceIso`, excluding
- * the merge-base commit itself. Paginates the (diff-free) commits endpoint,
- * capped at DIVERGENCE_CAP so huge divergences stay cheap.
+ * Ahead/behind counts for a branch against the activity branch. The second page
+ * is requested because only the first one carries the full file list. Branches
+ * with no shared history are reported as fully diverged. Cached by the two tips.
  */
-async function countCommitsSince(ref: string, sinceIso: string, excludeSha: string): Promise<number> {
-  let count = 0;
-  let page = 1;
-  const maxPages = Math.ceil((DIVERGENCE_CAP + 1) / 100);
-  while (page <= maxPages) {
-    const { json, headers } = await glFetch("/repository/commits", {
-      ref_name: ref,
-      since: sinceIso,
-      per_page: "100",
-      page: String(page),
-    });
-    const arr = json as GlCommit[];
-    if (!Array.isArray(arr)) {
-      throw new Error(`GitLab API /repository/commits returned a non-list response on page ${page}`);
-    }
-    const next = headers.get("x-next-page");
-    if (arr.length === 0) {
-      if (next) throw new Error(`GitLab API /repository/commits returned an empty page ${page} with a next-page cursor`);
-      break;
-    }
-    count += arr.filter((c) => c.id !== excludeSha).length;
-    if (count > DIVERGENCE_CAP) return DIVERGENCE_CAP;
-    if (!next) break;
-    if (!/^\d+$/.test(next) || Number(next) <= page) {
-      throw new Error(`GitLab API /repository/commits returned an invalid next-page cursor "${next}" on page ${page}`);
-    }
-    page = Number(next);
-  }
-  return Math.min(count, DIVERGENCE_CAP);
-}
-
-/**
- * Compute ahead/behind counts for a branch vs the main branch without the
- * compare API (whose responses include full diffs and can be huge for
- * diverged branches). Uses merge_base to find the fork point, then counts
- * diff-free commit pages since the fork-point date on each side, capped at
- * DIVERGENCE_CAP ("100+"). A 404 merge base (unrelated histories, e.g. the
- * old `master`) is reported as fully diverged. Cached keyed by the two tip
- * SHAs, so results stay correct across pushes.
- */
-async function getDivergence(
-  branchTipSha: string,
-  mainTipSha: string,
-): Promise<{ ahead: number; behind: number }> {
+async function getDivergence(branchTipSha: string, mainTipSha: string): Promise<{ ahead: number; behind: number }> {
   if (branchTipSha === mainTipSha) return { ahead: 0, behind: 0 };
-  return cached(`gl:divergence:${mainTipSha}:${branchTipSha}`, async () => {
+  return cached(`gh:divergence:${mainTipSha}:${branchTipSha}`, async () => {
     try {
-      // glFetch only supports single-value params; merge_base needs a repeated refs[] param.
-      const token = process.env.GITLAB_TOKEN;
-      if (!token) return { ahead: 0, behind: 0 };
-      const url = new URL(`${GITLAB_API_BASE}/projects/${PROJECT_ENC}/repository/merge_base`);
-      url.searchParams.append("refs[]", mainTipSha);
-      url.searchParams.append("refs[]", branchTipSha);
-      const res = await fetch(url.toString(), {
-        headers: { "PRIVATE-TOKEN": token },
-        signal: AbortSignal.timeout(20_000),
-      });
-      if (res.status === 404) {
-        // No common ancestor — completely diverged histories.
-        return { ahead: DIVERGENCE_CAP, behind: DIVERGENCE_CAP };
-      }
-      if (!res.ok) return { ahead: 0, behind: 0 };
-      const base = (await res.json()) as { id?: string; committed_date?: string; created_at?: string };
-      const baseDate = base?.committed_date || base?.created_at;
-      if (!base?.id || !baseDate) return { ahead: 0, behind: 0 };
-      if (base.id === branchTipSha) {
-        // Branch is an ancestor of main: only behind.
-        const behind = await countCommitsSince(mainTipSha, baseDate, base.id);
-        return { ahead: 0, behind };
-      }
-      if (base.id === mainTipSha) {
-        // Main is an ancestor of the branch: only ahead.
-        const ahead = await countCommitsSince(branchTipSha, baseDate, base.id);
-        return { ahead, behind: 0 };
-      }
-      const [ahead, behind] = await Promise.all([
-        countCommitsSince(branchTipSha, baseDate, base.id),
-        countCommitsSince(mainTipSha, baseDate, base.id),
-      ]);
-      return { ahead, behind };
-    } catch {
-      return { ahead: 0, behind: 0 };
+      const { json } = await ghFetch(`/compare/${mainTipSha}...${branchTipSha}`, { per_page: "1", page: "2" });
+      const { ahead_by: ahead, behind_by: behind } = json as { ahead_by: number; behind_by: number };
+      return { ahead: Math.min(ahead || 0, DIVERGENCE_CAP), behind: Math.min(behind || 0, DIVERGENCE_CAP) };
+    } catch (error: any) {
+      return error?.status === 404 ? { ahead: DIVERGENCE_CAP, behind: DIVERGENCE_CAP } : { ahead: 0, behind: 0 };
     }
   });
 }
 
-export async function getGitlabBranches(limit = 0): Promise<BranchInfo[]> {
-  return cached(`gl:branches:${limit}`, async () => {
+export async function getGithubBranches(limit = 0): Promise<BranchInfo[]> {
+  return cached(`gh:branches:${limit}`, async () => {
     return computeBranches(limit);
   }, { persist: true });
 }
 
 async function computeBranches(limit: number): Promise<BranchInfo[]> {
   {
-    const branches = await glFetchAll<GlBranch>("/repository/branches", {}, 20);
+    const branches = await ghFetchAll<GhBranch>("/branches", {}, 20);
     const sorted = branches
       .sort((a, b) => new Date(b.commit.committed_date).getTime() - new Date(a.commit.committed_date).getTime())
       .slice(0, limit > 0 ? limit : branches.length);
 
-    const mainBranch = branches.find((b) => b.name === GITLAB_BRANCH);
+    const mainBranch = branches.find((b) => b.name === GITHUB_BRANCH);
     const mainTipSha = mainBranch?.commit?.id || "";
 
     const results: BranchInfo[] = sorted.map((b) => ({
       name: b.name,
       isRemote: true,
-      isCurrent: b.name === GITLAB_BRANCH,
+      isCurrent: b.name === GITHUB_BRANCH,
       lastCommit: {
         shortSha: b.commit.short_id,
         subject: b.commit.title,
@@ -870,7 +649,7 @@ async function computeBranches(limit: number): Promise<BranchInfo[]> {
         while (idx < sorted.length) {
           const i = idx++;
           const b = sorted[i];
-          if (b.name === GITLAB_BRANCH) continue;
+          if (b.name === GITHUB_BRANCH) continue;
           const div = await getDivergence(b.commit.id, mainTipSha);
           results[i].ahead = div.ahead;
           results[i].behind = div.behind;
@@ -883,8 +662,8 @@ async function computeBranches(limit: number): Promise<BranchInfo[]> {
   }
 }
 
-export async function getGitlabCommitGraph(limit = 20): Promise<GraphNode[]> {
-  return cached(`gl:graph:${limit}`, () => computeCommitGraph(limit), { persist: true });
+export async function getGithubCommitGraph(limit = 20): Promise<GraphNode[]> {
+  return cached(`gh:graph:${limit}`, () => computeCommitGraph(limit), { persist: true });
 }
 
 async function computeCommitGraph(limit: number): Promise<GraphNode[]> {
@@ -906,57 +685,16 @@ async function computeCommitGraph(limit: number): Promise<GraphNode[]> {
   });
 }
 
-export async function getGitlabDeployments(limit = 20): Promise<DeploymentInfo[]> {
-  return cached(`gl:deployments:${limit}`, async () => {
+export async function getGithubDeployments(limit = 20): Promise<DeploymentInfo[]> {
+  return cached(`gh:deployments:${limit}`, async () => {
     return computeDeployments(limit);
   }, { persist: true });
 }
 
-async function computeDeploymentsStrictLegacy(limit: number): Promise<DeploymentInfo[]> {
-  {
-    const [tags, commits] = await Promise.all([
-      glFetchAll<GlTag>("/repository/tags", {}, 1_000),
-      getAllCommits(),
-    ]);
-    const items: DeploymentInfo[] = [];
-    const seen = new Set<string>();
-    for (const t of tags) {
-      if (seen.has(t.commit.id)) continue;
-      seen.add(t.commit.id);
-      items.push({
-        sha: t.commit.id,
-        shortSha: t.commit.short_id,
-        subject: t.commit.title,
-        authorName: t.commit.author_name,
-        date: t.commit.created_at,
-        tag: t.name,
-        source: "tag",
-      });
-    }
-    for (const c of commits) {
-      if (seen.has(c.id)) continue;
-      if (/publish(ed)?\s+(your\s+)?app|deploy/i.test(c.title)) {
-        seen.add(c.id);
-        items.push({
-          sha: c.id,
-          shortSha: c.short_id,
-          subject: c.title,
-          authorName: c.author_name,
-          date: c.created_at,
-          tag: null,
-          source: "commit",
-        });
-      }
-    }
-    return items
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-      .slice(0, limit);
-  }
-}
 async function computeDeployments(limit: number): Promise<DeploymentInfo[]> {
   {
     const [tags, commits] = await Promise.all([
-      glFetchAll<GlTag>("/repository/tags", {}, PERIOD_TAG_PAGE_CAP),
+      ghFetchAll<GhTag>("/tags", {}, PERIOD_TAG_PAGE_CAP),
       getAllCommits(),
     ]);
     const items: DeploymentInfo[] = [];
@@ -1010,30 +748,30 @@ async function computeDeployments(limit: number): Promise<DeploymentInfo[]> {
   }
 }
 
-export interface GitlabOverviewStats extends Omit<OverviewStats, "linesOfCode" | "trackedFiles"> {
+export interface GithubOverviewStats extends Omit<OverviewStats, "linesOfCode" | "trackedFiles"> {
   linesOfCode: number | null;
   trackedFiles: number | null;
-  source: "gitlab";
+  source: "github";
   repoUrl: string;
   branch: string;
 }
 
-export async function getGitlabOverviewStats(): Promise<GitlabOverviewStats> {
-  return cached("gl:overview", async () => {
+export async function getGithubOverviewStats(): Promise<GithubOverviewStats> {
+  return cached("gh:overview", async () => {
     return computeOverviewStats();
   }, { persist: true });
 }
 
-async function computeOverviewStats(): Promise<GitlabOverviewStats> {
+async function computeOverviewStats(): Promise<GithubOverviewStats> {
   {
-    const [totalCommits, heatmap84, contribs7, branchesRes, tags] = await Promise.all([
+    const [totalCommits, heatmap84, contribs7, branches, tags] = await Promise.all([
       countCommits(),
-      getGitlabHeatmap(84),
-      getGitlabContributors(7, 100),
-      glFetch("/repository/branches", { per_page: "1" }),
-      glFetchAll<GlTag>("/repository/tags", {}, PERIOD_TAG_PAGE_CAP),
+      getGithubHeatmap(84),
+      getGithubContributors(7, 100),
+      getGithubBranches(),
+      ghFetchAll<GhTag>("/tags", {}, PERIOD_TAG_PAGE_CAP),
     ]);
-    const totalBranches = parseInt(branchesRes.headers.get("x-total") || "") || (await getGitlabBranches()).length;
+    const totalBranches = branches.length;
     const last7 = heatmap84.slice(-7).reduce((s, p) => s + p.count, 0);
     const today = heatmap84.length > 0 ? heatmap84[heatmap84.length - 1].count : 0;
     const totalIn84 = heatmap84.reduce((s, p) => s + p.count, 0);
@@ -1064,9 +802,9 @@ async function computeOverviewStats(): Promise<GitlabOverviewStats> {
       linesOfCode: null,
       trackedFiles: null,
       generatedAt: new Date().toISOString(),
-      source: "gitlab" as const,
-      repoUrl: GITLAB_REPO_URL,
-      branch: GITLAB_BRANCH,
+      source: "github" as const,
+      repoUrl: GITHUB_REPO_URL,
+      branch: GITHUB_BRANCH,
       periodCommitCount: totalIn84,
       periodContributorCount: contribs7.length,
       periodAverageCommitsPerDay: Math.round(avgPerDay * 10) / 10,
@@ -1090,7 +828,7 @@ async function computeOverviewStats(): Promise<GitlabOverviewStats> {
 
 const PERIOD_BRANCH_PAGE_CAP = 20;
 
-function periodGraph(commits: GlCommit[]): GraphNode[] {
+function periodGraph(commits: GhCommit[]): GraphNode[] {
   return commits
     .filter((commit) => Boolean(commit.created_at))
     .slice(0, 20)
@@ -1110,34 +848,34 @@ function periodGraph(commits: GlCommit[]): GraphNode[] {
     });
 }
 
-async function computeGitlabActivityPeriod(
+async function computeGithubActivityPeriod(
   period: ActivityPeriod,
 ): Promise<GitActivityPeriodSnapshot> {
   const errors: string[] = [];
   // Read current branch tips once, then pin every commit page to that exact
   // revision. Never mix this snapshot with the legacy branch SWR cache.
-  const boundedBranches = await glFetchAllBounded<GlBranch>("/repository/branches", {}, PERIOD_BRANCH_PAGE_CAP);
-  const tip = boundedBranches.items.find((branch) => branch.name === GITLAB_BRANCH)?.commit.id || null;
-  if (!tip) errors.push(`GitLab reporting branch ${GITLAB_BRANCH} tip is unavailable`);
+  const boundedBranches = await ghFetchAllBounded<GhBranch>("/branches", {}, PERIOD_BRANCH_PAGE_CAP);
+  const tip = boundedBranches.items.find((branch) => branch.name === GITHUB_BRANCH)?.commit.id || null;
+  if (!tip) errors.push(`GitHub reporting branch ${GITHUB_BRANCH} tip is unavailable`);
   const [commitsResult, tagsResult, totalResult] = await Promise.all([
-    glFetchAllBounded<GlCommit>(
-      "/repository/commits",
-      { ref_name: tip || GITLAB_BRANCH, since: period.from, until: period.to, with_stats: "true" },
+    ghFetchAllBounded<GhCommit>(
+      "/commits",
+      { ref_name: tip || GITHUB_BRANCH, since: period.from, until: period.to, with_stats: "true" },
       PERIOD_COMMIT_PAGE_CAP,
       { throwOnFirstPageError: true },
     ),
-    glFetchAllBounded<GlTag>("/repository/tags", {}, PERIOD_TAG_PAGE_CAP),
-    glFetch("", { statistics: "true" }).then(({ json }) => {
+    ghFetchAllBounded<GhTag>("/tags", {}, PERIOD_TAG_PAGE_CAP),
+    ghFetch("", { statistics: "true" }).then(({ json }) => {
       const count = (json as any)?.statistics?.commit_count;
       return Number.isInteger(count) && count >= 0 ? count as number : null;
     }).catch((error: any) => {
-      errors.push(`GitLab repository commit count: ${error?.message || String(error)}`);
+      errors.push(`GitHub repository commit count: ${error?.message || String(error)}`);
       return null;
     }),
   ]);
-  if (commitsResult.error) errors.push(`GitLab commits: ${commitsResult.error}`);
-  if (tagsResult.error) errors.push(`GitLab tags: ${tagsResult.error}`);
-  if (boundedBranches.error) errors.push(`GitLab branches: ${boundedBranches.error}`);
+  if (commitsResult.error) errors.push(`GitHub commits: ${commitsResult.error}`);
+  if (tagsResult.error) errors.push(`GitHub tags: ${tagsResult.error}`);
+  if (boundedBranches.error) errors.push(`GitHub branches: ${boundedBranches.error}`);
   const commits = commitsResult.items.filter((commit) => isInPeriod(commit.created_at, period));
   const tags = tagsResult.items;
   const heatmap = periodHeatmap(commits, period);
@@ -1189,7 +927,7 @@ async function computeGitlabActivityPeriod(
     },
   };
   return {
-    provenance: repositoryProvenance(GITLAB_BRANCH, tip, generatedAt),
+    provenance: repositoryProvenance(GITHUB_BRANCH, tip, generatedAt),
     period,
     overview,
     commits: commits.slice(0, 50).map((commit) => ({
@@ -1205,7 +943,7 @@ async function computeGitlabActivityPeriod(
     branches: boundedBranches.items.map((branch) => ({
       name: branch.name,
       isRemote: true,
-      isCurrent: branch.name === GITLAB_BRANCH,
+      isCurrent: branch.name === GITHUB_BRANCH,
       lastCommit: branch.commit ? {
         shortSha: branch.commit.short_id,
         subject: branch.commit.title,
@@ -1217,8 +955,8 @@ async function computeGitlabActivityPeriod(
     })),
     deployments: periodDeployments(commits, tags, period),
     graph: periodGraph(commits),
-    source: "gitlab",
-    repoUrl: GITLAB_REPO_URL,
+    source: "github",
+    repoUrl: GITHUB_REPO_URL,
     generatedAt,
     ...status,
     status,
@@ -1248,7 +986,7 @@ function preservePeriodSnapshot(
   const refreshError = error instanceof Error ? error.message : error ? String(error) : null;
   const errors = attempted?.errors?.length
     ? attempted.errors
-    : [...(previous.errors || []), refreshError ? `GitLab period refresh failed: ${refreshError}` : "GitLab period refresh was incomplete"];
+    : [...(previous.errors || []), refreshError ? `GitHub period refresh failed: ${refreshError}` : "GitHub period refresh was incomplete"];
   return normalizePeriodSnapshot({
     ...previous,
     stale: true,
@@ -1274,7 +1012,7 @@ function periodDayKeys(period: ActivityPeriod): string[] {
   return keys;
 }
 
-function periodHeatmap(commits: GlCommit[], period: ActivityPeriod): HeatmapPoint[] {
+function periodHeatmap(commits: GhCommit[], period: ActivityPeriod): HeatmapPoint[] {
   const buckets = new Map(periodDayKeys(period).map((date) => [date, 0]));
   for (const commit of commits) {
     if (!isInPeriod(commit.created_at, period)) continue;
@@ -1284,13 +1022,13 @@ function periodHeatmap(commits: GlCommit[], period: ActivityPeriod): HeatmapPoin
   return Array.from(buckets, ([date, count]) => ({ date, count }));
 }
 
-export async function getGitlabActivityPeriod(
+export async function getGithubActivityPeriod(
   hours: ActivityPeriodHours,
   fresh = false,
 ): Promise<GitActivityPeriodSnapshot> {
   // Version the persisted contract so pre-provenance snapshots cannot masquerade
   // as a verified response. Expired snapshots await the refresh, not SWR.
-  const key = `v2:${gitlabTransport()}:${GITLAB_PROJECT_PATH}:${GITLAB_BRANCH}:${activityPeriodCacheKey(hours)}`;
+  const key = `v2:github:${GITHUB_REPOSITORY}:${GITHUB_BRANCH}:${activityPeriodCacheKey(hours)}`;
   if (!cache.has(key)) {
     const persisted = await loadSnapshot(key);
     if (persisted) cache.set(key, { value: persisted.value, expires: 0 });
@@ -1298,7 +1036,7 @@ export async function getGitlabActivityPeriod(
   const hit = cache.get(key);
   const value = !fresh && hit && hit.expires > Date.now() ? hit.value as GitActivityPeriodSnapshot : await refresh<GitActivityPeriodSnapshot>(
     key,
-    () => computeGitlabActivityPeriod(getActivityPeriodBounds(hours)),
+    () => computeGithubActivityPeriod(getActivityPeriodBounds(hours)),
     true,
     {
       accept: (snapshot) => !snapshot.incomplete,
@@ -1318,7 +1056,7 @@ export async function getGitlabActivityPeriod(
  * pagination run into an apparently valid empty array. Partial data remains
  * useful, but its incompleteness is carried into the response status.
  */
-async function glFetchAllBounded<T>(
+async function ghFetchAllBounded<T>(
   pathname: string,
   params: Record<string, string>,
   maxPages: number,
@@ -1328,7 +1066,7 @@ async function glFetchAllBounded<T>(
   let page = 1;
   while (page <= maxPages) {
     try {
-      const { json, headers } = await glFetch(pathname, {
+      const { json, headers } = await ghFetch(pathname, {
         ...params,
         per_page: "100",
         page: String(page),
@@ -1336,16 +1074,16 @@ async function glFetchAllBounded<T>(
       const arr = json as T[];
       if (!Array.isArray(arr)) {
         if (options.throwOnFirstPageError && page === 1 && items.length === 0) {
-          throw new Error(`GitLab ${pathname} returned a non-array page ${page}`);
+          throw new Error(`GitHub ${pathname} returned a non-array page ${page}`);
         }
         return {
           items,
           complete: false,
-          error: `GitLab ${pathname} returned a non-array page ${page}`,
+          error: `GitHub ${pathname} returned a non-array page ${page}`,
         };
       }
       if (arr.length === 0) {
-        if (headers.get("x-next-page")) throw new Error(`GitLab ${pathname} returned an empty page with a next-page cursor`);
+        if (headers.get("x-next-page")) throw new Error(`GitHub ${pathname} returned an empty page with a next-page cursor`);
         return { items, complete: true, error: null };
       }
       items.push(...arr);
@@ -1354,40 +1092,40 @@ async function glFetchAllBounded<T>(
       const nextPage = Number.parseInt(next, 10);
       if (!Number.isInteger(nextPage) || nextPage <= page) {
         if (options.throwOnFirstPageError && page === 1) {
-          throw new Error(`GitLab ${pathname} returned an invalid next page ${next}`);
+          throw new Error(`GitHub ${pathname} returned an invalid next page ${next}`);
         }
         return {
           items,
           complete: false,
-          error: `GitLab ${pathname} returned an invalid next page ${next}`,
+          error: `GitHub ${pathname} returned an invalid next page ${next}`,
         };
       }
       if (nextPage > maxPages) {
         if (options.throwOnFirstPageError && page === 1) {
-          throw new Error(`GitLab ${pathname} exceeded the ${maxPages}-page activity cap`);
+          throw new Error(`GitHub ${pathname} exceeded the ${maxPages}-page activity cap`);
         }
         return {
           items,
           complete: false,
-          error: `GitLab ${pathname} exceeded the ${maxPages}-page activity cap`,
+          error: `GitHub ${pathname} exceeded the ${maxPages}-page activity cap`,
         };
       }
       page = nextPage;
     } catch (error: any) {
       if (options.throwOnFirstPageError && page === 1 && items.length === 0) {
-        throw new Error(`GitLab ${pathname} page ${page} failed: ${error?.message || String(error)}`);
+        throw new Error(`GitHub ${pathname} page ${page} failed: ${error?.message || String(error)}`);
       }
       return {
         items,
         complete: false,
-        error: `GitLab ${pathname} page ${page} failed: ${error?.message || String(error)}`,
+        error: `GitHub ${pathname} page ${page} failed: ${error?.message || String(error)}`,
       };
     }
   }
   return {
     items,
     complete: false,
-    error: `GitLab ${pathname} exceeded the ${maxPages}-page activity cap`,
+    error: `GitHub ${pathname} exceeded the ${maxPages}-page activity cap`,
   };
 }
 
@@ -1402,7 +1140,7 @@ function markPeriodStale(snapshot: GitActivityPeriodSnapshot): GitActivityPeriod
   return { ...normalized, ...status, status };
 }
 
-function tagTimestamp(tag: GlTag): TagTimestamp | null {
+function tagTimestamp(tag: GhTag): TagTimestamp | null {
   if (tag.release?.released_at) return { date: tag.release.released_at, source: "event" };
   if (tag.release?.created_at) return { date: tag.release.created_at, source: "event" };
   if (tag.taggerdate) return { date: tag.taggerdate, source: "tag" };
@@ -1411,7 +1149,7 @@ function tagTimestamp(tag: GlTag): TagTimestamp | null {
 }
 
 function periodContributors(
-  commits: GlCommit[],
+  commits: GhCommit[],
   period: ActivityPeriod,
   limit = Number.POSITIVE_INFINITY,
 ): ContributorInfo[] {
@@ -1444,7 +1182,7 @@ function periodContributors(
 }
 
 function periodWeekStats(
-  commits: GlCommit[],
+  commits: GhCommit[],
   period: ActivityPeriod,
 ): { commitCount: number; contributorCount: number } {
   const periodEnd = new Date(period.to).getTime();
@@ -1485,7 +1223,7 @@ function periodStreaks(heatmap: HeatmapPoint[]): { longest: number; current: num
   return { longest, current };
 }
 
-function periodDeployments(commits: GlCommit[], tags: GlTag[], period: ActivityPeriod): DeploymentInfo[] {
+function periodDeployments(commits: GhCommit[], tags: GhTag[], period: ActivityPeriod): DeploymentInfo[] {
   const bySha = new Map(commits.map((commit) => [commit.id, commit]));
   const items: DeploymentInfo[] = [];
   const seen = new Set<string>();

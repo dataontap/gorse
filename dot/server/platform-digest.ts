@@ -14,11 +14,11 @@ import { execFile } from "child_process";
 import { promisify } from "util";
 import { type CommitInfo, type DeploymentInfo } from "./git-activity";
 import {
-  isGitlabConfigured,
-  getGitlabCommitsBetween,
-  getGitlabDeploymentsBetween,
-  getGitlabLatestCommitDate,
-} from "./gitlab-activity";
+  isGithubConfigured,
+  getGithubCommitsBetween,
+  getGithubDeploymentsBetween,
+  getGithubLatestCommitDate,
+} from "./github-activity";
 
 const execFileAsync = promisify(execFile);
 
@@ -74,12 +74,12 @@ export interface DigestCoverage {
 
 export interface DigestProvenance {
   commits: {
-    source: "gitlab" | "local-git";
-    method: "gitlab-api-period-bounded" | "local-git-period-bounded";
+    source: "github" | "local-git";
+    method: "github-api-period-bounded" | "local-git-period-bounded";
   };
   deployments: {
-    source: "gitlab" | "local-git";
-    method: "gitlab-tags-and-commits-period-bounded" | "local-git-commit-subject-period-bounded";
+    source: "github" | "local-git";
+    method: "github-tags-and-commits-period-bounded" | "local-git-commit-subject-period-bounded";
   };
   operationalInputs: {
     source: "database-period-query" | "preserved-from-prior-digest";
@@ -92,13 +92,13 @@ export interface DigestSourceData {
   mops: DigestMopRow[];
   retrospectives: DigestRetroRow[];
   alerts: DigestAlertStats;
-  /** Where commit data came from at generation time ("gitlab" | "local-git"). Absent on legacy digests. */
-  commitDataFrom?: "gitlab" | "local-git" | null;
-  /** Newest GitLab mirror commit date observed at generation time (ISO), null if unknown. */
+  /** Where commit data came from at generation time ("github" | "local-git"). Absent on legacy digests. */
+  commitDataFrom?: "github" | "local-git" | null;
+  /** Newest GitHub mirror commit date observed at generation time (ISO), null if unknown. */
   mirrorLatestCommitAt?: string | null;
   /**
    * ISO instant through which commit data is known complete:
-   * min(periodEnd, mirror latest commit) for gitlab-sourced digests,
+   * min(periodEnd, mirror latest commit) for github-sourced digests,
    * periodEnd for local-git digests with data. Null when unknowable.
    */
   commitCoverageThrough?: string | null;
@@ -300,13 +300,13 @@ async function collectCommits(
   start: Date,
   end: Date,
   opts?: { fresh?: boolean },
-): Promise<{ commits: CommitInfo[]; source: "gitlab" | "local-git" }> {
+): Promise<{ commits: CommitInfo[]; source: "github" | "local-git" }> {
   // A configured mirror is the authoritative source. Falling back to the
   // local checkout masks mirror/API failures and creates a report from a
   // different repository state, so reject instead.
-  if (isGitlabConfigured()) {
-    const commits = await getGitlabCommitsBetween(start.toISOString(), end.toISOString(), opts);
-    return { commits, source: "gitlab" };
+  if (isGithubConfigured()) {
+    const commits = await getGithubCommitsBetween(start.toISOString(), end.toISOString(), opts);
+    return { commits, source: "github" };
   }
   const local = await localCommitsBetween(start, end);
   return { commits: local, source: "local-git" };
@@ -316,10 +316,10 @@ async function collectDeployments(
   start: Date,
   end: Date,
   opts?: { fresh?: boolean },
-): Promise<{ deployments: DeploymentInfo[]; source: "gitlab" | "local-git" }> {
-  if (isGitlabConfigured()) {
-    const deployments = await getGitlabDeploymentsBetween(start.toISOString(), end.toISOString(), opts);
-    return { deployments, source: "gitlab" };
+): Promise<{ deployments: DeploymentInfo[]; source: "github" | "local-git" }> {
+  if (isGithubConfigured()) {
+    const deployments = await getGithubDeploymentsBetween(start.toISOString(), end.toISOString(), opts);
+    return { deployments, source: "github" };
   }
   // Local fallback: deploy-marking commit subjects inside the window.
   const commits = await localCommitsBetween(start, end);
@@ -424,11 +424,11 @@ export function preservedOperationalInputsOf(data: Partial<DigestSourceData>): D
   };
 }
 
-function coverageThrough(period: DigestPeriod, source: "gitlab" | "local-git", mirrorLatest: string | null): string | null {
+function coverageThrough(period: DigestPeriod, source: "github" | "local-git", mirrorLatest: string | null): string | null {
   if (source === "local-git") return period.end.toISOString();
   if (!mirrorLatest) return null;
   const mirrorTime = Date.parse(mirrorLatest);
-  if (!Number.isFinite(mirrorTime)) throw new Error("GitLab mirror returned an invalid latest commit timestamp");
+  if (!Number.isFinite(mirrorTime)) throw new Error("GitHub returned an invalid latest commit timestamp");
   return mirrorTime >= period.end.getTime() ? period.end.toISOString() : mirrorLatest;
 }
 
@@ -450,7 +450,7 @@ export async function collectPeriodData(
     preservingOperationalInputs
       ? Promise.resolve(opts!.preservedOperationalInputs!.alerts)
       : collectAlerts(period.start, period.end),
-    isGitlabConfigured() ? getGitlabLatestCommitDate(opts) : Promise.resolve(null),
+    isGithubConfigured() ? getGithubLatestCommitDate(opts) : Promise.resolve(null),
   ]);
   const { commits, source } = commitsRes;
   const commitCoverageThrough = coverageThrough(period, source, mirrorLatest);
@@ -481,13 +481,13 @@ export async function collectPeriodData(
     provenance: {
       commits: {
         source,
-        method: source === "gitlab" ? "gitlab-api-period-bounded" : "local-git-period-bounded",
+        method: source === "github" ? "github-api-period-bounded" : "local-git-period-bounded",
       },
       deployments: {
         source: deploymentsRes.source,
         method:
-          deploymentsRes.source === "gitlab"
-            ? "gitlab-tags-and-commits-period-bounded"
+          deploymentsRes.source === "github"
+            ? "github-tags-and-commits-period-bounded"
             : "local-git-commit-subject-period-bounded",
       },
       operationalInputs: {
@@ -692,12 +692,12 @@ export interface MirrorStaleInput {
 }
 
 /**
- * Whether a digest's commit/deploy data was captured while the GitLab mirror
+ * Whether a digest's commit/deploy data was captured while the GitHub mirror
  * was behind the digest's period end (so real commits may be missing).
  * Digests that record commitCoverageThrough are judged exactly; legacy
  * digests without the metadata are flagged only when they show 0 commits
  * (regeneration is idempotent, so a false positive is harmless).
- * Only meaningful when GitLab is configured — callers gate on that.
+ * Only meaningful when GitHub is configured — callers gate on that.
  */
 export function isMirrorStaleDigest(d: MirrorStaleInput): boolean {
   if (d.commitDataFrom === "local-git") return false;
@@ -728,11 +728,11 @@ export interface MirrorStatus {
 }
 
 export async function getMirrorStatus(opts?: { fresh?: boolean }): Promise<MirrorStatus> {
-  if (!isGitlabConfigured()) return { configured: false, latestCommitDate: null };
+  if (!isGithubConfigured()) return { configured: false, latestCommitDate: null };
   // Never report an old SWR/snapshot value as the current mirror state. This
   // status drives repair eligibility and health assertions, so it must be a
   // live observation (or fail for the caller to surface as unavailable).
-  const latestCommitDate = await getGitlabLatestCommitDate({ fresh: true });
+  const latestCommitDate = await getGithubLatestCommitDate({ fresh: true });
   return { configured: true, latestCommitDate };
 }
 
@@ -776,7 +776,7 @@ export interface RegenerateStaleResult {
 }
 
 /**
- * Regenerate digests that were generated while the GitLab mirror was behind,
+ * Regenerate digests that were generated while the GitHub mirror was behind,
  * now that the mirror covers their full period. Processes at most `batchSize` digests
  * per call (keeps each HTTP request bounded). A digest only counts as
  * repaired when its regenerated commit coverage reaches the period end;
@@ -795,11 +795,11 @@ export async function regenerateStaleDigests(
 ): Promise<RegenerateStaleResult> {
   const batchSize = Math.max(1, opts.batchSize ?? 25);
   const mirror = await getMirrorStatus({ fresh: opts.fresh !== false });
-  if (!mirror.configured) throw new Error("GitLab mirror is not configured");
+  if (!mirror.configured) throw new Error("GitHub is not connected");
   const generate =
     opts.generate ??
     ((period: DigestPeriod) =>
-      generateDigest(period, { generatedBy: "manual", useAi: opts.useAi !== false, freshGitlab: true }));
+      generateDigest(period, { generatedBy: "manual", useAi: opts.useAi !== false, freshGithub: true }));
   const all = await listDigests();
   const candidates = all.filter(
     (d) =>
@@ -826,7 +826,7 @@ export async function regenerateStaleDigests(
         : await generateDigest(period, {
             generatedBy: "manual",
             useAi: opts.useAi !== false,
-            freshGitlab: true,
+            freshGithub: true,
             preserveOperationalInputs: true,
           });
       const stillStale = isMirrorStaleDigest({
@@ -916,8 +916,8 @@ export async function releaseClaim(period: DigestPeriod): Promise<void> {
 export interface GenerateOptions {
   generatedBy?: "scheduler" | "manual" | "backfill";
   useAi?: boolean; // default true; backfill sets false for speed
-  /** Bypass the GitLab SWR cache so regeneration after a mirror repair sees fresh data. */
-  freshGitlab?: boolean;
+  /** Bypass the GitHub SWR cache so regeneration after a mirror repair sees fresh data. */
+  freshGithub?: boolean;
   /**
    * A repair refreshes source-control evidence only. Its MOP, retrospective,
    * and alert inputs remain the historical values captured in the prior
@@ -939,13 +939,13 @@ export async function generateDigest(period: DigestPeriod, opts: GenerateOptions
     : null;
   const data = await collectPeriodData(period, {
     // Saved reports are evidence records, not a view cache: always make a
-    // fresh period-bounded GitLab request before writing one.
+    // fresh period-bounded GitHub request before writing one.
     fresh: true,
     preservedOperationalInputs: prior ? preservedOperationalInputsOf(prior.sourceData) : undefined,
   });
-  if (isGitlabConfigured() && (!data.coverage?.commits.complete || !data.coverage.deployments.complete)) {
+  if (isGithubConfigured() && (!data.coverage?.commits.complete || !data.coverage.deployments.complete)) {
     throw new Error(
-      `GitLab mirror does not yet cover the completed period ending ${period.end.toISOString()}; existing digest was left unchanged`,
+      `GitHub does not yet cover the completed period ending ${period.end.toISOString()}; existing digest was left unchanged`,
     );
   }
   const headline: DigestHeadline = {

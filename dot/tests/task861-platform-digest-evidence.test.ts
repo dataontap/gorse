@@ -1,3 +1,4 @@
+import "./helpers/github-fixture";
 import { afterEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -13,38 +14,38 @@ import {
   weeklyPeriodContaining,
 } from "../server/platform-digest";
 import {
-  getGitlabCommitsBetween,
-  getGitlabDeploymentsBetween,
-} from "../server/gitlab-activity";
+  getGithubCommitsBetween,
+  getGithubDeploymentsBetween,
+} from "../server/github-activity";
 import {
   evaluateMirrorSyncHealth,
   MIRROR_TIP_RECENCY_LIMITATION,
 } from "../server/platform-digest-scheduler";
 
 const originalFetch = globalThis.fetch;
-const originalToken = process.env.GITLAB_TOKEN;
+const originalToken = process.env.REPLIT_CONNECTORS_HOSTNAME;
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
-  if (originalToken === undefined) delete process.env.GITLAB_TOKEN;
-  else process.env.GITLAB_TOKEN = originalToken;
+  if (originalToken === undefined) delete process.env.REPLIT_CONNECTORS_HOSTNAME;
+  else process.env.REPLIT_CONNECTORS_HOSTNAME = originalToken;
 });
 
 function completedFixturePeriod() {
   return weeklyPeriodContaining(new Date("2024-02-07T12:00:00.000Z"));
 }
 
-function successfulGitlabFetch(latestCommitAt: string, commits: unknown[] = []) {
+function successfulGithubFetch(latestCommitAt: string, commits: unknown[] = []) {
   return async (input: string | URL) => {
     const pathname = new URL(String(input)).pathname;
-    if (pathname.endsWith("/repository/tags")) return new Response(JSON.stringify([]));
-    if (pathname.endsWith("/repository/commits")) {
+    if (pathname.endsWith("/tags")) return new Response(JSON.stringify([]));
+    if (pathname.endsWith("/commits")) {
       const url = new URL(String(input));
       return new Response(JSON.stringify(url.searchParams.get("per_page") === "1"
         ? [{ created_at: latestCommitAt }]
         : commits));
     }
-    throw new Error(`unexpected GitLab fixture path: ${pathname}`);
+    throw new Error(`unexpected GitHub fixture path: ${pathname}`);
   };
 }
 
@@ -59,7 +60,7 @@ function mockPeriodQueries(priorRow?: Record<string, unknown>) {
     if (text.includes("network_alerts")) return { rows: [{ cnt: 0 }] };
     throw new Error(`unexpected database statement in isolated fixture: ${text}`);
   });
-  // GitLab's last-good endpoint cache normally persists successful payloads.
+  // GitHub's last-good endpoint cache normally persists successful payloads.
   // Stubbing it makes these behavior tests incapable of touching a real DB.
   const snapshotMock = mock.method(db as any, "execute", async () => ({ rows: [] }));
   return {
@@ -73,18 +74,18 @@ function mockPeriodQueries(priorRow?: Record<string, unknown>) {
 
 describe("Task #861 platform digest evidence", { concurrency: false }, () => {
   it("rejects malformed commit pagination rather than returning partial period evidence", async () => {
-    process.env.GITLAB_TOKEN = "test-token";
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "test-token";
     globalThis.fetch = async () =>
       new Response(JSON.stringify([]), { headers: { "x-next-page": "not-a-page" } });
 
     await assert.rejects(
-      () => getGitlabCommitsBetween("2024-01-01T00:00:00.000Z", "2024-01-02T00:00:00.000Z", { fresh: true }),
+      () => getGithubCommitsBetween("2024-01-01T00:00:00.000Z", "2024-01-02T00:00:00.000Z", { fresh: true }),
       /empty page .*next-page cursor/,
     );
   });
 
   it("does not return a first page while a later period-evidence page is unavailable", async () => {
-    process.env.GITLAB_TOKEN = "test-token";
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "test-token";
     let calls = 0;
     const fetchMock = mock.method(globalThis, "fetch", async () => {
       calls++;
@@ -98,7 +99,7 @@ describe("Task #861 platform digest evidence", { concurrency: false }, () => {
     });
     try {
       await assert.rejects(
-        () => getGitlabCommitsBetween("2024-03-01T00:00:00.000Z", "2024-03-02T00:00:00.000Z", { fresh: true }),
+        () => getGithubCommitsBetween("2024-03-01T00:00:00.000Z", "2024-03-02T00:00:00.000Z", { fresh: true }),
         /503/,
       );
       assert.equal(calls, 2, "the pagination cursor must be followed rather than treating page one as complete");
@@ -108,9 +109,9 @@ describe("Task #861 platform digest evidence", { concurrency: false }, () => {
   });
 
   it("fails closed when period deployment tag evidence cannot be fetched", async () => {
-    process.env.GITLAB_TOKEN = "test-token";
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "test-token";
     globalThis.fetch = async (input) => {
-      if (new URL(String(input)).pathname.endsWith("/repository/tags")) {
+      if (new URL(String(input)).pathname.endsWith("/tags")) {
         throw new Error("tag evidence unavailable");
       }
       // Keep the parallel commit request unresolved. This proves the tag
@@ -120,19 +121,19 @@ describe("Task #861 platform digest evidence", { concurrency: false }, () => {
     };
 
     await assert.rejects(
-      () => getGitlabDeploymentsBetween("2024-02-01T00:00:00.000Z", "2024-02-02T00:00:00.000Z", { fresh: true }),
+      () => getGithubDeploymentsBetween("2024-02-01T00:00:00.000Z", "2024-02-02T00:00:00.000Z", { fresh: true }),
       /tag evidence unavailable/,
     );
   });
 
   it("records a truly quiet completed period as a covered zero, not unknown evidence", async () => {
-    process.env.GITLAB_TOKEN = "test-token";
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "test-token";
     const period = completedFixturePeriod();
     const dbFixture = mockPeriodQueries();
     const fetchMock = mock.method(
       globalThis,
       "fetch",
-      successfulGitlabFetch("2024-02-20T00:00:00.000Z"),
+      successfulGithubFetch("2024-02-20T00:00:00.000Z"),
     );
     try {
       const data = await collectPeriodData(period, { fresh: true });
@@ -141,8 +142,8 @@ describe("Task #861 platform digest evidence", { concurrency: false }, () => {
       assert.equal(data.coverage?.commits.complete, true);
       assert.equal(data.coverage?.deployments.complete, true);
       assert.equal(data.coverage?.commits.through, period.end.toISOString());
-      assert.equal(data.provenance?.commits.source, "gitlab");
-      assert.equal(data.provenance?.deployments.method, "gitlab-tags-and-commits-period-bounded");
+      assert.equal(data.provenance?.commits.source, "github");
+      assert.equal(data.provenance?.deployments.method, "github-tags-and-commits-period-bounded");
     } finally {
       fetchMock.mock.restore();
       dbFixture.restore();
@@ -150,13 +151,13 @@ describe("Task #861 platform digest evidence", { concurrency: false }, () => {
   });
 
   it("rejects stale-mirror generation before upserting a report", async () => {
-    process.env.GITLAB_TOKEN = "test-token";
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "test-token";
     const period = completedFixturePeriod();
     const dbFixture = mockPeriodQueries();
     const fetchMock = mock.method(
       globalThis,
       "fetch",
-      successfulGitlabFetch("2024-02-05T00:00:00.000Z"),
+      successfulGithubFetch("2024-02-05T00:00:00.000Z"),
     );
     try {
       await assert.rejects(
@@ -175,7 +176,7 @@ describe("Task #861 platform digest evidence", { concurrency: false }, () => {
   });
 
   it("keeps a prior completed row untouched when the authoritative source is unavailable", async () => {
-    process.env.GITLAB_TOKEN = "test-token";
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "test-token";
     const period = completedFixturePeriod();
     const sourceData = {
       commits: [],
@@ -193,12 +194,12 @@ describe("Task #861 platform digest evidence", { concurrency: false }, () => {
     };
     const dbFixture = mockPeriodQueries(priorRow);
     const fetchMock = mock.method(globalThis, "fetch", async () => {
-      throw new Error("GitLab fixture unavailable");
+      throw new Error("GitHub fixture unavailable");
     });
     try {
       await assert.rejects(
         () => generateDigest(period, { generatedBy: "manual", useAi: false, preserveOperationalInputs: true }),
-        /GitLab fixture unavailable/,
+        /GitHub fixture unavailable/,
       );
       assert.deepEqual(priorRow.source_data, sourceData, "fixture prior report was never mutated");
       assert.equal(
@@ -218,7 +219,7 @@ describe("Task #861 platform digest evidence", { concurrency: false }, () => {
   });
 
   it("bypasses a cached period response when fresh evidence is requested", async () => {
-    process.env.GITLAB_TOKEN = "test-token";
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "test-token";
     const snapshotMock = mock.method(db as any, "execute", async () => ({ rows: [] }));
     let calls = 0;
     const fetchMock = mock.method(globalThis, "fetch", async () => {
@@ -231,9 +232,9 @@ describe("Task #861 platform digest evidence", { concurrency: false }, () => {
     const start = "2024-01-01T00:00:00.000Z";
     const end = "2024-01-02T00:00:00.000Z";
     try {
-      const cached = await getGitlabCommitsBetween(start, end, { fresh: true });
-      const staleRead = await getGitlabCommitsBetween(start, end);
-      const freshRead = await getGitlabCommitsBetween(start, end, { fresh: true });
+      const cached = await getGithubCommitsBetween(start, end, { fresh: true });
+      const staleRead = await getGithubCommitsBetween(start, end);
+      const freshRead = await getGithubCommitsBetween(start, end, { fresh: true });
       assert.equal(cached[0]?.sha, "sha-1");
       assert.equal(staleRead[0]?.sha, "sha-1");
       assert.equal(freshRead[0]?.sha, "sha-2");
@@ -250,11 +251,11 @@ describe("Task #861 platform digest evidence", { concurrency: false }, () => {
       getLatestCommitDate: async () => "2024-02-20T11:00:00.000Z",
     });
     assert.equal(assessment, "healthy");
-    assert.match(MIRROR_TIP_RECENCY_LIMITATION, /cannot prove mirror synchronization when the branch is quiet/i);
+    assert.match(MIRROR_TIP_RECENCY_LIMITATION, /cannot prove everything was pushed when the branch is quiet/i);
   });
 
   it("never lets a stale latest-tip cache make live mirror status or health look current", async () => {
-    process.env.GITLAB_TOKEN = "test-token";
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "test-token";
     const fetchMock = mock.method(globalThis, "fetch", async () =>
       new Response("source unavailable", { status: 503 }));
     const logMock = mock.method(console, "error", () => {});
@@ -272,7 +273,7 @@ describe("Task #861 platform digest evidence", { concurrency: false }, () => {
     const stale = {
       periodEnd: "2024-02-12T05:00:00.000Z",
       commitCount: 0,
-      commitDataFrom: "gitlab",
+      commitDataFrom: "github",
       commitCoverageThrough: "2024-02-01T05:00:00.000Z",
     };
     assert.equal(regenerationWouldHelp(stale, "2024-02-11T05:00:00.000Z"), false);
@@ -280,13 +281,13 @@ describe("Task #861 platform digest evidence", { concurrency: false }, () => {
   });
 
   it("retains operational-input trust when collecting code-only repair evidence", async () => {
-    process.env.GITLAB_TOKEN = "test-token";
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "test-token";
     const period = completedFixturePeriod();
     const dbFixture = mockPeriodQueries();
     const fetchMock = mock.method(
       globalThis,
       "fetch",
-      successfulGitlabFetch("2024-02-20T00:00:00.000Z"),
+      successfulGithubFetch("2024-02-20T00:00:00.000Z"),
     );
     const historical = preservedOperationalInputsOf({
       mops: [{ mopNumber: "MOP-9", title: "Historic MOP", changeType: "standard", status: "completed", executedAt: null, completedAt: "2024-02-01" }],
@@ -362,15 +363,14 @@ describe("Task #861 platform digest evidence", { concurrency: false }, () => {
     );
   });
 
-  it("keeps GitLab authoritative and records repair provenance/coverage for consumers", () => {
+  it("keeps GitHub authoritative and records repair provenance/coverage for consumers", () => {
     const source = readFileSync(resolve(import.meta.dirname, "../server/platform-digest.ts"), "utf8");
-    const gitlab = readFileSync(resolve(import.meta.dirname, "../server/gitlab-activity.ts"), "utf8");
-    assert.match(source, /if \(isGitlabConfigured\(\)\) \{\s+const commits = await getGitlabCommitsBetween/s);
+    const github = readFileSync(resolve(import.meta.dirname, "../server/github-activity.ts"), "utf8");
+    assert.match(source, /if \(isGithubConfigured\(\)\) \{\s+const commits = await getGithubCommitsBetween/s);
     assert.match(source, /preserveOperationalInputs: true/);
     assert.match(source, /source: preservingOperationalInputs \? "preserved-from-prior-digest"/);
     assert.match(source, /source_data->'coverage' AS coverage/);
     assert.match(source, /source_data->'provenance' AS provenance/);
-    assert.match(gitlab, /glFetchAll<GlTag>\("\/repository\/tags", \{\}, 1_000\)/);
-    assert.doesNotMatch(gitlab, /repository\/tags", \{\}, 20\)\.catch/);
+    assert.ok(/ghFetchAllBounded<GhTag>\("\/tags", \{\}, 20\)\.then\(\(result\) => \{\s+if \(!result\.complete\) throw/.test(github), "incomplete tags must fail the digest");
   });
 });

@@ -29,7 +29,7 @@ export const websiteDraftSchema = z.object({
 export type WebsiteDraft = z.infer<typeof websiteDraftSchema>;
 export type WebsiteAsset = { id: string; title: string; mediaType: string; mimeType: string; expiresAt: string | null; thumbnail: boolean };
 export type PublicGitActivity = {
-  source: "local" | "gitlab"; from: string; to: string; generatedAt: string;
+  source: "local" | "github"; from: string; to: string; generatedAt: string;
   incomplete: boolean; status: "available" | "unavailable";
   days: { date: string; commits: number }[];
   contributors: { name: string; commits: number }[];

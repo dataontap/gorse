@@ -3,6 +3,11 @@ import { plans, templates } from "@shared/schema";
 import { count } from "drizzle-orm";
 import { sessionPool } from "@shared/db";
 import crypto from "crypto";
+import {
+  DEFAULT_TEMPLATE_UID,
+  NORTH_AMERICA_45_TEMPLATE_UID,
+  UNLIMITED_30_TEMPLATE_UID,
+} from "@shared/global-templates";
 import { PAYG_TEMPLATE_CORRECTION_SQL } from "./payg-catalog-correction";
 
 const SEED_USER_ID = "c08eafed-fc8c-4340-9a7a-c7f0d7970f43";
@@ -407,6 +412,7 @@ export const canonicalSatelliteTemplates = [
 
 const seedTemplateData = [
   {
+    templateUid: DEFAULT_TEMPLATE_UID,
     name: "GLOBAL PAYG",
     description: "Pay-as-you-go global data template.",
     isGlobal: true,
@@ -433,6 +439,7 @@ const seedTemplateData = [
     },
   },
   {
+    templateUid: UNLIMITED_30_TEMPLATE_UID,
     name: "Unlimited Smartphone 30GB + Roam Like Home",
     description: "Unlimited voice and SMS with 30GB data and roam-like-home coverage across North America.",
     isGlobal: true,
@@ -456,6 +463,7 @@ const seedTemplateData = [
     },
   },
   {
+    templateUid: NORTH_AMERICA_45_TEMPLATE_UID,
     name: "North America 45 Plan",
     description: "North America coverage plan with 45GB data, unlimited talk and text across US, Canada, and Mexico.",
     isGlobal: true,
@@ -501,6 +509,45 @@ export async function reconcileCanonicalSatelliteTemplates(client: any) {
     if (result.rowCount) {
       console.log(`[Plan Seed] Inserted canonical template "${template.name}".`);
     }
+  }
+}
+
+export const GLOBAL_TEMPLATE_UIDS: ReadonlySet<string> = new Set(seedTemplateData.map((t) => t.templateUid));
+
+/**
+ * Create the built-in global templates once. This adds templates only: no
+ * plans, subscriptions or carrier records. It does nothing if any of them
+ * already exist, so later edits and deletions by an admin are kept.
+ */
+export async function seedGlobalPlanTemplates(client: {
+  query(sql: string, params?: unknown[]): Promise<{ rowCount: number | null }>;
+}): Promise<number> {
+  await client.query("BEGIN");
+  try {
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('dot-global-plan-templates'))");
+    const existing = await client.query(
+      "SELECT 1 FROM templates WHERE template_uid = ANY($1::text[]) LIMIT 1",
+      [[...GLOBAL_TEMPLATE_UIDS]],
+    );
+    if (existing.rowCount) {
+      await client.query("COMMIT");
+      return 0;
+    }
+    for (const template of seedTemplateData) {
+      await client.query(
+        `INSERT INTO templates (template_uid, name, description, plan_data, associated_ids, is_global)
+         VALUES ($1, $2, $3, $4, $5, true)`,
+        [
+          template.templateUid, template.name, template.description, JSON.stringify(template.planData),
+          JSON.stringify("associatedIds" in template ? template.associatedIds : []),
+        ],
+      );
+    }
+    await client.query("COMMIT");
+    return seedTemplateData.length;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
   }
 }
 

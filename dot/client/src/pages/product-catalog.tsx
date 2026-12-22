@@ -1,3 +1,4 @@
+import { defaultTemplateFirst, isDefaultTemplate } from "@shared/global-templates";
 import { useState, useMemo, useEffect } from "react";
 import { useQuery, useQueries, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -311,7 +312,7 @@ export default function ProductCatalog() {
       return res.json();
     }
   });
-  const myTemplates = myTemplatesData || [];
+  const myTemplates = (myTemplatesData || []).filter((template) => !template.isGlobal);
 
   const { data: brandsData } = useQuery<Brand[]>({
     queryKey: ["/api/admin/brands"],
@@ -595,7 +596,7 @@ export default function ProductCatalog() {
       template?.description?.toLowerCase().includes((searchQuery || "").toLowerCase())
     );
     const filtered = searched.filter(applyTemplateFilters);
-    return applyTemplateSorting(filtered);
+    return defaultTemplateFirst(applyTemplateSorting(filtered));
   }, [globalTemplates, searchQuery, filterEligibility, filterPlanClass, filterRecurrence, filterDuration, filterCountry, filterBrand, filterServiceType, sortBy, sortDirection]);
 
   const handleViewPlan = (plan: any) => {
@@ -1425,7 +1426,10 @@ export default function ProductCatalog() {
                             {template.templateUid?.slice(0, 8)}
                           </Badge>
                         </div>
-                        <Badge variant="secondary">Global</Badge>
+                        <div className="flex gap-1">
+                          {isDefaultTemplate(template) && <Badge>Default</Badge>}
+                          <Badge variant="secondary">Global</Badge>
+                        </div>
                       </div>
                     </CardHeader>
                     <CardContent className="space-y-4">

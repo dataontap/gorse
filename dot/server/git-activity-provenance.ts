@@ -28,6 +28,6 @@ export function repositoryProvenance(
       ? "Source tip matches the checkout/build revision at fetch time; this is not production deployment proof."
       : synchronization === "different"
         ? "Source tip differs from the checkout/build revision. Ahead, behind or divergent history is not established by this comparison."
-        : "Synchronization with authoritative development history is unverified. An old commit date alone does not prove the mirror is behind.",
+        : "Synchronization with authoritative development history is unverified. An old commit date alone does not prove GitHub is behind.",
   };
 }

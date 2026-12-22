@@ -198,6 +198,7 @@ subscriberRouter.get("/catalog/featured", async (req, res) => {
         voiceType: pd.voiceType ?? null,
         smsType: pd.smsType ?? null,
         recurrence: pd.recurrence ?? null,
+        duration: pd.duration ?? null,
         oxioPlanId,
         oxioPlanVerified: verified,
         subscribable: verified && !!catalogPlan,

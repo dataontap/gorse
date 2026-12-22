@@ -1,3 +1,4 @@
+import "./helpers/github-fixture";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -14,18 +15,17 @@ import {
 } from "../shared/git-activity-period";
 import { parseLocalNumstat } from "../server/git-activity";
 import {
-  getGitlabActivityPeriod,
-  getGitlabCommitsBetween,
-  getGitlabDeploymentsBetween,
-  getGitlabBranches,
-  resetGitlabActivityCachesForTests,
-} from "../server/gitlab-activity";
+  getGithubActivityPeriod,
+  getGithubCommitsBetween,
+  getGithubDeploymentsBetween,
+  getGithubBranches,
+  resetGithubActivityCachesForTests,
+} from "../server/github-activity";
+import { GITHUB_BRANCH } from "../server/github-transport";
 import { db } from "../shared/db";
 
 const root = resolve(import.meta.dirname, "..");
-const reportingBranch = process.env.GITLAB_ACTIVITY_BRANCH || "main";
-// Provider fixtures below intentionally test the manual-token HTTP adapter.
-process.env.GITLAB_ACTIVITY_TRANSPORT = "token";
+const reportingBranch = GITHUB_BRANCH;
 
 function jsonResponse(body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -64,22 +64,22 @@ function requestWithRole(role: string | undefined, hours: string): Promise<Respo
 
 describe("Git activity period contract", () => {
   it("pins all period pages to the live tip and ignores older legacy branch cache", async () => {
-    resetGitlabActivityCachesForTests();
+    resetGithubActivityCachesForTests();
     const originalFetch = globalThis.fetch;
-    const originalToken = process.env.GITLAB_TOKEN;
+    const originalToken = process.env.REPLIT_CONNECTORS_HOSTNAME;
     const originalExecute = (db as any).execute;
-    process.env.GITLAB_TOKEN = "fixture";
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "fixture";
     (db as any).execute = async () => ({ rows: [] });
     let tip = "a".repeat(40);
     const references: string[] = [];
     const at = new Date(Date.now() - 120_000).toISOString();
     (globalThis as any).fetch = async (input: string) => {
       const url = new URL(String(input));
-      if (url.pathname.endsWith("/repository/branches")) return jsonResponse([{
+      if (url.pathname.endsWith("/branches")) return jsonResponse([{
         name: reportingBranch, default: true,
         commit: { id: tip, short_id: tip.slice(0, 8), title: "Clerk authentication changes", author_name: "A", committed_date: at },
       }]);
-      if (url.pathname.endsWith("/repository/commits")) {
+      if (url.pathname.endsWith("/commits")) {
         if (!url.searchParams.has("since")) return jsonResponse([]);
         references.push(url.searchParams.get("ref_name")!);
         return jsonResponse([{ id: tip, short_id: tip.slice(0, 8), title: "Clerk authentication changes",
@@ -88,9 +88,9 @@ describe("Git activity period contract", () => {
       return jsonResponse([]);
     };
     try {
-      await getGitlabBranches(500);
+      await getGithubBranches(500);
       tip = "b".repeat(40);
-      const snapshot = await getGitlabActivityPeriod(720);
+      const snapshot = await getGithubActivityPeriod(720);
       assert.equal(snapshot.branches[0].lastCommit?.shortSha, tip.slice(0, 8));
       assert.equal(snapshot.provenance?.tipSha, tip);
       assert.deepEqual(references, [tip]);
@@ -100,8 +100,8 @@ describe("Git activity period contract", () => {
     } finally {
       globalThis.fetch = originalFetch;
       (db as any).execute = originalExecute;
-      if (originalToken === undefined) delete process.env.GITLAB_TOKEN;
-      else process.env.GITLAB_TOKEN = originalToken;
+      if (originalToken === undefined) delete process.env.REPLIT_CONNECTORS_HOSTNAME;
+      else process.env.REPLIT_CONNECTORS_HOSTNAME = originalToken;
     }
   });
   it("accepts only the seven bounded ranges and keeps cache identity stable", () => {
@@ -149,11 +149,11 @@ describe("Git activity period contract", () => {
     assert.equal(totals.has("old"), false);
   });
 
-  it("keeps the platform-digest bounded GitLab reader complete across pages and rejects a cap", async () => {
+  it("keeps the platform-digest bounded GitHub reader complete across pages and rejects a cap", async () => {
     const originalFetch = globalThis.fetch;
-    const originalToken = process.env.GITLAB_TOKEN;
+    const originalToken = process.env.REPLIT_CONNECTORS_HOSTNAME;
     const originalExecute = (db as any).execute;
-    process.env.GITLAB_TOKEN = "behavior-test-token";
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "behavior-test-token";
     (db as any).execute = async () => ({ rows: [] });
     const pageOne = [{
       id: "commit-page-1",
@@ -174,39 +174,39 @@ describe("Git activity period contract", () => {
     (globalThis as any).fetch = async (input: RequestInfo | URL) => {
       const url = new URL(typeof input === "string" ? input : input.toString());
       const page = url.searchParams.get("page");
-      if (url.pathname.endsWith("/repository/commits") && url.searchParams.get("since")?.startsWith("2026")) {
+      if (url.pathname.endsWith("/commits") && url.searchParams.get("since")?.startsWith("2026")) {
         return page === "1" ? jsonResponse(pageOne, { "x-next-page": "2" }) : jsonResponse(pageTwo);
       }
-      if (url.pathname.endsWith("/repository/commits")) {
+      if (url.pathname.endsWith("/commits")) {
         return jsonResponse(pageOne, { "x-next-page": "201" });
       }
       return jsonResponse([]);
     };
     try {
-      const commits = await getGitlabCommitsBetween(
+      const commits = await getGithubCommitsBetween(
         "2026-04-05T00:00:00.000Z",
         "2026-04-06T00:00:00.000Z",
       );
       assert.deepEqual(commits.map((commit) => commit.sha), ["commit-page-1", "commit-page-2"]);
       await assert.rejects(
-        getGitlabCommitsBetween("2027-04-05T00:00:00.000Z", "2027-04-06T00:00:00.000Z"),
+        getGithubCommitsBetween("2027-04-05T00:00:00.000Z", "2027-04-06T00:00:00.000Z"),
         /exceeded the 200-page activity cap/,
       );
     } finally {
       await new Promise((resolveSave) => setTimeout(resolveSave, 0));
       (db as any).execute = originalExecute;
       globalThis.fetch = originalFetch;
-      if (originalToken === undefined) delete process.env.GITLAB_TOKEN;
-      else process.env.GITLAB_TOKEN = originalToken;
+      if (originalToken === undefined) delete process.env.REPLIT_CONNECTORS_HOSTNAME;
+      else process.env.REPLIT_CONNECTORS_HOSTNAME = originalToken;
     }
   });
 
   it("marks a period response incomplete when a later commit page fails", async () => {
-    resetGitlabActivityCachesForTests();
+    resetGithubActivityCachesForTests();
     const originalFetch = globalThis.fetch;
-    const originalToken = process.env.GITLAB_TOKEN;
+    const originalToken = process.env.REPLIT_CONNECTORS_HOSTNAME;
     const originalExecute = (db as any).execute;
-    process.env.GITLAB_TOKEN = "behavior-test-token";
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "behavior-test-token";
     (db as any).execute = async () => ({ rows: [] });
     const commit = {
       id: "partial-commit",
@@ -219,35 +219,35 @@ describe("Git activity period contract", () => {
     };
     (globalThis as any).fetch = async (input: RequestInfo | URL) => {
       const url = new URL(typeof input === "string" ? input : input.toString());
-      if (url.pathname.endsWith("/repository/commits") && url.searchParams.get("since")) {
+      if (url.pathname.endsWith("/commits") && url.searchParams.get("since")) {
         if (url.searchParams.get("page") === "2") {
           return new Response("page failed", { status: 503, statusText: "Unavailable" });
         }
         return jsonResponse([commit], { "x-next-page": "2" });
       }
-      if (url.pathname.endsWith("/repository/commits")) return jsonResponse([]);
-      if (url.pathname.endsWith("/repository/branches")) return jsonResponse([]);
-      if (url.pathname.endsWith("/repository/tags")) return jsonResponse([]);
+      if (url.pathname.endsWith("/commits")) return jsonResponse([]);
+      if (url.pathname.endsWith("/branches")) return jsonResponse([]);
+      if (url.pathname.endsWith("/tags")) return jsonResponse([]);
       return jsonResponse([]);
     };
     try {
-      const snapshot = await getGitlabActivityPeriod(48);
+      const snapshot = await getGithubActivityPeriod(48);
       assert.equal(snapshot.commits.length, 1);
       assert.equal(snapshot.incomplete, true);
       assert.match(snapshot.errors.join("; "), /page 2 failed/);
     } finally {
       globalThis.fetch = originalFetch;
       (db as any).execute = originalExecute;
-      if (originalToken === undefined) delete process.env.GITLAB_TOKEN;
-      else process.env.GITLAB_TOKEN = originalToken;
+      if (originalToken === undefined) delete process.env.REPLIT_CONNECTORS_HOSTNAME;
+      else process.env.REPLIT_CONNECTORS_HOSTNAME = originalToken;
     }
   });
 
   it("preserves tag and release timestamp provenance without treating tagger time as a release event", async () => {
     const originalFetch = globalThis.fetch;
-    const originalToken = process.env.GITLAB_TOKEN;
+    const originalToken = process.env.REPLIT_CONNECTORS_HOSTNAME;
     const originalExecute = (db as any).execute;
-    process.env.GITLAB_TOKEN = "behavior-test-token";
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "behavior-test-token";
     (db as any).execute = async () => ({ rows: [] });
     const commits = [{
       id: "tag-created",
@@ -298,12 +298,12 @@ describe("Git activity period contract", () => {
     }];
     (globalThis as any).fetch = async (input: RequestInfo | URL) => {
       const url = new URL(typeof input === "string" ? input : input.toString());
-      if (url.pathname.endsWith("/repository/tags")) return jsonResponse(tags);
-      if (url.pathname.endsWith("/repository/commits")) return jsonResponse(commits);
+      if (url.pathname.endsWith("/tags")) return jsonResponse(tags);
+      if (url.pathname.endsWith("/commits")) return jsonResponse(commits);
       return jsonResponse([]);
     };
     try {
-      const deployments = await getGitlabDeploymentsBetween(
+      const deployments = await getGithubDeploymentsBetween(
         "2026-04-05T00:00:00.000Z",
         "2026-04-06T00:00:00.000Z",
       );
@@ -335,18 +335,18 @@ describe("Git activity period contract", () => {
       await new Promise((resolveSave) => setTimeout(resolveSave, 0));
       (db as any).execute = originalExecute;
       globalThis.fetch = originalFetch;
-      if (originalToken === undefined) delete process.env.GITLAB_TOKEN;
-      else process.env.GITLAB_TOKEN = originalToken;
+      if (originalToken === undefined) delete process.env.REPLIT_CONNECTORS_HOSTNAME;
+      else process.env.REPLIT_CONNECTORS_HOSTNAME = originalToken;
     }
   });
 
-  it("uses GitLab statistics for repository totals and falls back locally only on a cold core failure", async () => {
-    resetGitlabActivityCachesForTests();
+  it("uses GitHub statistics for repository totals and falls back locally only on a cold core failure", async () => {
+    resetGithubActivityCachesForTests();
     const originalFetch = globalThis.fetch;
-    const originalToken = process.env.GITLAB_TOKEN;
+    const originalToken = process.env.REPLIT_CONNECTORS_HOSTNAME;
     const originalNow = Date.now;
     const originalExecute = (db as any).execute;
-    process.env.GITLAB_TOKEN = "behavior-test-token";
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "behavior-test-token";
     (db as any).execute = async () => ({ rows: [] });
     const realNow = originalNow();
     // Isolate the repository-wide count cache from earlier period fixtures.
@@ -376,11 +376,11 @@ describe("Git activity period contract", () => {
     let failCore = false;
     (globalThis as any).fetch = async (input: RequestInfo | URL) => {
       const url = new URL(typeof input === "string" ? input : input.toString());
-      if (failCore && url.pathname.includes("/api/v4/projects")) {
-        throw new Error("GitLab core unavailable");
+      if (failCore && (url.hostname === "github.fixture")) {
+        throw new Error("GitHub core unavailable");
       }
-      if (!url.pathname.includes("/api/v4/projects")) return originalFetch(input);
-      if (url.pathname.endsWith("/repository/commits")) {
+      if (!(url.hostname === "github.fixture")) return originalFetch(input);
+      if (url.pathname.endsWith("/commits")) {
         const since = url.searchParams.get("since");
         const page = url.searchParams.get("page");
         // The bounded period reader is complete, while the repository-wide
@@ -389,12 +389,12 @@ describe("Git activity period contract", () => {
         if (page === "1") return jsonResponse([commit], { "x-next-page": "201" });
         return jsonResponse([]);
       }
-      if (url.pathname.endsWith("/repository/branches")) return jsonResponse([branch]);
-      if (url.pathname.endsWith("/repository/tags")) return jsonResponse([]);
+      if (url.pathname.endsWith("/branches")) return jsonResponse([branch]);
+      if (url.pathname.endsWith("/tags")) return jsonResponse([]);
       return jsonResponse({ statistics: { commit_count: 42 } });
     };
     try {
-      const snapshot = await getGitlabActivityPeriod(720);
+      const snapshot = await getGithubActivityPeriod(720);
       assert.equal(snapshot.overview.repositoryTotalCommits, 42);
       assert.equal(snapshot.overview.periodCommitCount, 1);
       assert.equal(snapshot.incomplete, false);
@@ -405,23 +405,23 @@ describe("Git activity period contract", () => {
       assert.equal(coldFailure.status, 200);
       assert.equal(coldBody.source, "local");
       assert.equal(coldBody.incomplete, true);
-      assert.match(coldBody.error, /GitLab/);
+      assert.match(coldBody.error, /GitHub/);
     } finally {
       Date.now = originalNow;
       globalThis.fetch = originalFetch;
       (db as any).execute = originalExecute;
-      if (originalToken === undefined) delete process.env.GITLAB_TOKEN;
-      else process.env.GITLAB_TOKEN = originalToken;
+      if (originalToken === undefined) delete process.env.REPLIT_CONNECTORS_HOSTNAME;
+      else process.env.REPLIT_CONNECTORS_HOSTNAME = originalToken;
     }
   });
 
   it("serves the last-good period snapshot stale while a warm refresh fails", async () => {
-    resetGitlabActivityCachesForTests();
+    resetGithubActivityCachesForTests();
     const originalFetch = globalThis.fetch;
-    const originalToken = process.env.GITLAB_TOKEN;
+    const originalToken = process.env.REPLIT_CONNECTORS_HOSTNAME;
     const originalNow = Date.now;
     const originalExecute = (db as any).execute;
-    process.env.GITLAB_TOKEN = "behavior-test-token";
+    process.env.REPLIT_CONNECTORS_HOSTNAME = "behavior-test-token";
     (db as any).execute = async () => ({ rows: [] });
     const realNow = originalNow();
     let fakeNow = realNow;
@@ -451,24 +451,24 @@ describe("Git activity period contract", () => {
     Date.now = () => fakeNow;
     (globalThis as any).fetch = async (input: RequestInfo | URL) => {
       const url = new URL(typeof input === "string" ? input : input.toString());
-      if (failCore) throw new Error("GitLab refresh unavailable");
-      if (url.pathname.endsWith("/repository/commits")) {
+      if (failCore) throw new Error("GitHub refresh unavailable");
+      if (url.pathname.endsWith("/commits")) {
         const since = url.searchParams.get("since");
         return since ? jsonResponse([commit]) : jsonResponse([commit]);
       }
-      if (url.pathname.endsWith("/repository/branches")) return jsonResponse([branch]);
-      if (url.pathname.endsWith("/repository/tags")) return jsonResponse([]);
+      if (url.pathname.endsWith("/branches")) return jsonResponse([branch]);
+      if (url.pathname.endsWith("/tags")) return jsonResponse([]);
       return jsonResponse([]);
     };
     try {
-      const first = await getGitlabActivityPeriod(6);
+      const first = await getGithubActivityPeriod(6);
       assert.equal(first.incomplete, false);
       assert.equal(first.overview.totalCommits, 1);
 
       // Explicit refresh must bypass a fresh cache and surface the failure
       // immediately, even when generatedAt is still inside the TTL.
       failCore = true;
-      const failedFresh = await getGitlabActivityPeriod(6, true);
+      const failedFresh = await getGithubActivityPeriod(6, true);
       assert.equal(failedFresh.stale, true);
       assert.equal(failedFresh.incomplete, true);
       assert.equal(failedFresh.period.to, first.period.to);
@@ -476,23 +476,23 @@ describe("Git activity period contract", () => {
 
       fakeNow = realNow + 6 * 60_000;
       failCore = true;
-      const staleResponse = await getGitlabActivityPeriod(6);
+      const staleResponse = await getGithubActivityPeriod(6);
       assert.equal(staleResponse.stale, true);
       assert.equal(staleResponse.overview.totalCommits, 1);
       await new Promise((resolveRefresh) => setTimeout(resolveRefresh, 10));
-      const retained = await getGitlabActivityPeriod(6);
+      const retained = await getGithubActivityPeriod(6);
       assert.equal(retained.stale, true);
       assert.equal(retained.incomplete, true);
       assert.equal(retained.overview.totalCommits, 1);
-      assert.match(retained.error || "", /GitLab refresh unavailable/);
+      assert.match(retained.error || "", /GitHub refresh unavailable/);
       assert.equal(retained.status.stale, true);
 
       // A deployment restart with a persisted successful snapshot must still
       // attempt the provider and disclose a 401, not return a fresh-looking hit.
-      resetGitlabActivityCachesForTests();
+      resetGithubActivityCachesForTests();
       (db as any).execute = async () => ({ rows: [{ payload: JSON.stringify(first) }] });
       (globalThis as any).fetch = async () => new Response("Unauthorized", { status: 401 });
-      const persisted = await getGitlabActivityPeriod(6);
+      const persisted = await getGithubActivityPeriod(6);
       assert.equal(persisted.stale, true);
       assert.equal(persisted.incomplete, true);
       assert.equal(persisted.generatedAt, first.generatedAt);
@@ -501,8 +501,8 @@ describe("Git activity period contract", () => {
       Date.now = originalNow;
       globalThis.fetch = originalFetch;
       (db as any).execute = originalExecute;
-      if (originalToken === undefined) delete process.env.GITLAB_TOKEN;
-      else process.env.GITLAB_TOKEN = originalToken;
+      if (originalToken === undefined) delete process.env.REPLIT_CONNECTORS_HOSTNAME;
+      else process.env.REPLIT_CONNECTORS_HOSTNAME = originalToken;
     }
   });
 
@@ -511,7 +511,7 @@ describe("Git activity period contract", () => {
     const registrations = readFileSync(resolve(root, "server/routes.ts"), "utf8");
     assert.match(routes, /gitActivityRouter\.use\(requireAdmin\)/);
     assert.match(routes, /gitActivityRouter\.get\("\/period"/);
-    assert.match(routes, /getGitlabActivityPeriod/);
+    assert.match(routes, /getGithubActivityPeriod/);
     assert.match(routes, /getLocalActivityPeriod/);
     assert.match(registrations, /app\.use\("\/api\/admin\/git-activity", gitActivityRouter\)/);
   });

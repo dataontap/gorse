@@ -9,6 +9,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useFormContext } from "react-hook-form";
+import { isDefaultTemplate } from "@shared/global-templates";
 
 interface Template {
   id: number;
@@ -32,7 +33,7 @@ export default function TemplateSelector({ open, onOpenChange }: TemplateSelecto
   const form = useFormContext();
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
 
-  const { data: templates = [], isLoading, refetch: refetchTemplates } = useQuery<Template[]>({
+  const { data: visibleTemplates = [], isLoading, refetch: refetchTemplates } = useQuery<Template[]>({
     queryKey: ["/api/templates"],
     queryFn: async () => {
       const response = await apiRequest("GET", "/api/templates");
@@ -118,6 +119,8 @@ export default function TemplateSelector({ open, onOpenChange }: TemplateSelecto
     onOpenChange(false);
   };
 
+  // The first request also returns global templates, which have their own list.
+  const templates = visibleTemplates.filter((template) => !template.isGlobal);
   const allTemplates = [...globalTemplates, ...templates];
 
   return (
@@ -220,6 +223,7 @@ function TemplateCard({ template, onApply, onDelete, onMakeGlobal, canDelete, ca
             )}
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
+            {isDefaultTemplate(template) && <Badge className="text-xs">Default</Badge>}
             {template.isGlobal && (
               <Badge variant="secondary" className="text-xs">
                 Global

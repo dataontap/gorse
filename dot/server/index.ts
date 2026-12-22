@@ -36,7 +36,7 @@ import { ensureMigrationInitialProjects } from "./migration/engine";
 import { startMigrationWorker } from "./migration/worker";
 import { startMigrationSimulationWorker } from "./migration/simulation-worker";
 import { seedAiAgents } from "./storage";
-import { seedPlansAndTemplates } from "./plan-seed";
+import { seedGlobalPlanTemplates, seedPlansAndTemplates } from "./plan-seed";
 import { PAYG_CATALOG_CORRECTION_SQL } from "./payg-catalog-correction";
 import { seedDeveloperOnboardingMedia } from "./developer-onboarding-seed";
 import { seedOxioInfographicMedia } from "./oxio-infographic-seed";
@@ -433,7 +433,7 @@ export async function runStartupMigrations(opts?: { client?: any; capture?: (sql
       )
     `);
     // Task #600: persisted last-good Code & Deployments payloads so a cold
-    // server can render the tab instantly while GitLab refreshes in the
+    // server can render the tab instantly while GitHub refreshes in the
     // background. generated_at is ISO text (neon-http reads timestamps as null).
     await exec(`
       CREATE TABLE IF NOT EXISTS git_activity_snapshots (
@@ -3989,6 +3989,18 @@ export async function runStartupMigrationsIfNeeded(): Promise<{
     `serving on port ${port} — ready in ${Date.now() - bootStart}ms ` +
       `(migrations ${migrations.skipped ? "skipped" : "ran"} in ${migrations.durationMs}ms)`,
   );
+
+  // Dot keeps the older startup seeds off; this adds only the global templates.
+  if (!recoveryMode) {
+    sessionPool.connect()
+      .then(async (client) => {
+        try {
+          const added = await seedGlobalPlanTemplates(client);
+          if (added) log(`Added ${added} global plan templates`);
+        } finally { client.release(); }
+      })
+      .catch((err) => console.error("[templates] global templates not added:", err?.message));
+  }
 
   if (automaticJobsPaused) {
     if (recoveryMode) {

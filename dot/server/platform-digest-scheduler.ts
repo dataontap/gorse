@@ -15,7 +15,7 @@ import {
   isCompletedDigestPeriod,
   type DigestPeriod,
 } from "./platform-digest";
-import { getGitlabLatestCommitDate, isGitlabConfigured } from "./gitlab-activity";
+import { getGithubLatestCommitDate, isGithubConfigured } from "./github-activity";
 import { notifyOperational } from "./notification-targeting";
 import { sessionPool } from "@shared/db";
 
@@ -24,9 +24,9 @@ const FIRST_RUN_DELAY_MS = 60_000;
 const DIGEST_PAGE = "/admin/standups";
 const MIRROR_STALE_AFTER_MS = Math.max(
   1,
-  Number.parseInt(process.env.GITLAB_MIRROR_STALE_DAYS || "3", 10) || 3,
+  Number.parseInt(process.env.GITHUB_STALE_DAYS || "3", 10) || 3,
 ) * 24 * 60 * 60 * 1000;
-const MIRROR_ALERT_CATEGORY = "gitlab_mirror_stale";
+const MIRROR_ALERT_CATEGORY = "github_mirror_stale";
 /**
  * A tip timestamp is a useful stale-data signal, not a synchronization proof:
  * a quiet main branch and a stalled mirror have the same observable tip age.
@@ -34,7 +34,7 @@ const MIRROR_ALERT_CATEGORY = "gitlab_mirror_stale";
  * mirror is healthy.
  */
 export const MIRROR_TIP_RECENCY_LIMITATION =
-  "A recent GitLab main-branch tip only indicates no stale-tip signal; it cannot prove mirror synchronization when the branch is quiet.";
+  "A recent GitHub branch tip only indicates no stale-tip signal; it cannot prove everything was pushed when the branch is quiet.";
 
 let digestInterval: ReturnType<typeof setInterval> | null = null;
 let digestTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -78,12 +78,12 @@ export async function evaluateMirrorSyncHealth(
   now = new Date(),
   deps?: Partial<MirrorHealthDependencies>,
 ): Promise<"healthy" | "stale" | "unavailable" | "deduplicated"> {
-  if (!deps && !isGitlabConfigured()) return "unavailable";
+  if (!deps && !isGithubConfigured()) return "unavailable";
   let latestCommitDate: string | null;
   try {
     // Health assertions must observe the remote tip now, not an endpoint SWR
     // value or persisted snapshot from a prior server process.
-    latestCommitDate = await (deps?.getLatestCommitDate ?? (() => getGitlabLatestCommitDate({ fresh: true })))();
+    latestCommitDate = await (deps?.getLatestCommitDate ?? (() => getGithubLatestCommitDate({ fresh: true })))();
   } catch (err: any) {
     console.error(`[platform-digest] mirror health evidence unavailable: ${err?.message || err}`);
     return "unavailable";
@@ -100,11 +100,11 @@ export async function evaluateMirrorSyncHealth(
   const lagDays = Math.floor(lagMs / (24 * 60 * 60 * 1000));
   const payload = {
     category: MIRROR_ALERT_CATEGORY,
-    title: "GitLab mirror may be stale",
+    title: "GitHub activity may be out of date",
     message:
-      `The GitLab mirror's newest commit is ${lagDays} days old ` +
-      `(${new Date(latestMs).toISOString()}). This can mean the mirror is behind or that main is quiet; ` +
-      `check mirror-side sync evidence before relying on platform activity digests.`,
+      `The newest commit on GitHub is ${lagDays} days old ` +
+      `(${new Date(latestMs).toISOString()}). This can mean recent work has not been pushed or that the branch is quiet; ` +
+      `check for unpushed work before relying on platform activity digests.`,
     icon: "GitBranch",
     metadata: {
       latestCommitDate: new Date(latestMs).toISOString(),

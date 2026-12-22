@@ -30,7 +30,7 @@ import {
   regenerateStaleDigests,
   getMirrorStatus,
 } from "../server/platform-digest";
-import { isGitlabConfigured } from "../server/gitlab-activity";
+import { isGithubConfigured } from "../server/github-activity";
 
 let failures = 0;
 const ok = (msg: string) => console.log(`  \u2713 ${msg}`);
@@ -139,13 +139,13 @@ async function main() {
   const end = "2026-08-24T04:00:00.000Z";
   // New-style digest with coverage metadata short of period end → stale.
   assert(
-    isMirrorStaleDigest({ periodEnd: end, commitCount: 0, commitDataFrom: "gitlab", commitCoverageThrough: "2026-07-21T10:00:00Z" }),
-    "gitlab digest with coverage < periodEnd is stale",
+    isMirrorStaleDigest({ periodEnd: end, commitCount: 0, commitDataFrom: "github", commitCoverageThrough: "2026-07-21T10:00:00Z" }),
+    "github digest with coverage < periodEnd is stale",
   );
   // Full coverage → not stale even with 0 commits (genuinely quiet week).
   assert(
-    !isMirrorStaleDigest({ periodEnd: end, commitCount: 0, commitDataFrom: "gitlab", commitCoverageThrough: end }),
-    "gitlab digest fully covered is not stale even with 0 commits",
+    !isMirrorStaleDigest({ periodEnd: end, commitCount: 0, commitDataFrom: "github", commitCoverageThrough: end }),
+    "github digest fully covered is not stale even with 0 commits",
   );
   // Local-git digests are never mirror-stale.
   assert(
@@ -162,7 +162,7 @@ async function main() {
     "legacy digest with commits is not flagged",
   );
   // Regeneration helps only when the mirror moved past recorded coverage.
-  const staleD = { periodEnd: end, commitCount: 0, commitDataFrom: "gitlab", commitCoverageThrough: "2026-07-21T10:00:00Z" };
+  const staleD = { periodEnd: end, commitCount: 0, commitDataFrom: "github", commitCoverageThrough: "2026-07-21T10:00:00Z" };
   assert(regenerationWouldHelp(staleD, "2026-08-23T00:00:00Z"), "mirror past coverage → regeneration helps");
   assert(!regenerationWouldHelp(staleD, "2026-07-21T10:00:00Z"), "mirror unchanged since coverage → regeneration pointless");
   assert(!regenerationWouldHelp(staleD, null), "unknown mirror state → no regeneration");
@@ -173,7 +173,7 @@ async function main() {
   const metaPeriod = weeklyPeriodContaining(new Date("2019-06-12T12:00:00Z")); // far past, never real
   const dm = await generateDigest(metaPeriod, { generatedBy: "manual", useAi: false });
   assert(
-    dm.sourceData.commitDataFrom === "gitlab" || dm.sourceData.commitDataFrom === "local-git",
+    dm.sourceData.commitDataFrom === "github" || dm.sourceData.commitDataFrom === "local-git",
     "digest records commitDataFrom",
     String(dm.sourceData.commitDataFrom),
   );
@@ -186,8 +186,8 @@ async function main() {
 
   // ---- 7. batch continuation: one-click repair covers ALL stale digests -----
   console.log("\n[7] regenerate-stale batch continuation (more stale digests than one batch)");
-  if (!isGitlabConfigured()) {
-    ok("skipped — GitLab not configured in this environment");
+  if (!isGithubConfigured()) {
+    ok("skipped — GitHub not configured in this environment");
   } else {
     // Seed 7 legacy-shaped stale digests (0 commits, no coverage metadata) in
     // far-past 2018 weeks that can never collide with real digests.
@@ -269,15 +269,15 @@ async function main() {
         pp.start.toISOString(),
         pp.end.toISOString(),
         pp.label,
-        JSON.stringify({ commits: [], deployments: [], mops: [], retrospectives: [], alerts: { occurrenceCount: 0, distinctAlerts: 0, criticalCount: 0 }, commitDataFrom: "gitlab", mirrorLatestCommitAt: oldCoverage, commitCoverageThrough: oldCoverage }),
+        JSON.stringify({ commits: [], deployments: [], mops: [], retrospectives: [], alerts: { occurrenceCount: 0, distinctAlerts: 0, criticalCount: 0 }, commitDataFrom: "github", mirrorLatestCommitAt: oldCoverage, commitCoverageThrough: oldCoverage }),
         new Date().toISOString(),
       ],
     );
     const partialId = seedRes.rows[0].id;
-    // Deterministic generator seam: simulates a gitlab-sourced regeneration
+    // Deterministic generator seam: simulates a github-sourced regeneration
     // where the (caught-up-so-far) mirror still ends before periodEnd.
     const fakeGenerate = async (period: { periodType: string; start: Date; end: Date; label: string }) => {
-      const sourceData = { commits: [], deployments: [], mops: [], retrospectives: [], alerts: { occurrenceCount: 0, distinctAlerts: 0, criticalCount: 0 }, commitDataFrom: "gitlab", mirrorLatestCommitAt: midCoverage, commitCoverageThrough: midCoverage };
+      const sourceData = { commits: [], deployments: [], mops: [], retrospectives: [], alerts: { occurrenceCount: 0, distinctAlerts: 0, criticalCount: 0 }, commitDataFrom: "github", mirrorLatestCommitAt: midCoverage, commitCoverageThrough: midCoverage };
       const upd = await sessionPool.query(
         `UPDATE platform_change_digests SET source_data = $2, generated_at = $3 WHERE id = $1 RETURNING *`,
         [partialId, JSON.stringify(sourceData), new Date().toISOString()],
@@ -298,7 +298,7 @@ async function main() {
     assert(partialRes.remaining === 0, "digest awaiting the mirror is NOT in remaining (no infinite continuation)", `remaining=${partialRes.remaining}`);
     // And it must still classify as stale for the list UI.
     assert(
-      isMirrorStaleDigest({ periodEnd: pp.end.toISOString(), commitCount: 0, commitDataFrom: "gitlab", commitCoverageThrough: midCoverage }),
+      isMirrorStaleDigest({ periodEnd: pp.end.toISOString(), commitCount: 0, commitDataFrom: "github", commitCoverageThrough: midCoverage }),
       "partially refreshed digest still classifies as mirror-stale",
     );
     await sessionPool.query(`DELETE FROM platform_change_digests WHERE id = $1`, [partialId]);

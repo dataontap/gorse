@@ -43,7 +43,7 @@ export default function SelectTemplateDialog({ open, onOpenChange }: SelectTempl
 
   const allTemplates = [
     ...(globalTemplates as Template[]).map((t: Template) => ({ ...t, isGlobal: true })),
-    ...(userTemplates as Template[]).map((t: Template) => ({ ...t, isGlobal: false }))
+    ...(userTemplates as Template[]).filter((t) => !t.isGlobal).map((t: Template) => ({ ...t, isGlobal: false }))
   ];
 
   const updateTemplateMutation = useMutation({

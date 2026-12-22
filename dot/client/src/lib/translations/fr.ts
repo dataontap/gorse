@@ -1506,6 +1506,7 @@ export const fr: Record<string, string> = {
 
   // Task #731 — forfaits vedettes (issus des modèles)
   "subscriber.plans.featured": "Vedette",
+  "subscriber.plans.default": "Par défaut",
   "subscriber.plans.featuredComingSoon": "Bientôt disponible",
   "subscriber.plans.featuredNote": "Les forfaits vedettes sont des aperçus — ils deviendront disponibles à l'abonnement une fois vérifiés sur le réseau de l'opérateur.",
 };
