@@ -8,6 +8,9 @@ import { ReplitConnectors } from '@replit/connectors-sdk';
  * Not cached -- tokens can rotate, so fetch fresh each time.
  */
 async function getStripeCredentials(): Promise<{ secretKey: string; webhookSecret?: string }> {
+  // Test and live connections can both be attached. Always ask for the one that
+  // matches this process, and refuse a key of the other mode.
+  const live = process.env.NODE_ENV === 'production';
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
 
   if (!hostname) {
@@ -21,7 +24,7 @@ async function getStripeCredentials(): Promise<{ secretKey: string; webhookSecre
   const headers = await new ReplitConnectors().getProxyHeaders('stripe');
 
   const resp = await fetch(
-    `https://${hostname}/api/v2/connection?include_secrets=true&connector_names=stripe`,
+    `https://${hostname}/api/v2/connection?include_secrets=true&connector_names=stripe&environment=${live ? 'production' : 'development'}`,
     {
       headers,
       signal: AbortSignal.timeout(10_000),
@@ -41,6 +44,10 @@ async function getStripeCredentials(): Promise<{ secretKey: string; webhookSecre
       'Stripe integration not connected or missing secret key. ' +
       'Connect Stripe via the Integrations tab first.'
     );
+  }
+
+  if (!new RegExp(`^(sk|rk)_${live ? 'live' : 'test'}_`).test(secretKey)) {
+    throw new Error(`Stripe connection is not in ${live ? 'live' : 'test'} mode`);
   }
 
   return {
