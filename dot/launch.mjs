@@ -24,6 +24,12 @@ if(prod){
 if(prod && process.env.DOT_IMEI_COMPATIBILITY_KEY) env.IMEI_COMPATIBILITY_KEY=process.env.DOT_IMEI_COMPATIBILITY_KEY;
 Object.assign(env, carrierEnvironment(process.env));
 if(prod && process.env.DOT_LIVE_CHECKOUT==='enabled')env.DOT_LIVE_CHECKOUT='enabled';
+// Only the ChatGPT eSIM delivery email uses these. General app email stays off.
+if(prod){
+  if(process.env.RESEND_API_KEY)env.DOT_ESIM_EMAIL_KEY=process.env.RESEND_API_KEY;
+  if(process.env.FROM_EMAIL)env.DOT_ESIM_EMAIL_FROM=process.env.FROM_EMAIL;
+  if(process.env.STRIPE_ACP_WEBHOOK_SECRET)env.STRIPE_ACP_WEBHOOK_SECRET=process.env.STRIPE_ACP_WEBHOOK_SECRET;
+}
 env.APP_SKIP_AUTOMATIC_JOBS='1';
 const child=spawn(process.execPath,prod?['dist/index.js']:['--import','tsx','server/index.ts'],{env,stdio:'inherit'});
 for(const signal of ['SIGTERM','SIGINT']) process.on(signal,()=>child.kill(signal));

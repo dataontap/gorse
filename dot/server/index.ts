@@ -1,5 +1,7 @@
 import {checkoutRoutes} from "./checkout/routes";
 import {stripeWebhook} from "./checkout/stripe";
+import {acpCheckout} from "./checkout/acp";
+import {paygRoutes} from "./checkout/payg";
 import {reconcile} from "./checkout/fulfill";
 import {dotRoutes} from "./dot-routes";
 import express, { type Request, Response, NextFunction } from "express";
@@ -175,6 +177,7 @@ app.get("/api/recovery-status", (_req, res) => {
 // Once `appReady` flips to true this middleware is a single boolean check.
 app.use(databaseAvailability.middleware);
 stripeWebhook(app,reconcile);
+acpCheckout(app);
 // Machine protocol authenticates before parsing and never enters session or API logging middleware.
 app.use("/api/walkthrough-recorder", walkthroughRecorderRouter);
 
@@ -225,6 +228,7 @@ app.use(clerkIdentityBridge);
 app.use(cookieWriteOriginGuard);
 dotRoutes(app);
 checkoutRoutes(app);
+paygRoutes(app);
 app.use(brandWorkspaceBoundary);
 app.use(subscriberPortalBoundary);
 

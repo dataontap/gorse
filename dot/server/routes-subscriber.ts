@@ -1,3 +1,4 @@
+import { isDefaultTemplate } from '@shared/global-templates';
 import { subscriberUsageHandler } from './subscriber-usage-handler';
 import { portalRolloutReady } from './portal-rollout';
 import { Router } from "express";
@@ -203,6 +204,7 @@ subscriberRouter.get("/catalog/featured", async (req, res) => {
         oxioPlanVerified: verified,
         subscribable: verified && !!catalogPlan,
         catalogPlanId: catalogPlan?.id ?? null,
+        checkoutUrl: isDefaultTemplate(tmpl) ? "/checkout?plan=global-payg" : null,
       };
     });
     res.json(featured);
@@ -454,7 +456,7 @@ subscriberRouter.use(["/me/payg-offer", "/me/oxio/activate-line"], async (req,re
     const issued=await sessionPool.query(`SELECT 1 FROM dot_esim_orders WHERE user_id=$1 AND state='issued'`,[getUserId(req)]);
     if(issued.rowCount)return next();
     if(req.method==='GET')return res.json({eligible:false,plan:null});
-    return res.status(402).json({message:'Complete your CA$1 eSIM checkout first.',checkout:'/checkout'});
+    return res.status(402).json({message:'Complete your US$1 eSIM checkout first.',checkout:'/checkout'});
   } catch {return res.sendStatus(503)}
 });
 subscriberRouter.get("/me/payg-offer", async (req, res) => {
@@ -513,27 +515,9 @@ subscriberRouter.get("/me/subscriptions/topup-options", async (req, res) => {
   }
 });
 
-subscriberRouter.post("/me/subscriptions/topup", async (req, res) => {
-  try {
-    const userId = getUserId(req);
-    const { performGlobalPaygTopUp, TopUpError } = await import("./topup");
-    try {
-      const result = await performGlobalPaygTopUp(
-        userId,
-        { userId, role: getSubscriberActorRole(req) },
-        "self_service",
-      );
-      res.status(201).json(result);
-    } catch (err: any) {
-      if (err instanceof TopUpError) {
-        return res.status(err.statusCode).json({ message: err.message });
-      }
-      throw err;
-    }
-  } catch (error: any) {
-    console.error("[topup] submission failed", { code: error?.code ?? "internal" });
-    res.status(500).json({ message: "Your top-up could not be completed. Please try again; any pending carrier request will be checked before another top-up is submitted." });
-  }
+// Members buy data through Stripe. This older address only simulated a payment.
+subscriberRouter.post("/me/subscriptions/topup", (_req, res) => {
+  res.status(402).json({ message: "Buy more data at checkout.", checkout: "/checkout?plan=global-payg" });
 });
 
 subscriberRouter.get("/me/subscriptions/:id", async (req, res) => {

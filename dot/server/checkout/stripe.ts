@@ -5,9 +5,10 @@ import {sessionPool} from '@shared/db';
 import {getStripeSync,getUncachableStripeClient} from '../stripeClient';
 
 export const live=process.env.NODE_ENV==='production';
-// The live Stripe account also holds Gorse's products, including its own
-// USD "esim_beta". Dot sells only its dedicated product there.
-export const productId=live?'dot_no_expiry_esim':'esim_beta';
+// The US$1 eSIM product that the website and ChatGPT checkout have always sold.
+// The live product has more than one active price, so pin the original one.
+export const productId='esim_beta';
+const livePrice='price_1S7Yc6JnTfh0bNQQVeLeprXe';
 export function origin(){
   const host=live?'gorse.dotmobile.app':process.env.REPLIT_DEV_DOMAIN;
   if(!host || !/^[a-z0-9.-]+$/i.test(host))throw Error('Missing checkout origin');
@@ -48,9 +49,9 @@ async function initialize(){
 }
 export async function currentPrice():Promise<string>{
   const {rows}=await sessionPool.query(`SELECT p.id FROM stripe.prices p JOIN stripe.products s ON s.id=p.product AND s._account_id=p._account_id
-    WHERE s.id=$2 AND p.id=s.default_price AND p.active AND s.active AND p.livemode=$1 AND s.livemode=$1
-    AND p.currency='cad' AND p.unit_amount=100 AND p.type='one_time'`,[live,productId]);
-  if(rows.length!==1)throw Error('No single active CAD price');
+    WHERE s.id=$2 AND ($3::text IS NULL OR p.id=$3) AND p.active AND s.active AND p.livemode=$1 AND s.livemode=$1
+    AND p.currency='usd' AND p.unit_amount=100 AND p.type='one_time'`,[live,productId,live?livePrice:null]);
+  if(rows.length!==1)throw Error('No single active USD price');
   return rows[0].id;
 }
 export function stripeWebhook(app:Express,onPayment:()=>Promise<unknown>){

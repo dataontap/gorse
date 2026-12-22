@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {LoaderCircle} from 'lucide-react';
+import PaygCheckout from './PaygCheckout';
 
 const messages:Record<string,string>={
   start:'Opening secure checkout with Stripe…',
@@ -16,6 +17,9 @@ const messages:Record<string,string>={
   error:'We couldn’t reach checkout. Please try again. If you already paid, check your order status.',
 };
 export default function DotCheckout(){
+  return new URLSearchParams(window.location.search).get('plan')==='global-payg'?<PaygCheckout/>:<EsimCheckout/>;
+}
+function EsimCheckout(){
   const result=new URLSearchParams(window.location.search).get('result');
   const [action]=useState(result==='cancel'?'cancel':result==='success'?'confirm':'start');
   const [state,setState]=useState(action==='confirm'?'confirming':action);
@@ -27,7 +31,6 @@ export default function DotCheckout(){
         const r=await fetch('/api/dot/checkout/'+path,{method:'POST',credentials:'include',signal:controller.signal});
         if(!r.ok)throw Error();
         const data=await r.json();if(controller.signal.aborted)return;
-        if(data.state==='owner'){window.location.replace('/home');return}
         if(data.url){window.location.replace(data.url);return}
         const next=['open','none'].includes(data.state)?'confirming':data.state;
         setState(next);
@@ -46,7 +49,7 @@ export default function DotCheckout(){
     <section className="w-full max-w-sm space-y-6">
       <img src="/logo.svg" width="72" height="72" alt="Dot"/>
       <h1 className="text-4xl font-semibold tracking-tight text-[#fff478]">Dot no-expiry eSIM</h1>
-      <div className="flex flex-wrap justify-between gap-2 border-y border-white/20 py-4"><span>One-time payment</span><strong>CA$1.00</strong></div>
+      <div className="flex flex-wrap justify-between gap-2 border-y border-white/20 py-4"><span>One-time payment</span><strong>US$1.00</strong></div>
       <p role="status" className="leading-7">{busy&&<LoaderCircle className="mr-2 inline animate-spin" size={18}/>}{messages[state]}</p>
       {state==='cancel'&&<a className={button} href="/checkout">Resume checkout</a>}
       {state==='error'&&<a className={button} href={action==='confirm'?'/checkout?result=success':'/checkout'}>Try again</a>}

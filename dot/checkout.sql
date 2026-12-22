@@ -16,3 +16,30 @@ CREATE TABLE IF NOT EXISTS oxio_line_submission_fences (
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (target_user_id, oxio_environment)
 );
+-- ChatGPT (Agentic Commerce) checkout. Only SHA-256 hashes of access keys are stored.
+CREATE TABLE IF NOT EXISTS dot_acp_keys (
+  key_hash text PRIMARY KEY, name text NOT NULL, active boolean NOT NULL DEFAULT true, last_used_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS dot_acp_orders (
+  id text PRIMARY KEY,
+  state text NOT NULL DEFAULT 'open' CHECK(state IN ('open','canceled','paid','activating','issued','review')),
+  email text, first_name text, last_name text, phone text, address jsonb,
+  item_id text NOT NULL, order_id text UNIQUE NOT NULL, idempotency_key text UNIQUE,
+  session_id text UNIQUE, price_id text NOT NULL, live boolean NOT NULL,
+  attempt integer NOT NULL DEFAULT 1, paid_at timestamptz,
+  user_id varchar REFERENCES users(id) ON DELETE SET NULL, line_id text UNIQUE,
+  email_attempts integer NOT NULL DEFAULT 0, email_attempt_at timestamptz, emailed_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now(), created_at timestamptz NOT NULL DEFAULT now()
+);
+-- GLOBAL PAYG data, bought by members who already have an active line.
+CREATE TABLE IF NOT EXISTS dot_payg_orders (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  state text NOT NULL DEFAULT 'open' CHECK(state IN ('open','paid','activating','issued','review')),
+  line_id text, session_id text UNIQUE, price_id text NOT NULL, live boolean NOT NULL,
+  attempt integer NOT NULL DEFAULT 1, paid_at timestamptz,
+  subscription_id integer, carrier_baseline integer, carrier_plan_id text, problem text,
+  updated_at timestamptz NOT NULL DEFAULT now(), created_at timestamptz NOT NULL DEFAULT now()
+);
+-- One purchase at a time per member, so a double click cannot charge twice.
+CREATE UNIQUE INDEX IF NOT EXISTS dot_payg_orders_one_current ON dot_payg_orders(user_id,live) WHERE state<>'issued';

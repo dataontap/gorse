@@ -278,7 +278,7 @@ export default function MeHome() {
           <p className="text-muted-foreground mt-1">{t("subscriber.home.subtitle")}</p>
         </div>
 
-        {confirmedNoLine && <a href="/checkout" className="block rounded-lg border bg-card p-4 text-primary font-semibold">Dot no-expiry eSIM · CA$1.00 — Checkout or check order status</a>}
+        {confirmedNoLine && <a href="/checkout" className="block rounded-lg border bg-card p-4 text-primary font-semibold">Dot no-expiry eSIM · US$1.00 — Checkout or check order status</a>}
         {/* Contextual connectivity is additive and compact; the event list
             stays hidden when empty while this entry card invites the user to
             open the prominent My Network agent. */}

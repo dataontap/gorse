@@ -1,0 +1,281 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Dot Commerce API (ACP)",
+    "description": "Agentic Commerce Protocol (ACP) API for Dot. Lets AI assistants such as ChatGPT create a checkout link for the US$1 no-expiry eSIM. The customer pays on the Stripe page at checkout_url, then receives the eSIM by email.",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Dot",
+      "email": "rbm@dotmobile.app",
+      "url": "https://gorse.dotmobile.app"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://gorse.dotmobile.app",
+      "description": "Dot"
+    }
+  ],
+  "paths": {
+    "/acp/ping": {
+      "get": {
+        "operationId": "pingApi",
+        "summary": "Test API connectivity",
+        "description": "Simple endpoint to verify the Dot API is reachable. No authentication required.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "API is reachable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/acp/catalog/products": {
+      "get": {
+        "operationId": "getProducts",
+        "summary": "List available products",
+        "description": "Get the available Dot eSIM and its price.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "List of available products",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "products": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "price_id": {
+                            "type": "string"
+                          },
+                          "unit_amount": {
+                            "type": "integer",
+                            "description": "Price in cents"
+                          },
+                          "currency": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/acp/checkout_sessions": {
+      "post": {
+        "operationId": "createCheckoutSession",
+        "summary": "Create a checkout session",
+        "description": "Create a checkout session for the Dot no-expiry eSIM (US$1). Give the customer the returned checkout_url to pay. Use the customer's real email address: the eSIM is sent there.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "buyer",
+                  "line_items"
+                ],
+                "properties": {
+                  "buyer": {
+                    "type": "object",
+                    "description": "Buyer information",
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "format": "email"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "email"
+                    ]
+                  },
+                  "line_items": {
+                    "type": "array",
+                    "description": "The eSIM to purchase: esim_beta",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "product_id": {
+                          "type": "string",
+                          "description": "Product ID: esim_beta",
+                          "enum": [
+                            "esim_beta"
+                          ]
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "default": 1,
+                          "maximum": 1,
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "product_id"
+                      ]
+                    }
+                  }
+                }
+              },
+              "example": {
+                "buyer": {
+                  "email": "customer@example.com"
+                },
+                "line_items": [
+                  {
+                    "product_id": "esim_beta",
+                    "quantity": 1
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Checkout session created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Checkout session ID"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "checkout_url": {
+                      "type": "string",
+                      "description": "URL for user to complete payment"
+                    },
+                    "totals": {
+                      "type": "array"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/acp/checkout_sessions/{session_id}": {
+      "get": {
+        "operationId": "getCheckoutSession",
+        "summary": "Get checkout session status",
+        "description": "Check the status of a checkout session to see if payment is complete.",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Checkout session details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "not_ready_for_payment",
+                        "ready_for_payment",
+                        "in_progress",
+                        "completed",
+                        "canceled"
+                      ]
+                    },
+                    "checkout_url": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/buy/esim": {
+      "get": {
+        "operationId": "quickBuyEsim",
+        "summary": "Quick buy eSIM",
+        "description": "Direct link to purchase a Dot eSIM for $1. Redirects user to Stripe checkout.",
+        "responses": {
+          "302": {
+            "description": "Redirect to Stripe checkout"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {},
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "ACP API key for authenticated agent requests"
+      }
+    }
+  },
+  "security": [
+    {
+      "ApiKeyAuth": []
+    }
+  ]
+}

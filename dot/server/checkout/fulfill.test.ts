@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 
 test('fulfillment requires matching confirmed payment and never submits twice',{skip:!process.env.DOT_ISOLATED_CHECKOUT_TEST},async()=>{
   const {sessionPool:pool}=await import('@shared/db');
-  const {acceptPayments,issuePaid,issueLine,findIdentity,NotStarted}=await import('./fulfill');
+  const {acceptPayments,issuePaid,issueLine,findIdentity,acceptAcpPayments,issueAcpPaid,issueAcpLine,pollOpenOrders,NotStarted}=await import('./fulfill');
   const {currentPrice}=await import('./stripe');
   const url=new URL(process.env.DOT_DATABASE_URL!);
   assert.match(url.searchParams.get('host')||'',/^\/tmp\/dot-checkout-test\./);
@@ -16,16 +16,16 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
     await sql(`insert into users(id) values($1)`,[user]);
     const fixture=(table:string,record:object)=>sql(`insert into stripe.${table} (_account_id,_raw_data,_updated_at) values ('test',$1,now())`,[JSON.stringify(record)]);
     await sql(`insert into stripe.accounts(_raw_data,_updated_at) values ('{"id":"test"}',now())`);
-    await fixture('products',{id:'esim_beta',default_price:'testprice',active:true,livemode:false});
-    await fixture('prices',{id:'testprice',product:'esim_beta',active:true,livemode:false,unit_amount:100,currency:'cad',type:'one_time'});
+    await fixture('products',{id:'esim_beta',active:true,livemode:false});
+    await fixture('prices',{id:'testprice',product:'esim_beta',active:true,livemode:false,unit_amount:100,currency:'usd',type:'one_time'});
     assert.equal(await currentPrice(),'testprice');
     await sql(`insert into dot_esim_orders(id,user_id,session_id,price_id,live) values ($1,$2,'cs_test','testprice',false)`,[order,user]);
-    const session={id:'cs_test',livemode:false,mode:'payment',client_reference_id:order,metadata:{order_id:order,sku:'esim_beta'},currency:'cad',amount_total:100,amount_subtotal:100,status:'complete',payment_status:'unpaid',payment_intent:'pi_test'};
+    const session={id:'cs_test',livemode:false,mode:'payment',client_reference_id:order,metadata:{order_id:order,sku:'esim_beta'},currency:'usd',amount_total:100,amount_subtotal:100,status:'complete',payment_status:'unpaid',payment_intent:'pi_test'};
     await fixture('checkout_sessions',session);
-    await fixture('checkout_session_line_items',{id:'testitem',checkout_session:'cs_test',price:'testprice',quantity:1,amount_total:100,currency:'cad'});
+    await fixture('checkout_session_line_items',{id:'testitem',checkout_session:'cs_test',price:'testprice',quantity:1,amount_total:100,currency:'usd'});
     await acceptPayments();assert.equal(await state(),'open');
     session.payment_status='paid';
-    for(const [column,invalid] of [['currency','usd'],['amount_total',99],['client_reference_id','other'],['livemode',true],['status','expired']] as const){
+    for(const [column,invalid] of [['currency','cad'],['amount_total',99],['client_reference_id','other'],['livemode',true],['status','expired']] as const){
       await sql(`update stripe.checkout_sessions set _raw_data=$1`,[JSON.stringify({...session,[column]:invalid})]);
       await acceptPayments();assert.equal(await state(),'open',column);
     }
@@ -64,6 +64,11 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
     assert.equal(lines[1].force,true);await unbind();
     await issueLine(user,{...api,findByEmail:async()=>null});
     assert.equal(created,1);assert.equal(lines[2].force,false,'a new customer gets exactly one line');await unbind();
+    await sql(`update users set role='owner' where id=$1`,[user]);
+    await issueLine(user,api);assert.equal((await sql('select role from users where id=$1',[user])).rows[0].role,'owner','the Owner can buy and stays Owner');
+    lines.pop();await unbind();
+    await sql(`update users set role='agent' where id=$1`,[user]);await assert.rejects(issueLine(user,api));
+    await sql(`update users set role='user' where id=$1`,[user]);
     await assert.rejects(issueLine(user,{...api,get:async()=>{throw Error('down')}}),NotStarted);
     const status=async(override={})=>(await findIdentity(user,'known@example.test',{...api,...override})).status;
     assert.equal(await status(),'known');
@@ -72,5 +77,84 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
     await sql(`insert into users(id,oxio_end_user_id) values('other','eu1')`);
     assert.equal(await status(),'conflict','another account keeps its own mobile identity');
     assert.equal(lines.length,3);
+
+    // ChatGPT: a paid order creates a claimable account, one line and one email.
+    const {sendEsimEmails}=await import('./acp-email');
+    await sql('alter table users alter id set default gen_random_uuid()::text');
+    await sql('create table auth_signin_cohort(issuer text,user_id varchar,email_lower text,enrolled_by text not null)');
+    await sql('create table oxio_lines(line_id text,iccid text,activation_url text,activation_code text)');
+    await sql(`insert into dot_acp_orders(id,item_id,order_id,session_id,price_id,live,email,first_name) values('acp_cs_1','li_1','acp_ord_1','cs_acp','testprice',false,'buyer@example.test','Bo')`);
+    const acp=async()=>(await sql('select * from dot_acp_orders')).rows[0];
+    const paid={...session,id:'cs_acp',client_reference_id:'acp_cs_1',metadata:{acp_session_id:'acp_cs_1',source:'app'}};
+    await fixture('checkout_sessions',paid);
+    await fixture('checkout_session_line_items',{id:'acpitem',checkout_session:'cs_acp',price:'testprice',quantity:1,amount_total:100,currency:'usd'});
+    const polled:string[]=[];const poll=()=>pollOpenOrders(async id=>{polled.push(id)});
+    await poll();assert.equal(polled.length,0);
+    await sql(`update dot_acp_orders set updated_at=now()-interval '2 minutes'`);await poll();await poll();assert.deepEqual(polled,['cs_acp']);
+    await acceptAcpPayments();assert.equal((await acp()).state,'open','only ChatGPT sessions count');
+    await sql(`update stripe.checkout_sessions set _raw_data=$1 where id='cs_acp'`,[JSON.stringify({...paid,metadata:{acp_session_id:'acp_cs_1',source:'acp_chatgpt'}})]);
+    await Promise.all([acceptAcpPayments(),acceptAcpPayments()]);assert.equal((await acp()).state,'paid');
+    const buyerApi={...api,findByEmail:async()=>null,get:async()=>({endUserId:'eu9',brandId:'dot'}),provision:async()=>({endUserId:'eu9',recovered:false})};
+    const before=lines.length;const issue=(id:string)=>issueAcpLine(id,buyerApi);
+    await Promise.all([issueAcpPaid(issue),issueAcpPaid(issue)]);
+    let bought=await acp();assert.equal(bought.state,'issued');assert.equal(lines.length,before+1);assert.equal(lines[before].force,false);
+    const claim=(await sql('select * from auth_signin_cohort')).rows;
+    assert.deepEqual([claim.length,claim[0].user_id,claim[0].email_lower],[1,bought.user_id,'buyer@example.test']);
+    const mail:any[]=[];const send=async(m:any)=>{mail.push(m)};let refreshed=0;
+    await sendEsimEmails(send,async()=>{refreshed++});
+    assert.equal(mail.length,0,'waits for the activation code');assert.equal(refreshed,1);
+    await sql(`insert into oxio_lines values($1,'8900','LPA:1$test$code',null)`,[bought.line_id]);
+    await sql('update dot_acp_orders set email_attempt_at=null');
+    await Promise.all([sendEsimEmails(send),sendEsimEmails(send)]);await sendEsimEmails(send);
+    assert.equal(mail.length,1);assert.equal(mail[0].email,'buyer@example.test');assert.equal(mail[0].lpa,'LPA:1$test$code');
+    // A second purchase by the same person adds a line to the same account.
+    await sql(`update dot_acp_orders set state='paid',line_id=null`);await issueAcpPaid(issue);
+    assert.equal(lines[before+1].force,true);assert.equal((await sql(`select 1 from users where email='buyer@example.test'`)).rowCount,1);
+
+    // GLOBAL PAYG: one payment gives one plan, one order and one payment record.
+    const {paygPrice,acceptPaygPayments,deliverPayg}=await import('./payg');
+    await fixture('products',{id:'global_data_10gb',name:'Global Data 10GB',active:true,livemode:false});
+    await fixture('prices',{id:'paygprice',product:'global_data_10gb',active:true,livemode:false,unit_amount:2000,currency:'usd',type:'one_time'});
+    await assert.rejects(paygPrice(),/1 GB/,'never sold under the wrong amount');
+    await sql(`update stripe.products set _raw_data=_raw_data||'{"name":"GLOBAL PAYG 1 GB"}' where id='global_data_10gb'`);
+    assert.equal(await paygPrice(),'paygprice');
+    await sql(`alter table oxio_lines add id text default gen_random_uuid()::text,add user_id text,add archived_at timestamptz,add subscription_id int`);
+    await sql(`create table user_subscriptions(id serial,user_id text,plan_id text,status text,activated_at timestamp default now(),billing_cycle_start timestamp,billing_cycle_end timestamp,expires_at timestamp,auto_renew boolean,metadata jsonb,updated_at timestamp)`);
+    await sql(`create table orders(order_number text unique,user_id text,subscription_id int,plan_id text,order_type text,status text,source text,actor_id text,actor_role text,payment_mode text,settlement_status text,previous_state text,new_state text,metadata jsonb,completed_at timestamp,updated_at timestamp)`);
+    await sql(`create table payments(user_id text,subscription_id int,amount numeric,currency text,status text,payment_mode text,settlement_status text,payment_method text,transaction_id text,source text,actor_id text,actor_role text,description text,metadata jsonb)`);
+    await sql(`create table subscription_events(subscription_id int,user_id text,event_type text,from_state text,to_state text,actor_id text,actor_role text,metadata jsonb)`);
+    await sql(`insert into oxio_lines(line_id,user_id) values('payg-line',$1)`,[user]);
+    const count=async(table:string)=>Number((await sql(`select count(*) from ${table}`)).rows[0].count);
+    const buy=async(n:number,change:object={})=>{
+      const {rows:[o]}=await sql(`insert into dot_payg_orders(user_id,line_id,session_id,price_id,live) values($1,'payg-line',$2,'paygprice',false) returning id`,[user,'cs_payg'+n]);
+      const record={id:'cs_payg'+n,livemode:false,mode:'payment',client_reference_id:o.id,metadata:{order_id:o.id,sku:'global_payg'},currency:'usd',amount_total:2000,amount_subtotal:2000,status:'complete',payment_status:'paid',payment_intent:'pi_'+n};
+      await fixture('checkout_sessions',{...record,...change});
+      await fixture('checkout_session_line_items',{id:'li_payg'+n,checkout_session:'cs_payg'+n,price:'paygprice',quantity:1,amount_total:2000,currency:'usd'});
+      return {id:o.id as string,record,state:async()=>(await sql('select state from dot_payg_orders where id=$1',[o.id])).rows[0].state};
+    };
+    const first=await buy(1,{amount_total:100});
+    await acceptPaygPayments();assert.equal(await first.state(),'open');assert.equal(await count('payments'),0);
+    await assert.rejects(buy(9),/dot_payg_orders_one_current/,'one purchase at a time');
+    await sql(`update stripe.checkout_sessions set _raw_data=$1 where id='cs_payg1'`,[JSON.stringify(first.record)]);
+    await Promise.all([acceptPaygPayments(),acceptPaygPayments()]);
+    assert.equal(await first.state(),'paid');
+    assert.deepEqual([await count('payments'),await count('orders'),await count('user_subscriptions')],[1,1,1]);
+    const paidRow=(await sql('select * from payments')).rows[0];
+    assert.deepEqual([paidRow.amount,paidRow.currency,paidRow.transaction_id,paidRow.payment_mode],['20.00','USD','pi_1','test']);
+    assert.equal((await sql('select status from orders')).rows[0].status,'pending');
+    let sent=0;const attach=(outcome:string,submissionDisposition?:string):any=>async(line:any,_plan:string,hooks:any)=>{
+      await hooks.beforeSubmit();await hooks.onBeforeAttach(0);assert.equal(line.lineId,'payg-line');sent++;return {outcome,submissionDisposition,detail:'test'}};
+    await deliverPayg(attach('failed','not_submitted_retryable'));assert.equal(await first.state(),'paid','nothing was sent, so it is retried');
+    sent=0;await Promise.all([deliverPayg(attach('attached')),deliverPayg(attach('attached'))]);
+    assert.equal(sent,1);assert.equal(await first.state(),'issued');
+    const bought1=(await sql('select *,expires_at-activated_at as valid from user_subscriptions')).rows[0];
+    assert.equal(bought1.status,'active');assert.equal(bought1.valid.days,30);assert.equal(bought1.metadata.topUp,undefined);
+    assert.equal((await sql('select status from orders')).rows[0].status,'completed');
+    const second=await buy(2);await acceptPaygPayments();await deliverPayg(attach('attached'));
+    assert.equal(await second.state(),'issued');assert.equal((await sql(`select metadata->>'topUp' t from user_subscriptions order by id desc limit 1`)).rows[0].t,'true');
+    const third=await buy(3);await acceptPaygPayments();sent=0;
+    await deliverPayg(attach('unknown','uncertain'));await deliverPayg(attach('attached'));
+    assert.equal(sent,1,'an uncertain result is never sent again');assert.equal(await third.state(),'review');
+    assert.equal(await count('payments'),3);
   }finally{await pool.end()}
 });

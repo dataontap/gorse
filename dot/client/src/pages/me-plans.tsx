@@ -1225,6 +1225,7 @@ export default function MePlans() {
       duration: string | null;
       subscribable: boolean;
       catalogPlanId: string | null;
+      checkoutUrl?: string | null;
     }>
   >({ queryKey: ["/api/v1/catalog/featured"] });
   const catalogIds = new Set((catalogQuery.data || []).map((p) => p.id));
@@ -1830,9 +1831,15 @@ export default function MePlans() {
                         </span>
                       </div>
                     )}
-                    <Button variant="outline" disabled className="w-full" data-testid={`button-featured-${f.templateId}`}>
-                      {t("subscriber.plans.featuredComingSoon")}
-                    </Button>
+                    {f.checkoutUrl ? (
+                      <Button asChild className="w-full" data-testid={`button-featured-${f.templateId}`}>
+                        <a href={f.checkoutUrl}>{t("subscriber.plans.choosePlan")}</a>
+                      </Button>
+                    ) : (
+                      <Button variant="outline" disabled className="w-full" data-testid={`button-featured-${f.templateId}`}>
+                        {t("subscriber.plans.featuredComingSoon")}
+                      </Button>
+                    )}
                   </CardContent>
                 </Card>
               ))}

@@ -149,10 +149,7 @@ export async function getGlobalPaygTopUpOptions(
     getPlan: getGlobalPaygPlan,
     getSubscriptions: storage.getUserSubscriptions,
     resolveLine: resolveTopUpTargetLine,
-    assertReady: async (planId) => {
-      assertManualTopUpCarrierReady(planId);
-      await assertOrderUniqIndex();
-    },
+    assertReady: async (planId) => { assertManualTopUpCarrierReady(planId); },
   },
 ): Promise<{ eligible: boolean; reason: string | null; plan: TopUpPlanSummary | null }> {
   if (!userId) throw new TopUpError("Authentication required", 401);
