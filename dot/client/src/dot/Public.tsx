@@ -3,6 +3,7 @@ import {ClerkProvider,useAuth} from '@clerk/react';
 import {useSignIn,useSignUp} from '@clerk/react/legacy';
 import {clerkPubKey,clerkProxyUrl} from '../lib/clerk';
 import {sanitizeReturnTo,stashReturnTo,stashInviteToken} from '../lib/auth-return';
+import {authMessage} from './auth-messages';
 import landing from './index.html?raw';
 import signup from './signup.html?raw';
 import login from './login.html?raw';
@@ -16,11 +17,41 @@ const joining = location.pathname === '/signup' && query.get('mode') !== 'login'
 const target = sanitizeReturnTo(query.get('next') || query.get('returnTo')) || '/home';
 const firstVisit = !joining && !home;
 const content = {__html:home?landing:joining?signup:login};
+type Step={kind:'signup'|'first'|'second'|'reset'|'password';email:string};
+type SignIn=NonNullable<ReturnType<typeof useSignIn>['signIn']>;
+const failure=(e:unknown,fallback:string)=>(e as {errors?:{longMessage?:string}[]}).errors?.[0]?.longMessage||(e instanceof Problem?e.message:fallback);
+class Problem extends Error {}
+/** Email a sign-in code. A forgotten password can be replaced with the same code. */
+async function emailCode(attempt:SignIn,forgot:boolean):Promise<Step['kind']>{
+  const factors=attempt.supportedFirstFactors||[];
+  const reset=forgot&&factors.find(f=>f.strategy==='reset_password_email_code');
+  if(reset&&reset.strategy==='reset_password_email_code'){
+    await attempt.prepareFirstFactor({strategy:'reset_password_email_code',emailAddressId:reset.emailAddressId});return 'reset';
+  }
+  const code=factors.find(f=>f.strategy==='email_code');
+  if(code?.strategy!=='email_code')throw new Problem("We can't email a code to this account. Contact support@dotmobile.app.");
+  await attempt.prepareFirstFactor({strategy:'email_code',emailAddressId:code.emailAddressId});return 'first';
+}
+async function emailSecondCode(attempt:SignIn):Promise<Step['kind']>{
+  const code=attempt.supportedSecondFactors?.find(f=>f.strategy==='email_code');
+  if(code?.strategy!=='email_code')throw new Problem('This account needs a sign-in check we do not support. Contact support@dotmobile.app.');
+  await attempt.prepareSecondFactor({strategy:'email_code',emailAddressId:code.emailAddressId});return 'second';
+}
 function Entry(){
  const {isSignedIn}=useAuth();
  const signin=useSignIn(), register=useSignUp();
  const root=useRef<HTMLDivElement>(null);
- const [verify,setVerify]=useState(false);
+ const [step,setStep]=useState<Step|null>(null);
+ const [note,setNote]=useState('');
+ const [working,setWorking]=useState(false);
+ /** Finish signing in, or ask for whatever Clerk still needs, without leaving this page. */
+ async function advance(attempt:SignIn,email:string){
+   if(attempt.status==='complete'){await signin.setActive!({session:attempt.createdSessionId});return}
+   const kind=attempt.status==='needs_second_factor'||attempt.status==='needs_client_trust'?await emailSecondCode(attempt):
+     attempt.status==='needs_new_password'?'password':attempt.status==='needs_first_factor'?await emailCode(attempt,false):null;
+   if(!kind)throw new Problem('Unable to finish signing in. Please try again.');
+   setNote('');setStep({kind,email});
+ }
  useEffect(()=>{
    if(isSignedIn) location.replace(home?'/home':joining&&!query.has('invite')&&target==='/home'?'/checkout':target);
  },[isSignedIn]);
@@ -50,14 +81,22 @@ function Entry(){
    const invite=query.get('invite'); if(invite)stashInviteToken(invite);
    if(target!='/home')stashReturnTo(target);
    el.querySelectorAll<HTMLAnchorElement>('.signin-link').forEach(a=>{const url=new URL(a.href);if(target!='/home')url.searchParams.set('next',target);if(invite)url.searchParams.set('invite',invite);a.href=url.href});
+   const reason=query.get('error');
+   if(reason){(get('error-message')||get('auth-error')).textContent=authMessage(reason);get('auth-error').style.display='block'}
+   if(invite)void fetch('/api/invites/validate/'+encodeURIComponent(invite),{signal:abort.signal}).then(async response=>{
+     const found=response.ok?await response.json():null, notice=document.createElement('p');
+     notice.className='text-center';notice.setAttribute('role','status');
+     notice.textContent=found?`You're invited to Dot${found.brandName?` (${found.brandName})`:''}. Use the email address that was invited: ${found.emailMasked}.`:
+       response.status>=500?'':'This invitation is no longer valid. Ask a Dot admin for a new one.';
+     el.querySelector('.invite-notice')?.remove();notice.classList.add('invite-notice');form.before(notice);
+   }).catch(()=>undefined);
    let busy=false;
    async function run(action:()=>Promise<void>){
      if(busy)return;
      if(!signin.isLoaded||!register.isLoaded){show('Sign-in is still loading. Please try again.');return}
      busy=true;get('auth-error').style.display='none';
      try {await action()}catch(e){
-       const error=e as {errors?:{longMessage?:string}[]};
-       show(error.errors?.[0]?.longMessage || 'Unable to sign in. Please try again.');
+       show(failure(e,'Unable to sign in. Please try again.'));
      }finally{busy=false}
    }
    listen(form,'submit',e=>{e.preventDefault();void run(async()=>{
@@ -66,19 +105,15 @@ function Entry(){
       if(joining){
         const attempt=await register.signUp.create({emailAddress:email,password});
         if(attempt.status==='complete')await register.setActive({session:attempt.createdSessionId});
-        else {await attempt.prepareEmailAddressVerification({strategy:'email_code'});setVerify(true)}
+        else {await attempt.prepareEmailAddressVerification({strategy:'email_code'});setNote('');setStep({kind:'signup',email})}
       }else{
-        const result=await signin.signIn.create({identifier:email,password});
-        if(result.status==='complete')await signin.setActive({session:result.createdSessionId});
-        else location.assign('/sign-in');
+        await advance(await signin.signIn.create({identifier:email,password}),email);
       }
    })});
    listen(get('send-magic-link-btn'),'click',()=>void run(async()=>{
-     const attempt=await signin.signIn!.create({identifier:value('reset-email').trim()});
-     const email=attempt.supportedFirstFactors?.find(f=>f.strategy==='email_link');
-     if(email?.strategy!=='email_link'){location.assign('/sign-in');return}
-     await attempt.prepareFirstFactor({strategy:'email_link',emailAddressId:email.emailAddressId,redirectUrl:location.origin+'/sign-in/verify'});
-     get('reset-status').textContent='Check your email for a login link.';
+     const email=value('reset-email').trim();
+     const kind=await emailCode(await signin.signIn!.create({identifier:email}),true);
+     setNote('');setStep({kind,email});
    }));
    listen(get('imei'),'input',()=>{(get('checkCompatibilityBtn') as HTMLButtonElement).disabled=!/^\d{15}$/.test(value('imei'))});
    listen(el.querySelector('.dialer-pill'),'click',()=>location.assign('tel:*%2306%23'));
@@ -92,11 +127,43 @@ function Entry(){
    });
    return ()=>abort.abort();
  },[signin.isLoaded,register.isLoaded]);
- return <><div ref={root} hidden={verify} dangerouslySetInnerHTML={content}/>{verify&&<form className="container py-5" onSubmit={async e=>{
-    e.preventDefault();const form=e.currentTarget;
-    try {const attempt=await register.signUp!.attemptEmailAddressVerification({code:String(new FormData(form).get('code'))});
-    if(attempt.status==='complete')await register.setActive!({session:attempt.createdSessionId});else location.assign('/sign-up');
-    }catch{form.querySelector('output')!.textContent='Check your code and try again.'}
- }}><label>Enter the verification code sent to your email<input className="form-control" name="code" autoComplete="one-time-code" required/></label><button className="btn btn-primary">Verify email</button><output/></form>}</>;
+ async function confirm(form:HTMLFormElement){
+   if(!step||working)return;
+   const data=new FormData(form), code=String(data.get('code')||'').trim(), password=String(data.get('password')||'');
+   setWorking(true);setNote('');
+   try{
+     if(step.kind==='signup'){
+       const attempt=await register.signUp!.attemptEmailAddressVerification({code});
+       if(attempt.status!=='complete')throw new Problem('Unable to finish signing up. Contact support@dotmobile.app.');
+       await register.setActive!({session:attempt.createdSessionId});return;
+     }
+     const attempt=signin.signIn!;
+     await advance(step.kind==='second'?await attempt.attemptSecondFactor({strategy:'email_code',code}):
+       step.kind==='password'?await attempt.resetPassword({password}):
+       step.kind==='reset'?await attempt.attemptFirstFactor({strategy:'reset_password_email_code',code,password}):
+       await attempt.attemptFirstFactor({strategy:'email_code',code}),step.email);
+   }catch(e){setNote(failure(e,'Check your code and try again.'))}finally{setWorking(false)}
+ }
+ async function resend(){
+   if(!step||working)return;
+   setWorking(true);setNote('');
+   try{
+     if(step.kind==='signup')await register.signUp!.prepareEmailAddressVerification({strategy:'email_code'});
+     else if(step.kind==='second')await emailSecondCode(signin.signIn!);
+     else await emailCode(signin.signIn!,step.kind==='reset');
+     setNote('We sent a new code.');
+   }catch(e){setNote(failure(e,'Unable to send a new code. Please try again.'))}finally{setWorking(false)}
+ }
+ return <><div ref={root} hidden={!!step} dangerouslySetInnerHTML={content}/>{step&&<div className="container-fluid d-flex align-items-center justify-content-center min-vh-100"><div className="col-md-6 col-lg-5">
+   <form key={step.kind} id="verify-form" className="card signup-card" style={{background:'rgba(255,255,255,.15)',border:'1px solid rgba(255,255,255,.2)'}} onSubmit={e=>{e.preventDefault();void confirm(e.currentTarget)}}><div className="card-body">
+     <h2 className="text-center mb-4">{step.kind==='password'?'Choose a new password':'Check your email'}</h2>
+     {step.kind!=='password'&&<><p>Enter the code we sent to {step.email}.</p>
+       <div className="mb-3"><label className="form-label" htmlFor="code">Code</label><input id="code" className="form-control" name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus required/></div></>}
+     {(step.kind==='reset'||step.kind==='password')&&<div className="mb-3"><label className="form-label" htmlFor="new-password">New password</label><input id="new-password" className="form-control" type="password" name="password" autoComplete="new-password" required/></div>}
+     <p role="status">{note}</p>
+     <div className="d-grid d-flex justify-content-center"><button className="btn btn-primary btn-lg" disabled={working}>{step.kind==='signup'?'Verify email':step.kind==='reset'||step.kind==='password'?'Save and log in':'Log In'}</button></div>
+     <div className="mt-4 text-center">{step.kind!=='password'&&<button type="button" className="btn btn-link signin-link" disabled={working} onClick={()=>void resend()}>Send a new code</button>}
+       <button type="button" className="btn btn-link signin-link" disabled={working} onClick={()=>setStep(null)}>Back</button></div>
+   </div></form></div></div>}</>;
 }
-export default function Public(){return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} signInUrl="/sign-in" signUpUrl="/sign-up"><Entry/></ClerkProvider>}
+export default function Public(){return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} signInUrl="/login" signUpUrl="/signup"><Entry/></ClerkProvider>}

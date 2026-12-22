@@ -33,9 +33,6 @@ if (!clerkPubKey) {
   throw new Error("Missing VITE_CLERK_PUBLISHABLE_KEY in .env file");
 }
 
-export const SIGN_IN_PATH = `${basePath}/sign-in`;
-export const SIGN_UP_PATH = `${basePath}/sign-up`;
-
 // Site palette (client/src/index.css) expressed as Clerk appearance variables.
 // Tailwind 3 project: themes are imported objects, no cssLayerName, and the
 // `elements` block uses inline style objects so no layer ordering is needed.

@@ -6,7 +6,7 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { clerkPubKey, clerkProxyUrl, basePath, stripBase, buildClerkAppearance, buildClerkLocalization } from "@/lib/clerk";
 import { AuthBridge, isPublicEntry } from "@/components/AuthBridge";
-import { consumeStashedReturnTo } from "@/lib/auth-return";
+import { isAuthPath, consumeStashedReturnTo } from "@/lib/auth-return";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
@@ -27,7 +27,6 @@ import { ThemeProvider, useTheme } from "@/components/ThemeProvider";
 import { LanguageProvider, useLanguage } from "@/components/LanguageProvider";
 import NotFound from "@/pages/not-found";
 
-import { SignInPage, SignUpPage } from "@/pages/sign-in";
 
 import Home from "@/pages/home";
 import CreatePlan from "@/pages/create-plan";
@@ -164,7 +163,7 @@ import { BrandWorkspaceGate } from "@/components/BrandWorkspaceGate";
 function DotEntry(){
   useEffect(()=>{
     const {pathname,search,hash}=window.location;
-    window.location.replace((['/login','/signup'].includes(pathname)?pathname:'/')+search+hash);
+    window.location.replace((isAuthPath(pathname)?pathname.replace(/\/$/,''):'/')+search+hash);
   },[]);
   return null;
 }
@@ -187,14 +186,11 @@ function Router() {
   return (
     <Switch>
       <Route path="/checkout"><ProtectedRoute><DotCheckout /></ProtectedRoute></Route>
-      {/* Legacy alias: forwards to /sign-in with the same query string. */}
+      {/* Dot's own form (dot/Public.tsx) is the only sign-in. Older addresses open it too. */}
       <Route path="/login" component={DotEntry} />
       <Route path="/signup" component={DotEntry} />
-      {/* REQUIRED — copy "/sign-in/*?" and "/sign-up/*?" verbatim. The /*? optional
-          wildcard is the only wouter syntax that matches both the bare URL and Clerk's
-          OAuth sub-paths. Not /sign-in, not /sign-in/*, not /sign-in/:rest*. */}
-      <Route path="/sign-in/*?" component={SignInPage} />
-      <Route path="/sign-up/*?" component={SignUpPage} />
+      <Route path="/sign-in/*?" component={DotEntry} />
+      <Route path="/sign-up/*?" component={DotEntry} />
       {/* Task #671: public referral landing page (no auth) */}
       <Route path="/r/:code" component={ReferralPage} />
       <Route path="/website/*?" component={DotEntry} />
@@ -981,8 +977,8 @@ function ClerkProviderWithRoutes() {
       publishableKey={clerkPubKey}
       proxyUrl={clerkProxyUrl}
       appearance={buildClerkAppearance(resolvedTheme)}
-      signInUrl={`${basePath}/sign-in`}
-      signUpUrl={`${basePath}/sign-up`}
+      signInUrl={`${basePath}/login`}
+      signUpUrl={`${basePath}/signup`}
       signInFallbackRedirectUrl={`${basePath}/`}
       signUpFallbackRedirectUrl={`${basePath}/`}
       afterSignOutUrl={basePath || "/"}

@@ -1,33 +1,81 @@
-# Dot web application
+# Dot
 
-Run `cd dot && npm ci --ignore-scripts && npm run dev` with Node 20, PostgreSQL 16 tools and the managed Clerk development environment. The app listens on port 5000. Run `npm run check` and `npm run build` from dot; run `python scripts/pii_audit.py` from the repository root. Preview uses a local, socket-only PostgreSQL cluster, never the Flask database. Do not run standalone imported maintenance or seed scripts against live systems.
+Dot sells a mobile eSIM online for US$1. Customers sign up with their email, pay with Stripe, and get a private link to install the eSIM. They can then buy data and manage their lines on the website or through ChatGPT.
 
-## Migration review — not a production release
+Live site: [gorse.dotmobile.app](https://gorse.dotmobile.app)
 
-- The local archive tags `archive/gorse-origin-20261221` and `archive/gorse-local-20261221` preserve the two prior tips. Inspect `git diff --stat archive/gorse-local-20261221 HEAD` after committing. Before merging, verify both tags in protected remote storage, review intervening history and CI, and use a normal PR into main. Never force-push. Android, contracts and pre-migration docs are historical only.
-- Keep Gorse databases, Firebase, storage and notification registrations separate. Confirm backup retention, restricted access and a successful isolated restore with aggregate checks before cutover. No migration or email-based claims. Any later use of archived data requires a separate approved process.
-- Create a separate empty `dot_production` database with its own role. Review schema against `dot/shared/schema.ts` and `dot/preview-session.sql`, generate and apply a reviewed baseline offline, verify identity and notification tables are empty. Do not replay imported data scripts. Provide separate Dot session, encryption and service configuration via secrets. Only the existing production carrier configuration is shared.
-- Verify production Clerk tenant, domain/TLS, Clerk email-only provider settings, email verification, new signup, logout, recovery, role boundaries and invited account flows. Confirm sandbox pricing without provisioning a line, check payment callbacks and single test notification delivery. Verify optional IMEI, signed-in views, APK compatibility, old links and worker cache upgrades. Review all privacy warnings. Keep outbound jobs paused until one sender and one webhook destination are verified.
-- Require separate approval for merge and traffic. Prefer gorse.dotmobile.app. Record the previous release, DNS and webhook configuration. Monitor authentication, billing, order duplication and delivery failures. On failure stop writes, jobs and callbacks, route to maintenance, preserve new orders and reconcile before resuming. Revert the merge via PR if necessary. Only restore the old service if separately cleared for security; never reconnect compromised credentials or overwrite either database.
+## What it does
 
-## Dot checkout
+| Product | Price | What the customer gets |
+|---|---|---|
+| Dot eSIM | US$1, once | One eSIM profile. No data plan is included. |
+| GLOBAL PAYG | US$20 | 10 GB for 30 days, added to an active Dot line |
 
-Preview uses Replit Stripe sandbox only. Run `bash test-checkout.sh` from `dot/` for isolated order and duplicate fulfillment tests. Test payments must not call any carrier. The checkout issues a single eSIM, not a recurring plan. The operator approved sharing the Data On Tap live Stripe account with Gorse; never connect it to another managed StripeSync app or import archived customer data. The live app cannot run StripeSync migrations: when `stripe-replit-sync` is upgraded, apply its new migrations as the database owner before publishing.
+- **Customer area:** eSIM setup, plans, usage, payments and invitations.
+- **Staff areas:** separate screens for the Owner, admins, agents and partners.
+- **ChatGPT:** customers can buy an eSIM, check an order and resend its email. See [ChatGPT eSIM tools](dot/docs/esim-mcp.md).
 
-Before live checkout, provision `dot/checkout.sql` and the StripeSync migrations on the separate Dot database with a migration role. Verify schema permissions, live Stripe product `esim_beta` and its original US$1 one-time price, pinned in `dot/server/checkout/stripe.ts` (the live Stripe account is shared with Gorse; leave other products and subscriptions alone), HTTPS callbacks and Dot merchant branding. Production uses the dedicated `DOT_CARRIER_KEY`, `DOT_CARRIER_AUTH_TOKEN` and `DOT_CARRIER_BRAND_ID` secrets; the carrier endpoint is pinned to production. The `OXIO_*` secrets belong to Gorse, are for carrier staging, and are never used by Dot. Confirm Canadian line allocation and the merchant with the operator. `DOT_LIVE_CHECKOUT=enabled` is a separate explicit production opt-in. Do not use carrier staging or enable real charges in preview. Reconcile `review` orders against carrier records before any manual action; never blindly retry activation.
+## Run it
 
-## ChatGPT checkout
+You need Node 20, PostgreSQL 16 command-line tools, and Clerk development keys in `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY` and `VITE_CLERK_PUBLISHABLE_KEY`. Checkout also needs the Replit Stripe connection.
 
-`dot/server/checkout/acp.ts` restores Gorse's `/acp` API, `/stripe/webhook-acp/chatgpt_esim_a1b2c3d4e5f6` and `/static/openapi_acp.json`. It sells only the US$1 eSIM. Access keys are kept as SHA-256 hashes in `dot_acp_keys`. After payment it creates an account that the buyer can claim by verifying the same email in Clerk, orders one line and emails the QR code through Resend. Production uses `STRIPE_ACP_WEBHOOK_SECRET`, `RESEND_API_KEY` and `FROM_EMAIL`; general app email stays off.
+```bash
+cd dot
+npm ci --ignore-scripts
+npm run dev
+```
 
-## GLOBAL PAYG checkout
+Open port 5000. The first start creates a private local database in `.dot-dev/`. The preview uses Stripe's sandbox, never contacts the mobile carrier, and saves eSIM emails to `.dot-dev/mail` instead of sending them.
 
-`/checkout?plan=global-payg` (`dot/server/checkout/payg.ts`) sells 10 GB for 30 days through the pinned US$20 price of the live Stripe product `global_data_10gb`. It needs an active line. Payment creates one subscription, order and payment record; the carrier plan is then added once, and an uncertain carrier result goes to `review` in `dot_payg_orders`. Apply `dot/checkout.sql` and `dot/payg-plan.sql` as the database owner. The plan row stays `inactive` so the older free activation paths cannot use it.
+## Check your changes
 
-## ChatGPT eSIM tools
+Run these from `dot/`, except the last one:
 
-`https://gorse.dotmobile.app/mcp/esim` lets signed-in customers buy the US$1 eSIM, check an order and resend its email. See `dot/docs/esim-mcp.md` for connection settings and schemas. Issued eSIMs are delivered by a private single-use link (`dot/server/checkout/access.ts`). Apply `dot/checkout.sql` as the database owner before publishing.
+| Command | Checks |
+|---|---|
+| `npm run check` | Types |
+| `npm run build` | Production build |
+| `npm test` | Automated tests. Many need a separate test database. |
+| `bash test-checkout.sh` | Payments, one eSIM per payment, private links and refunds, in a throwaway database |
+| `bash test-owner-lock.sh` | The single Owner rule. Start the preview first. |
+| `python scripts/pii_audit.py` | Secrets and personal details. Run from the main folder. |
 
-## Single Owner
+GitHub runs the privacy check, types and build on every pull request.
 
-Before opening a new Dot database to signups, run `owner-lock.sql` once as the migration operator via psql with `owner_email` supplied privately. Use only the operator-approved address. The non-expiring reservation is consumed by verified Clerk signup. Never copy a preview identity to production. The application role must not own the tables or have DDL/TRUNCATE rights. Ownership is intentionally not transferable in the app. Recovery requires separate operator authorization. Run `bash test-owner-lock.sh` against a running preview to exercise the lock using only its schema in a disposable database.
+## Where things are
+
+```text
+dot/
+  client/            React website
+    src/dot/         Dot's home, sign-up, login and ChatGPT approval pages
+  server/            Express server
+    checkout/        Stripe payments, eSIM delivery and ChatGPT tools
+  shared/            Database schema and code used by both sides
+  migrations/        Database changes
+  tests/             Automated tests
+  docs/              Operations and ChatGPT guides
+  launch.mjs         Starts the server with only the settings Dot may use
+  preview.sh         Starts the local database and preview
+scripts/             Privacy check and post-merge setup
+```
+
+## How an eSIM order works
+
+1. The customer pays on Stripe's page.
+2. Dot confirms the payment with Stripe. Coming back from the payment page is not proof of payment.
+3. Dot orders one eSIM from the carrier. If the carrier's answer is unclear, the order waits for a person to review it and is never sent twice.
+4. Dot emails a private link that works once and expires after 24 hours.
+
+Sign-in uses Clerk with email only, on Dot's own pages.
+
+## Publish
+
+Dot runs on Replit. Publishing runs the privacy check and build, then starts `dot/` with `npm start`. Merging to `main` does not publish the site. Read the [operations guide](dot/docs/operations.md) before you publish, change the database or turn on live payments.
+
+## Earlier version
+
+Dot replaced Gorse, an older Flask, Firebase and Android app. Its code is no longer in `main`, but is kept in Git history and the `archive/gorse-origin-20261221` tag. Its data and accounts are separate and were not moved to Dot.
+
+## License
+
+The code uses the [MIT License](LICENSE). The hosted service has its own [Terms of Service](TERMS_OF_SERVICE.md).

@@ -570,7 +570,7 @@ async function requireLoginEligibleTenant(
 // (see docs/auth-clerk-cutover.md § Enterprise SSO).
 //
 // `returnTo` is re-sanitized so no session mutation can produce an open redirect.
-export const SSO_MIGRATED_REDIRECT = "/sign-in?error=sso_migrated";
+export const SSO_MIGRATED_REDIRECT = "/login?error=sso_migrated";
 
 export async function establishSsoAppSession(
   req: Request,

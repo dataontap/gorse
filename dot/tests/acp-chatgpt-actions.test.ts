@@ -46,7 +46,7 @@ const ACP_INVITATION_SRC = [
   ACP_ROUTES_SRC,
   ROUTES_SRC,
 ].join("\n");
-const LOGIN_SRC = source("client/src/pages/login.tsx");
+const LOGIN_SRC = source("client/src/dot/Public.tsx");
 
 describe("ACP ChatGPT Actions contract", () => {
   it("publishes a dedicated HTTPS, Bearer-authenticated controlled document", () => {
@@ -244,9 +244,8 @@ describe("ACP invitation safety", () => {
     ]) {
       assert.equal(sanitizeReturnTo(unsafe), null);
     }
-    assert.match(LOGIN_SRC, /InviteAcceptForm/);
+    assert.match(LOGIN_SRC, /stashInviteToken/);
     assert.match(LOGIN_SRC, /sanitizeReturnTo/);
-    assert.match(LOGIN_SRC, /window\.location\.href\s*=\s*[^;]*\/me|target\s*\|\|\s*["']\/me["']/);
     assert.match(ROUTES_SRC, /sanitizeReturnTo/);
     const acceptRoute = ROUTES_SRC.slice(
       ROUTES_SRC.indexOf('app.post("/api/invites/accept"'),

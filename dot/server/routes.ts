@@ -7414,7 +7414,7 @@ export async function registerRoutes(
     if (typeof parsed.data.password === "string") {
       return res.status(410).json({
         code: "legacy_login_retired",
-        error: "Password sign-up has moved. Sign in at /sign-in with the invited email to accept this invitation.",
+        error: "Password sign-up has moved. Sign in at /login with the invited email to accept this invitation.",
       });
     }
     const clerk = (req as any).clerkAuth as { userId: string } | null;

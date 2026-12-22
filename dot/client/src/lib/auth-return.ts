@@ -21,6 +21,25 @@ export function sanitizeReturnTo(raw: unknown): string | null {
   return raw;
 }
 
+/** Old sign-in addresses, which Clerk and saved links still use, all open Dot's own form. */
+export function dotAuthUrl(url: URL): string | null {
+  const old = /^\/sign-(in|up)(\/|$)/.exec(url.pathname);
+  if (!old) return null;
+  const params = new URLSearchParams(url.search);
+  const target = params.get("redirect_url");
+  params.delete("redirect_url");
+  if (target && URL.canParse(target)) {
+    const next = new URL(target);
+    if (next.origin === url.origin) {
+      // The approval request is too long for a query value; its page keeps it.
+      if (next.pathname === "/oauth-consent") return next.pathname + next.search;
+      params.set("next", next.pathname + next.search);
+    }
+  }
+  const query = params.toString();
+  return (old[1] === "in" ? "/login" : "/signup") + (query ? `?${query}` : "");
+}
+
 export function isAuthPath(pathname: string): boolean {
   return ["/signup", "/login", "/sign-in", "/sign-up"].some((p) => pathname === p || pathname.startsWith(`${p}/`) || pathname.startsWith(`${p}?`));
 }

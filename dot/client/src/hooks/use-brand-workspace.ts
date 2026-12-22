@@ -80,7 +80,7 @@ export function neutralizeWorkspace() {
 export function reloadWorkspace(path: string, broadcast = true) {
   neutralizeWorkspace();
   if (broadcast) {
-    try { localStorage.setItem(WORKSPACE_EVENT, `${path === "/sign-in" ? "logout:" : ""}${Date.now()}-${Math.random()}`); } catch { /* storage can be disabled */ }
+    try { localStorage.setItem(WORKSPACE_EVENT, `${path === "/login" ? "logout:" : ""}${Date.now()}-${Math.random()}`); } catch { /* storage can be disabled */ }
   }
   window.location.replace(path);
 }
@@ -92,7 +92,7 @@ export function broadcastWorkspaceLogout() {
 export function useWorkspaceTabSync() {
   useEffect(() => {
     const listener = (event: StorageEvent) => {
-      if (event.key === WORKSPACE_EVENT) reloadWorkspace(event.newValue?.startsWith("logout:") ? "/sign-in" : "/brand-workspace", false);
+      if (event.key === WORKSPACE_EVENT) reloadWorkspace(event.newValue?.startsWith("logout:") ? "/login" : "/brand-workspace", false);
     };
     window.addEventListener("storage", listener);
     return () => window.removeEventListener("storage", listener);

@@ -30,7 +30,7 @@ export function registerAuthRoutes(app: Express) {
         const returnTo = sanitizeReturnTo(req.query.returnTo);
         return res.redirect(
           302,
-          `/sign-in?error=legacy_login_retired${returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : ""}`,
+          `/login?error=legacy_login_retired${returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : ""}`,
         );
       }
       return res.status(410).json({

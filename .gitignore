@@ -238,3 +238,6 @@ dot/uploads/
 !dot/preview-session.sql
 !dot/checkout.sql
 !dot/owner-lock.sql
+# Needed by Dot, despite the broad rules above
+!dot/payg-plan.sql
+!dot/client/public/firebase-messaging-sw.js
