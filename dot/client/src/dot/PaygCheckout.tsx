@@ -59,7 +59,6 @@ export default function PaygCheckout(){
       <div className="flex flex-wrap justify-between gap-2 border-y border-white/20 py-4"><span>10 GB, valid for 30 days</span><strong>US$20.00</strong></div>
       {['ready','cancel'].includes(state)&&<div className="space-y-3 leading-7">
         <p>One-time payment. Data only, for use in the USA, Canada, Mexico, Australia and the UAE.</p>
-        <p>When roaming, you get 1 GB a day at full speed, then up to 512 kbps until the next day.</p>
         <p className="text-sm text-white/70">If you still have GLOBAL PAYG data, buying again may replace what’s left.</p>
       </div>}
       {messages[state]&&<p role="status" className="leading-7">{(waiting||state==='opening')&&<LoaderCircle className="mr-2 inline animate-spin" size={18}/>}{messages[state]}</p>}
