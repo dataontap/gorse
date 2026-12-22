@@ -5,6 +5,9 @@ import {sessionPool} from '@shared/db';
 import {getStripeSync,getUncachableStripeClient} from '../stripeClient';
 
 export const live=process.env.NODE_ENV==='production';
+// The live Stripe account also holds Gorse's products, including its own
+// USD "esim_beta". Dot sells only its dedicated product there.
+export const productId=live?'dot_no_expiry_esim':'esim_beta';
 export function origin(){
   const host=live?'gorse.dotmobile.app':process.env.REPLIT_DEV_DOMAIN;
   if(!host || !/^[a-z0-9.-]+$/i.test(host))throw Error('Missing checkout origin');
@@ -21,9 +24,11 @@ async function initialize(){
   // Never backfill an existing merchant's customers into the new member store.
   if(live && process.env.DOT_LIVE_CHECKOUT !== 'enabled')throw Error('Live checkout disabled');
   const stripe=await getUncachableStripeClient();
-  const product=await stripe.products.retrieve('esim_beta');
+  const product=await stripe.products.retrieve(productId);
   if(!product.active || product.livemode!==live)throw Error('Product mode mismatch');
-  await runMigrations({databaseUrl:getDatabaseUrl()});
+  // The live application role cannot change the schema. An operator applies these
+  // migrations there (see README), so running them here would always fail.
+  if(!live)await runMigrations({databaseUrl:getDatabaseUrl()});
   const sync=await getStripeSync();
   const url=origin()+'/api/stripe/webhook';
   // The SDK replaces orphaned managed endpoints. Never replace another app's.
@@ -43,17 +48,22 @@ async function initialize(){
 }
 export async function currentPrice():Promise<string>{
   const {rows}=await sessionPool.query(`SELECT p.id FROM stripe.prices p JOIN stripe.products s ON s.id=p.product AND s._account_id=p._account_id
-    WHERE s.id='esim_beta' AND p.id=s.default_price AND p.active AND s.active AND p.livemode=$1 AND s.livemode=$1
-    AND p.currency='cad' AND p.unit_amount=100 AND p.type='one_time'`,[live]);
+    WHERE s.id=$2 AND p.id=s.default_price AND p.active AND s.active AND p.livemode=$1 AND s.livemode=$1
+    AND p.currency='cad' AND p.unit_amount=100 AND p.type='one_time'`,[live,productId]);
   if(rows.length!==1)throw Error('No single active CAD price');
   return rows[0].id;
 }
-export function stripeWebhook(app:Express){
+export function stripeWebhook(app:Express,onPayment:()=>Promise<unknown>){
   app.post('/api/stripe/webhook',express.raw({type:'application/json'}),async(req,res)=>{
     const signature=req.get('stripe-signature');
     if(!signature||!Buffer.isBuffer(req.body))return res.sendStatus(400);
     if(!syncReady)return res.sendStatus(503);
-    try{await (await getStripeSync()).processWebhook(req.body,signature);res.json({received:true})}
-    catch{res.sendStatus(400)}
+    try{await (await getStripeSync()).processWebhook(req.body,signature)}
+    catch{return res.sendStatus(400)}
+    // Activate now, inside the request: an idle autoscale instance may not run the
+    // timer, and the customer may have closed the page. Orders are claimed once, so
+    // a repeated webhook is harmless and the timer remains the fallback.
+    try{await onPayment()}catch{console.warn('[checkout] Activation after payment will be retried')}
+    res.json({received:true});
   });
 }

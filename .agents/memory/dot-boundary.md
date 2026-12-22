@@ -14,6 +14,10 @@ The $1 no-expiry eSIM is priced in Canadian dollars.
 **Why:** The user specified Canadian dollars despite the Stripe sandbox defaulting to USD.
 **How to apply:** Use a one-time CA$1.00 price for this eSIM in both test and live checkout.
 
+Dot shares the Data On Tap live Stripe account with Gorse (user approved).
+**Why:** Same company, little checkout activity.
+**How to apply:** Sell only the dedicated Dot product there; leave Gorse products, webhooks and active subscriptions alone.
+
 “This will be going to production on carrier side not staging.”
 **Why:** Dot uses the production carrier for real eSIMs. A test payment must never issue a real line.
 **How to apply:** Keep Stripe sandbox independent of the carrier. Use verified live payments only. Dot uses its own `DOT_CARRIER_*` secrets: the existing `OXIO_*` secrets turned out to be staging-only, although the user had believed they were production. A carrier 401 means a bad key/token pair; 404 on a dummy customer lookup means sign-in works. This does not authorize importing old users or reconnecting other Gorse services.

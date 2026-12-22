@@ -1,5 +1,5 @@
 import { sessionPool as pool } from '@shared/db';
-import { live } from './stripe';
+import { live, productId } from './stripe';
 import {createEndUser, deriveFirstLastName, getEndUser, getEndUserByEmail, getOxioConfig, resolveOxioBrandId} from '../oxio-client';
 import {provisionOxioLine} from '../oxio-line-provisioning';
 
@@ -15,20 +15,25 @@ export async function acceptPayments(){
       AND s.status='complete' AND s.payment_status='paid' AND s.payment_intent IS NOT NULL
       AND s.currency='cad' AND s.amount_total=100 AND s.amount_subtotal=100
       AND l.price=o.price_id AND l.quantity=1 AND l.amount_total=100 AND l.currency='cad'
-      AND p.product='esim_beta' AND p.currency='cad' AND p.unit_amount=100 AND p.type='one_time'
-      AND NOT EXISTS (SELECT 1 FROM stripe.checkout_session_line_items extra WHERE extra.checkout_session=s.id AND extra.id<>l.id)`,[live]);
+      AND p.product=$2 AND p.currency='cad' AND p.unit_amount=100 AND p.type='one_time'
+      AND NOT EXISTS (SELECT 1 FROM stripe.checkout_session_line_items extra WHERE extra.checkout_session=s.id AND extra.id<>l.id)`,[live,productId]);
 }
 export function carrierReady(){
   const c=getOxioConfig();
   return live && process.env.DOT_LIVE_CHECKOUT==='enabled' && c.configured && c.usingProductionSecrets &&
     c.environment==='production' && c.baseUrl==='https://api.brandvno.com' && Boolean(process.env.OXIO_PROD_BRAND_ID?.trim());
 }
+// Thrown only while nothing has been sent to the carrier, so trying again is safe.
+export class NotStarted extends Error {}
 async function activate(userId:string):Promise<string>{
   if(!carrierReady())throw Error('Carrier unavailable');
   const {rows:[user]}=await pool.query(`SELECT u.email,u.first_name AS "firstName",u.last_name AS "lastName" FROM users u JOIN auth_identities a ON a.user_id=u.id
     WHERE u.id=$1 AND u.enabled AND u.role='user' AND a.revoked_at IS NULL AND lower(a.verified_email)=lower(u.email)
     AND u.oxio_end_user_id IS NULL AND u.oxio_line_id IS NULL`,[userId]);
-  if(!user || await getEndUserByEmail(user.email))throw Error('Identity needs review');
+  if(!user)throw Error('Identity needs review');
+  let known;
+  try{known=await getEndUserByEmail(user.email)}catch{throw new NotStarted('Carrier lookup unavailable')}
+  if(known)throw Error('Identity needs review');
   const {brandId}=await resolveOxioBrandId();
   if(live&&!brandId)throw Error('Brand required');
   const created=await createEndUser({...deriveFirstLastName(user),email:user.email});
@@ -51,7 +56,14 @@ export async function issuePaid(issuer=activate){
    RETURNING id,user_id`,[live]);
   for(const order of rows){
     let line:string|null=null;
-    try{ line=await issuer(order.user_id) }catch{console.warn('[checkout] Paid eSIM requires carrier review')}
+    try{ line=await issuer(order.user_id) }catch(error){
+      if(error instanceof NotStarted){
+        console.warn('[checkout] Carrier unavailable; paid eSIM will be retried');
+        await pool.query(`UPDATE dot_esim_orders SET state='paid',updated_at=now() WHERE id=$1 AND state='activating'`,[order.id]);
+        continue;
+      }
+      console.warn('[checkout] Paid eSIM requires carrier review');
+    }
     await pool.query(`UPDATE dot_esim_orders SET state=$2,line_id=$3,updated_at=now() WHERE id=$1 AND state='activating'`,[order.id,line?'issued':'review',line]);
   }
 }

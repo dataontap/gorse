@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 
 test('fulfillment requires matching confirmed payment and never submits twice',{skip:!process.env.DOT_ISOLATED_CHECKOUT_TEST},async()=>{
   const {sessionPool:pool}=await import('@shared/db');
-  const {acceptPayments,issuePaid}=await import('./fulfill');
+  const {acceptPayments,issuePaid,NotStarted}=await import('./fulfill');
   const {currentPrice}=await import('./stripe');
   const url=new URL(process.env.DOT_DATABASE_URL!);
   assert.match(url.searchParams.get('host')||'',/^\/tmp\/dot-checkout-test\./);
@@ -38,6 +38,7 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
     await Promise.all([issuePaid(fake),issuePaid(fake)]);await acceptPayments();await issuePaid(fake);
     assert.equal(calls,1);assert.equal(await state(),'issued');
     await sql(`update dot_esim_orders set state='paid',line_id=null`);
+    await issuePaid(async()=>{throw new NotStarted()});assert.equal(await state(),'paid','a failed lookup is retried automatically');
     await issuePaid(async()=>{throw Error('timeout')});await acceptPayments();await issuePaid(fake);
     assert.equal(calls,1);assert.equal(await state(),'review');
   }finally{await pool.end()}

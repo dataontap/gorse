@@ -1,5 +1,6 @@
 import {checkoutRoutes} from "./checkout/routes";
 import {stripeWebhook} from "./checkout/stripe";
+import {reconcile} from "./checkout/fulfill";
 import {dotRoutes} from "./dot-routes";
 import express, { type Request, Response, NextFunction } from "express";
 import { createServer } from "http";
@@ -173,7 +174,7 @@ app.get("/api/recovery-status", (_req, res) => {
 //     clients retry instead of misinterpreting a half-initialized response.
 // Once `appReady` flips to true this middleware is a single boolean check.
 app.use(databaseAvailability.middleware);
-stripeWebhook(app);
+stripeWebhook(app,reconcile);
 // Machine protocol authenticates before parsing and never enters session or API logging middleware.
 app.use("/api/walkthrough-recorder", walkthroughRecorderRouter);
 
