@@ -214,8 +214,19 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
       send:async(raw:any)=>{if(failSend)throw Error('offline');seen.set(keccak256(raw),JSON.parse(Buffer.from(raw.slice(2),'hex').toString())[2])}};
     const reward=async(id:string)=>(await sql('select * from dot_rewards where order_key=$1',['payg:'+id])).rows[0];
     await Promise.all([recordRewards(),recordRewards()]);assert.equal(await count('dot_rewards'),2,'earlier orders were not promised a reward');
-    await mintRewards(chain,paidStill);assert.equal(minted.length,0,'waits for a wallet');
-    await sql('insert into dot_wallets values($1,$2)',[user,wallet]);
+    // Every account gets one wallet, and its key can always be opened again.
+    const {createWallets,walletKey,openKey}=await import('./wallets');const {privateKeyToAccount}=await import('viem/accounts');
+    process.env.CREDENTIAL_ENCRYPTION_KEY='w'.repeat(40);
+    await Promise.all([createWallets(),createWallets(),createWallets()]);
+    assert.equal(await count('dot_wallets'),await count('users'));assert.equal(await count('dot_wallet_keys'),await count('users'));
+    const own=(await walletKey(user))!, saved=(await sql('select w.address,k.sealed_key from dot_wallets w join dot_wallet_keys k using(user_id) where user_id=$1',[user])).rows[0];
+    assert.equal(own.address,saved.address);assert.equal(privateKeyToAccount(own.key).address,saved.address);
+    assert.ok(!Buffer.from(saved.sealed_key,'base64').toString('latin1').includes(own.key.slice(2)),'stored encrypted');
+    assert.throws(()=>openKey(saved.sealed_key,wallet),'sealed to its own address');
+    process.env.CREDENTIAL_ENCRYPTION_KEY='x'.repeat(40);assert.throws(()=>openKey(saved.sealed_key,saved.address));process.env.CREDENTIAL_ENCRYPTION_KEY='w'.repeat(40);
+    // A customer's own wallet is kept.
+    await sql('update dot_wallets set address=$2 where user_id=$1',[user,wallet]);await createWallets();
+    assert.equal((await sql('select address from dot_wallets where user_id=$1',[user])).rows[0].address,wallet);
     signFails=true;await mintRewards(chain,paidStill);assert.equal((await reward(first.id)).state,'waiting','waits for lower fees');signFails=false;
     // The send fails after the transaction is saved: the very same one is repeated.
     failSend=true;await mintRewards(chain,paidStill);assert.equal((await reward(first.id)).state,'sent');failSend=false;

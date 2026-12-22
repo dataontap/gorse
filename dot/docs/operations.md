@@ -49,7 +49,10 @@ If something goes wrong, stop new orders and background jobs first. Keep new ord
 
 Every paid order earns 10.33% of its US dollar price in DOTM, at a fixed 1 DOTM per US$1 (`shared/rewards.ts`, `server/checkout/rewards.ts`).
 
-- Customers add their own wallet at `/me/billing`. Rewards wait until they do. Dot never creates wallets or holds customers' keys.
+- Every account gets its own Ethereum wallet automatically (`server/checkout/wallets.ts`), shown at `/me/billing`. Customers can use a different wallet instead.
+- Dot holds the keys of the wallets it creates, encrypted in `dot_wallet_keys`. Customers can see their own key after entering their password again.
+- **Never change or lose `DOT_CREDENTIAL_ENCRYPTION_KEY`, and never delete rows from `dot_wallet_keys`.** Without both, the tokens in those wallets are gone for good. To change the secret, re-encrypt every key first.
+- The preview's wallets use a temporary secret and stop opening after a restart. They only hold test tokens.
 - A reward is sent after the purchase is delivered. A payment refunded before then earns nothing. Tokens already sent cannot be taken back.
 - `dot_rewards` has one row per order. The signed transaction is saved before it is sent, so a retry repeats it and cannot mint twice.
 - A reward in `review` needs a person: look up its `tx_hash` on Etherscan before you change it. Do not use the contract-owner wallet for anything else while rewards are running.

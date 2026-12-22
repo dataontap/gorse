@@ -63,6 +63,11 @@ CREATE TABLE IF NOT EXISTS dot_wallets (
   user_id varchar PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   address text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- The encrypted key of each wallet Dot created. Kept even if the account is deleted, because it is the only way to reach the tokens.
+CREATE TABLE IF NOT EXISTS dot_wallet_keys (
+  address text PRIMARY KEY, user_id varchar UNIQUE REFERENCES users(id) ON DELETE SET NULL,
+  sealed_key text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS dot_rewards (
   order_key text PRIMARY KEY, user_id varchar REFERENCES users(id) ON DELETE SET NULL,
   live boolean NOT NULL, amount_cents integer NOT NULL CHECK(amount_cents>0), session_id text NOT NULL,

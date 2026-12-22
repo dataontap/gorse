@@ -1,13 +1,15 @@
-// DOTM rewards: 10.33% of every paid order, minted to a wallet the customer controls.
+// DOTM rewards: 10.33% of every paid order, minted to the customer's own wallet.
 // The sandbox uses the same contract address on the Sepolia test network.
 import type {Express} from 'express';
 import {rateLimit} from 'express-rate-limit';
+import {clerkClient} from '@clerk/express';
 import {createPublicClient,encodeFunctionData,getAddress,http,isAddress,keccak256,parseAbi,parseGwei,TransactionReceiptNotFoundError,type Hex} from 'viem';
 import {privateKeyToAccount} from 'viem/accounts';
 import {sessionPool as pool} from '@shared/db';
 import {DOTM_TOKEN,rewardAmount,rewardUnits} from '@shared/rewards';
 import {paymentReversed} from './access';
 import {live} from './stripe';
+import {createWallets,walletKey} from './wallets';
 
 // Orders paid before rewards existed were not promised any.
 const since='2026-12-22T21:40:00Z';
@@ -64,6 +66,7 @@ const mark=(key:string,state:string,problem:string|null=null)=>
 
 /** Follow the reward being sent, or send the next one. One at a time keeps the wallet's transactions in order. */
 export async function mintRewards(chain:Chain|null=ethereum(),reversed=paymentReversed){
+  await createWallets();
   await recordRewards();
   if(!chain)return;
   const lock=await pool.connect();
@@ -121,24 +124,38 @@ export function walletAddress(value:unknown){
   return BigInt(address)<=0xffffn||address===DOTM_TOKEN?null:address;
 }
 export function rewardRoutes(app:Express){
+  // Registered before the request loggers, which record response bodies. Keep it that way.
+  app.post('/api/dot/rewards/key',rateLimit({windowMs:15*60000,limit:5,keyGenerator:req=>(req.user as {id:string}|undefined)?.id??'signed-out',message:{message:'Too many tries. Please wait 15 minutes.'}}));
   app.post('/api/dot/rewards/:action',rateLimit({windowMs:60000,limit:40}),async(req,res)=>{
     res.set('Cache-Control','no-store');
     const user=req.user as {id:string}|undefined, subject=(req as any).clerkAuth?.userId;
     if(!user||!subject)return res.sendStatus(401);
-    if(!['status','wallet'].includes(req.params.action))return res.sendStatus(404);
+    if(!['status','wallet','key'].includes(req.params.action))return res.sendStatus(404);
     try{
       const {rowCount}=await pool.query(`SELECT 1 FROM users u JOIN auth_identities a ON a.user_id=u.id
         WHERE u.id=$1 AND a.subject=$2 AND a.provider='clerk' AND a.revoked_at IS NULL AND u.enabled AND lower(u.email)=lower(a.verified_email)`,[user.id,subject]);
       if(!rowCount)return res.sendStatus(403);
+      if(req.params.action==='key'){
+        const password=req.body?.password;
+        if(typeof password!=='string'||!password||password.length>200)return res.status(400).json({message:'Enter your Dot password.'});
+        try{await clerkClient.users.verifyPassword({userId:subject,password})}
+        catch(error){
+          const status=(error as {status?:number}).status;
+          if(!status||status>=500||status===429)throw error;
+          return res.status(400).json({message:'That password is not correct. You can set a new one with “Forgot password” on the sign-in page.'});
+        }
+        const found=await walletKey(user.id);
+        return found?res.json(found):res.sendStatus(404);
+      }
       if(req.params.action==='wallet'){
         const address=walletAddress(req.body?.address);
         if(!address)return res.status(400).json({message:'Enter a valid Ethereum wallet address. It starts with 0x and has 42 characters.'});
         await pool.query(`INSERT INTO dot_wallets(user_id,address) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET address=excluded.address,updated_at=now()`,[user.id,address]);
       }
       await rewardPass();
-      const [{rows:[wallet]},{rows}]=await Promise.all([pool.query('SELECT address FROM dot_wallets WHERE user_id=$1',[user.id]),
+      const [{rows:[wallet]},{rows}]=await Promise.all([pool.query('SELECT w.address,k.address AS made FROM dot_wallets w LEFT JOIN dot_wallet_keys k USING(user_id) WHERE w.user_id=$1',[user.id]),
         pool.query('SELECT amount_cents,state,tx_hash,created_at,order_key FROM dot_rewards WHERE user_id=$1 AND live=$2 ORDER BY created_at DESC LIMIT 50',[user.id,live])]);
-      return res.json({wallet:wallet?.address??null,test:!live,token:`${explorer}/token/${DOTM_TOKEN}`,rewards:rows.map(row=>({
+      return res.json({wallet:wallet?.address??null,dotWallet:wallet?.made??null,test:!live,token:`${explorer}/token/${DOTM_TOKEN}`,rewards:rows.map(row=>({
         product:row.order_key.startsWith('payg:')?'GLOBAL PAYG':'Dot eSIM',amount:rewardAmount(row.amount_cents),state:row.state,date:row.created_at,
         link:row.tx_hash&&row.state!=='waiting'?`${explorer}/tx/${row.tx_hash}`:null}))});
     }catch(error){console.warn('[rewards] Request failed:',error instanceof Error?error.message:'unknown');return res.sendStatus(503)}

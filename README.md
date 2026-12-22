@@ -13,7 +13,7 @@ Live site: [gorse.dotmobile.app](https://gorse.dotmobile.app)
 
 - **Customer area:** eSIM setup, plans, usage, payments and invitations.
 - **Staff areas:** separate screens for the Owner, admins, agents and partners.
-- **DOTM rewards:** every purchase earns 10.33% of its price in DOTM tokens, sent to the customer's own Ethereum wallet.
+- **DOTM rewards:** every purchase earns 10.33% of its price in DOTM tokens, sent to an Ethereum wallet created for each customer.
 - **ChatGPT:** customers can buy an eSIM, check an order and resend its email. See [ChatGPT eSIM tools](dot/docs/esim-mcp.md).
 
 ## Run it

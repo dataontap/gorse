@@ -69,7 +69,7 @@ export default function PaygCheckout(){
       {state==='noLine'&&<a className={button} href="/me/plans">Open My eSIM</a>}
       {['delayed','error'].includes(state)&&<a className={button} href={page+'&result=success'}>Check order status</a>}
       {state==='review'&&<a className={button} href="/support">Contact support</a>}
-      {['issued','testPaid'].includes(state)&&<p>You earned {rewardAmount(2000)} DOTM tokens. <a className="underline underline-offset-4" href="/me/billing">Add your wallet</a> to receive them.</p>}
+      {['issued','testPaid'].includes(state)&&<p>You earned {rewardAmount(2000)} DOTM tokens. They go to <a className="underline underline-offset-4" href="/me/billing">your Dot wallet</a>.</p>}
       <a className="block text-center underline underline-offset-4" href={['issued','testPaid'].includes(state)?'/me/billing':'/me/plans'}>{['issued','testPaid'].includes(state)?'View payment history':'Back to plans'}</a>
     </section>
   </main>;

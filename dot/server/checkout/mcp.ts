@@ -119,7 +119,7 @@ const orderShape={order_id:z.string(),status:z.enum(['awaiting_payment','prepari
   access_email_sent_at:z.string().nullable(),access_link_expires_at:z.string().nullable(),access_link_used:z.boolean(),test_mode:z.boolean()};
 const orderId=z.string().regex(/^acp_cs_[a-f0-9]{24}$/).describe('The order_id returned by create_checkout');
 export function toolServer(customer:Customer){
-  const server=new McpServer({name:'dot-esim',version:'1.0.0'},{instructions:'Sells one Dot eSIM profile for US$1.00 with no data plan. The customer pays on Stripe, never in chat. Only get_order_status can confirm a payment. Each purchase also earns the number of DOTM tokens in dotm_reward, sent to a wallet the customer adds at gorse.dotmobile.app/me/billing. Activation codes are sent by email and are never shown here.'});
+  const server=new McpServer({name:'dot-esim',version:'1.0.0'},{instructions:'Sells one Dot eSIM profile for US$1.00 with no data plan. The customer pays on Stripe, never in chat. Only get_order_status can confirm a payment. Each purchase also earns the number of DOTM tokens in dotm_reward, sent automatically to the customer\'s Dot wallet, shown at gorse.dotmobile.app/me/billing. Activation codes are sent by email and are never shown here.'});
   const security={securitySchemes:[{type:'oauth2',scopes}]};
   const answer=(data:Record<string,unknown>|null,missing:string)=>data?{structuredContent:data,content:[{type:'text' as const,text:JSON.stringify(data)}]}:{isError:true,content:[{type:'text' as const,text:missing}]};
   const safely=async(run:()=>Promise<ReturnType<typeof answer>>)=>{
