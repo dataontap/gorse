@@ -28,15 +28,15 @@ for (const [name, override] of Object.entries({
   'shared session and encryption secrets': {DOT_SESSION_SECRET: config.DOT_CREDENTIAL_ENCRYPTION_KEY},
 })) test(`reject ${name}`, () => assert.throws(() => validateProductionConfig({...config, ...override})));
 
-const carrier={NODE_ENV:'production',OXIO_ENVIRONMENT:'https://api.brandvno.com/',
-  OXIO_API_KEY:'sample',OXIO_AUTH_TOKEN:'example',OXIO_BRAND_ID:'brand'};
-test('map the existing carrier credentials only in production',()=>{
-  assert.deepEqual(carrierEnvironment(carrier),{OXIO_ENV:'production',OXIO_PROD_KEY:'sample',OXIO_PROD_AUTH_TOKEN:'example',OXIO_PROD_BRAND_ID:'brand'});
-  assert.deepEqual(carrierEnvironment({...carrier,NODE_ENV:'development'}),{});
+const carrier={NODE_ENV:'production',DOT_CARRIER_KEY:'sample',DOT_CARRIER_AUTH_TOKEN:'example',DOT_CARRIER_BRAND_ID:'brand'};
+const gorse={OXIO_ENVIRONMENT:'https://api-staging.brandvno.com',OXIO_API_KEY:'old',OXIO_AUTH_TOKEN:'old',OXIO_BRAND_ID:'old'};
+test('map the dedicated carrier credentials only in production',()=>{
+  assert.deepEqual(carrierEnvironment({...gorse,...carrier}),{OXIO_ENV:'production',OXIO_PROD_KEY:'sample',OXIO_PROD_AUTH_TOKEN:'example',OXIO_PROD_BRAND_ID:'brand'});
+  assert.deepEqual(carrierEnvironment({...gorse,...carrier,NODE_ENV:'development'}),{});
 });
-test('never reuse credentials on staging, redirected hosts or incomplete settings',()=>{
-  for(const override of [{OXIO_ENVIRONMENT:'https://api-staging.brandvno.com'}, {OXIO_ENVIRONMENT:'https://api.brandvno.com.example.com'}, {OXIO_BRAND_ID:''}, {OXIO_AUTH_TOKEN:undefined}]){
-    assert.deepEqual(carrierEnvironment({...carrier,...override}),{OXIO_ENV:'production'});
-    assert.throws(()=>carrierEnvironment({...carrier,...override,DOT_LIVE_CHECKOUT:'enabled'}));
+test('never fall back to Gorse credentials when Dot settings are incomplete',()=>{
+  for(const override of [{DOT_CARRIER_KEY:undefined},{DOT_CARRIER_AUTH_TOKEN:' '},{DOT_CARRIER_BRAND_ID:''}]){
+    assert.deepEqual(carrierEnvironment({...gorse,...carrier,...override}),{OXIO_ENV:'production'});
+    assert.throws(()=>carrierEnvironment({...gorse,...carrier,...override,DOT_LIVE_CHECKOUT:'enabled'}));
   }
 });

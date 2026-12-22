@@ -40,16 +40,15 @@ export function validateProductionConfig(env) {
   }
 }
 
-// The existing merchant's carrier configuration is the only integration shared
-// with Gorse. Never forward credentials to a caller-supplied URL or staging.
+// Dot has its own production carrier credentials. The OXIO_* secrets belong to
+// Gorse and are for carrier staging, so never fall back to them. The endpoint
+// is pinned in oxio-client.ts; no URL is accepted from the environment.
 export function carrierEnvironment(source) {
   if (source.NODE_ENV !== 'production') return {};
-  const target = source.OXIO_ENVIRONMENT?.trim().toLowerCase().replace(/\/+$/, '');
-  const production = ['production', 'prod', 'api.brandvno.com', 'https://api.brandvno.com'].includes(target);
-  const key = source.OXIO_API_KEY?.trim();
-  const token = source.OXIO_AUTH_TOKEN?.trim();
-  const brand = source.OXIO_BRAND_ID?.trim();
-  if (!production || !key || !token || !brand) {
+  const key = source.DOT_CARRIER_KEY?.trim();
+  const token = source.DOT_CARRIER_AUTH_TOKEN?.trim();
+  const brand = source.DOT_CARRIER_BRAND_ID?.trim();
+  if (!key || !token || !brand) {
     if (source.DOT_LIVE_CHECKOUT === 'enabled') throw Error('Live checkout requires a complete Dot production carrier configuration');
     return {OXIO_ENV:'production'};
   }

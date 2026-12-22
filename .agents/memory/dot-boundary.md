@@ -16,7 +16,7 @@ The $1 no-expiry eSIM is priced in Canadian dollars.
 
 “This will be going to production on carrier side not staging.”
 **Why:** Dot uses the production carrier for real eSIMs. A test payment must never issue a real line.
-**How to apply:** Keep Stripe sandbox independent of the carrier. Use verified live payments only. The user specified “Use current OXIO production keys environmentand secrets.” This exception does not authorize importing old users or reconnecting other Gorse services.
+**How to apply:** Keep Stripe sandbox independent of the carrier. Use verified live payments only. Dot uses its own `DOT_CARRIER_*` secrets: the existing `OXIO_*` secrets turned out to be staging-only, although the user had believed they were production. A carrier 401 means a bad key/token pair; 404 on a dummy customer lookup means sign-in works. This does not authorize importing old users or reconnecting other Gorse services.
 
 “I only need one owner now and I want to claim it first and leave it unchangeable.”
 **Why:** The owner wants exclusive control, not first-come-first-served administration.
