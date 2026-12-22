@@ -1,7 +1,7 @@
 import type {Express} from 'express';
 import {rateLimit} from 'express-rate-limit';
 import {sessionPool as pool} from '@shared/db';
-import {currentPrice,ensureStripe,live,origin} from './stripe';
+import {currentPrice,ensureStripe,live,noPlan,origin} from './stripe';
 import {carrierReady,findIdentity,pollOpenOrders,reconcile} from './fulfill';
 import {getStripeSync,getUncachableStripeClient} from '../stripeClient';
 
@@ -37,6 +37,7 @@ export async function startSession(userId:string,email:string){
     mode:'payment',payment_method_types:['card'],customer_email:email,customer_creation:'always',
     line_items:[{price,quantity:1}],adaptive_pricing:{enabled:false},
     client_reference_id:order.id,metadata:{sku:'esim_beta',order_id:order.id},
+    custom_text:{submit:{message:noPlan}},
     success_url:origin()+'/checkout?result=success',cancel_url:origin()+'/checkout?result=cancel',
   },{idempotencyKey:`dot-checkout-${order.id}-${order.attempt}`});
   if(!session.url||session.livemode!==live||session.currency!=='usd'||session.amount_total!==100)throw Error('Checkout mismatch');

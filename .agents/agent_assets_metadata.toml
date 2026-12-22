@@ -6,3 +6,18 @@ id = "z8sb-gNigoRqaz8_m7oax"
 uri = "file://exports/stripe_webhook_activation_deck.pptx"
 type = "slides"
 title = "Stripe Webhook & eSIM Activation — Diagnosis Deck"
+logical_id = "ff632f38-b8ae-4290-86fc-f0137e7ab009"
+
+[[outputs]]
+id = "md8XNC0R7FG1YQcrE4evW"
+uri = "file://dot/docs/esim-mcp.md"
+type = "text"
+title = "Dot eSIM tools for ChatGPT"
+description = "Connection settings, sign-in requirements and the four tool schemas"
+logical_id = "f45be875-ce95-43b5-b27e-5023621e63db"
+content_hash = "sha256:f141b30bdae134a4ca9e92fee3aab1238237448e35d245394bcdf4bb81bee3d2"
+size = 10787
+mtime_ms = 1797973078045
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:1a17dd5a-5a8e-4e99-93a4-e8a95759a35e/f45be875-ce95-43b5-b27e-5023621e63db/9506a4d3-6491-4fe5-98ad-e04d34e8fdae"
+storage_version_token = "1797973343696657"
+content_type = "text/markdown"

@@ -43,3 +43,18 @@ CREATE TABLE IF NOT EXISTS dot_payg_orders (
 );
 -- One purchase at a time per member, so a double click cannot charge twice.
 CREATE UNIQUE INDEX IF NOT EXISTS dot_payg_orders_one_current ON dot_payg_orders(user_id,live) WHERE state<>'issued';
+-- Emailed eSIM links. Only the link's hash is stored; the activation code stays on the line.
+ALTER TABLE dot_acp_orders ADD COLUMN IF NOT EXISTS mcp_subject text,
+  ADD COLUMN IF NOT EXISTS access_version integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS access_hash text UNIQUE,
+  ADD COLUMN IF NOT EXISTS access_expires_at timestamptz, ADD COLUMN IF NOT EXISTS access_used_at timestamptz,
+  ADD COLUMN IF NOT EXISTS revoked_at timestamptz;
+-- One unfinished ChatGPT purchase per member, so a repeated request cannot charge twice.
+CREATE UNIQUE INDEX IF NOT EXISTS dot_acp_orders_one_current ON dot_acp_orders(mcp_subject,live) WHERE mcp_subject IS NOT NULL AND state NOT IN ('issued','canceled');
+-- The temporary default marks website orders from before these emails existed as already handled.
+ALTER TABLE dot_esim_orders ADD COLUMN IF NOT EXISTS emailed_at timestamptz DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS email_attempts integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS email_attempt_at timestamptz,
+  ADD COLUMN IF NOT EXISTS access_version integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS access_hash text UNIQUE,
+  ADD COLUMN IF NOT EXISTS access_expires_at timestamptz, ADD COLUMN IF NOT EXISTS access_used_at timestamptz,
+  ADD COLUMN IF NOT EXISTS revoked_at timestamptz;
+ALTER TABLE dot_esim_orders ALTER COLUMN emailed_at DROP DEFAULT;
+UPDATE dot_esim_orders SET emailed_at=NULL WHERE state='open' AND emailed_at IS NOT NULL;

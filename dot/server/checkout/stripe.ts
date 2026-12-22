@@ -9,6 +9,7 @@ export const live=process.env.NODE_ENV==='production';
 // The live product has more than one active price, so pin the original one.
 export const productId='esim_beta';
 const livePrice='price_1S7Yc6JnTfh0bNQQVeLeprXe';
+export const noPlan='This is an eSIM profile only. No data plan is included.';
 export function origin(){
   const host=live?'gorse.dotmobile.app':process.env.REPLIT_DEV_DOMAIN;
   if(!host || !/^[a-z0-9.-]+$/i.test(host))throw Error('Missing checkout origin');

@@ -1,6 +1,6 @@
 import { sessionPool as pool } from '@shared/db';
 import { live } from './stripe';
-import { sendEsimEmails } from './acp-email';
+import { paymentReversed, sandboxLine, sendAccessEmails } from './access';
 import { acceptPaygPayments, deliverPayg } from './payg';
 import { clerkIssuer } from '../clerk-auth';
 import { getStripeSync } from '../stripeClient';
@@ -34,6 +34,8 @@ export function carrierReady(){
 }
 // Thrown only while nothing has been sent to the carrier, so trying again is safe.
 export class NotStarted extends Error {}
+/** Refunded or disputed before activation, so there is nothing to deliver. */
+export class Reversed extends Error {}
 // Replaceable in tests, so no test can reach the carrier.
 const carrier={
   findByEmail:getEndUserByEmail, get:getEndUser, provision:provisionEndUser, line:provisionOxioLine,
@@ -116,9 +118,12 @@ async function acpBuyer(order:{email:string;first_name:string|null;last_name:str
     return rows;
   }catch(error){await client.query('ROLLBACK');throw error}finally{client.release()}
 }
-export async function issueAcpLine(orderId:string,api:Carrier=carrier):Promise<string>{
-  const {rows:[order]}=await pool.query('SELECT email,first_name,last_name FROM dot_acp_orders WHERE id=$1',[orderId]);
+export async function issueAcpLine(orderId:string,api:Carrier=carrier,reversed=paymentReversed):Promise<string>{
+  const {rows:[order]}=await pool.query('SELECT email,first_name,last_name,session_id FROM dot_acp_orders WHERE id=$1',[orderId]);
   if(!order?.email)throw Error('Order needs review');
+  let refunded;
+  try{refunded=await reversed(order.session_id)}catch{throw new NotStarted('Payment check unavailable')}
+  if(refunded)throw new Reversed('Payment was refunded or disputed');
   let buyers;
   try{buyers=await acpBuyer(order)}catch{throw new NotStarted('Account lookup unavailable')}
   const [buyer]=buyers;
@@ -150,6 +155,10 @@ async function issueOrders(table:'dot_esim_orders'|'dot_acp_orders',issuer:(orde
         await pool.query(`UPDATE ${table} SET state='paid',updated_at=now() WHERE id=$1 AND state='activating'`,[order.id]);
         continue;
       }
+      if(error instanceof Reversed){
+        await pool.query(`UPDATE dot_acp_orders SET state='canceled',revoked_at=now(),updated_at=now() WHERE id=$1 AND state='activating'`,[order.id]);
+        continue;
+      }
       console.warn('[checkout] Paid eSIM requires carrier review:',error instanceof Error?error.message:'unknown');
     }
     await pool.query(`UPDATE ${table} SET state=$2,line_id=$3,updated_at=now() WHERE id=$1 AND state='activating'`,[order.id,line?'issued':'review',line]);
@@ -169,9 +178,10 @@ export async function reconcile(){
   await acceptPayments();
   await acceptAcpPayments();
   await acceptPaygPayments();
+  if(!live){await issueAcpPaid(order=>sandboxLine(order));await sendAccessEmails();return}
   if(!carrierReady())return;
   await issuePaid();
   await issueAcpPaid();
   await deliverPayg();
-  await sendEsimEmails();
+  await sendAccessEmails();
 }

@@ -1,6 +1,8 @@
 import {checkoutRoutes} from "./checkout/routes";
 import {stripeWebhook} from "./checkout/stripe";
 import {acpCheckout} from "./checkout/acp";
+import {accessRoutes} from "./checkout/access";
+import {esimMcp} from "./checkout/mcp";
 import {paygRoutes} from "./checkout/payg";
 import {reconcile} from "./checkout/fulfill";
 import {dotRoutes} from "./dot-routes";
@@ -178,6 +180,8 @@ app.get("/api/recovery-status", (_req, res) => {
 app.use(databaseAvailability.middleware);
 stripeWebhook(app,reconcile);
 acpCheckout(app);
+accessRoutes(app);
+esimMcp(app);
 // Machine protocol authenticates before parsing and never enters session or API logging middleware.
 app.use("/api/walkthrough-recorder", walkthroughRecorderRouter);
 

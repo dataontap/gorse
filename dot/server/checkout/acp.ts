@@ -4,25 +4,25 @@ import express,{Router,type Express,type NextFunction,type Request,type Response
 import {rateLimit} from 'express-rate-limit';
 import {sessionPool as pool} from '@shared/db';
 import {getStripeSync,getUncachableStripeClient} from '../stripeClient';
-import {currentPrice,ensureStripe,live,origin,productId} from './stripe';
+import {currentPrice,ensureStripe,live,noPlan,origin,productId} from './stripe';
 import {carrierReady,findIdentity,reconcile} from './fulfill';
 
 type Order=Record<string,any>;
-const id=(prefix:string,length:number)=>prefix+randomUUID().replace(/-/g,'').slice(0,length);
+export const id=(prefix:string,length:number)=>prefix+randomUUID().replace(/-/g,'').slice(0,length);
 const problem=(res:Response,status:number,code:string,message:string,param?:string)=>
   res.status(status).json({type:status>=500?'processing_error':'invalid_request',code,message,...(param?{param}:{})});
-const load=async(orderId:string):Promise<Order|undefined>=>(await pool.query('SELECT * FROM dot_acp_orders WHERE id=$1 AND live=$2',[orderId,live])).rows[0];
+export const load=async(orderId:string):Promise<Order|undefined>=>(await pool.query('SELECT * FROM dot_acp_orders WHERE id=$1 AND live=$2',[orderId,live])).rows[0];
 const text=(value:unknown,max:number)=>typeof value==='string'&&value.trim()?value.trim().slice(0,max):null;
 const emailPattern=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-async function product(){
+export async function product(){
   const {rows:[row]}=await pool.query('SELECT name,description,metadata FROM stripe.products WHERE id=$1 AND livemode=$2',[productId,live]);
   return {id:productId,name:row?.name||'eSIM Beta Access',description:row?.description||'',price_id:await currentPrice(),unit_amount:100,currency:'usd',
     recurring:false,metadata:row?.metadata||{},fulfillment_type:'digital'};
 }
 
 /** Bring a payment that Stripe already knows about into the order. */
-async function settle(order:Order){
+export async function settle(order:Order){
   if(order.session_id&&order.state==='open'){
     await (await getStripeSync()).syncSingleEntity(order.session_id);
     await reconcile();
@@ -40,7 +40,7 @@ async function close(order:Order){
   }
   return session.status==='expired';
 }
-async function paymentPage(order:Order):Promise<string|null>{
+export async function paymentPage(order:Order):Promise<string|null>{
   const stripe=await getUncachableStripeClient();
   if(order.session_id){
     const existing=await stripe.checkout.sessions.retrieve(order.session_id);
@@ -55,6 +55,7 @@ async function paymentPage(order:Order):Promise<string|null>{
     branding_settings:{icon:{type:'url',url:origin()+'/favicon.png'},display_name:'Dot',background_color:'#222222',button_color:'#509aff'},
     mode:'payment',payment_method_types:['card'],line_items:[{price:order.price_id,quantity:1}],adaptive_pricing:{enabled:false},
     ...(order.email?{customer_email:order.email}:{}),client_reference_id:order.id,
+    custom_text:{submit:{message:noPlan}},
     success_url:`${origin()}/esim/success?session_id={CHECKOUT_SESSION_ID}&acp_session=${order.id}`,
     cancel_url:`${origin()}/?canceled=true&acp_session=${order.id}`,
     metadata:{acp_session_id:order.id,source:'acp_chatgpt',product:productId,firebase_uid:'',user_email:order.email||''},
@@ -106,12 +107,15 @@ function readBuyer(buyer:any,current:Order={}){
   };
 }
 // Settle this before payment, so an email that cannot receive an eSIM is never charged.
+export async function emailBlocked(email:string){
+  if(!live)return false;
+  const {rows:[user]}=await pool.query('SELECT id,enabled,oxio_end_user_id FROM users WHERE lower(email)=$1',[email]);
+  return Boolean(user&&!user.enabled || !user?.oxio_end_user_id&&(await findIdentity(user?.id||'',email)).status==='conflict');
+}
 async function emailProblem(res:Response,email:string|null){
   if(!email)return;
   if(!emailPattern.test(email))return problem(res,400,'invalid','A valid email is required','$.buyer.email');
-  if(!live)return;
-  const {rows:[user]}=await pool.query('SELECT id,enabled,oxio_end_user_id FROM users WHERE lower(email)=$1',[email]);
-  if(user&&!user.enabled || !user?.oxio_end_user_id&&(await findIdentity(user?.id||'',email)).status==='conflict')
+  if(await emailBlocked(email))
     return problem(res,400,'invalid','This email cannot be used for a new eSIM. Please use a different email address.','$.buyer.email');
 }
 

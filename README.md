@@ -24,6 +24,10 @@ Before live checkout, provision `dot/checkout.sql` and the StripeSync migrations
 
 `/checkout?plan=global-payg` (`dot/server/checkout/payg.ts`) sells 10 GB for 30 days through the pinned US$20 price of the live Stripe product `global_data_10gb`. It needs an active line. Payment creates one subscription, order and payment record; the carrier plan is then added once, and an uncertain carrier result goes to `review` in `dot_payg_orders`. Apply `dot/checkout.sql` and `dot/payg-plan.sql` as the database owner. The plan row stays `inactive` so the older free activation paths cannot use it.
 
+## ChatGPT eSIM tools
+
+`https://gorse.dotmobile.app/mcp/esim` lets signed-in customers buy the US$1 eSIM, check an order and resend its email. See `dot/docs/esim-mcp.md` for connection settings and schemas. Issued eSIMs are delivered by a private single-use link (`dot/server/checkout/access.ts`). Apply `dot/checkout.sql` as the database owner before publishing.
+
 ## Single Owner
 
 Before opening a new Dot database to signups, run `owner-lock.sql` once as the migration operator via psql with `owner_email` supplied privately. Use only the operator-approved address. The non-expiring reservation is consumed by verified Clerk signup. Never copy a preview identity to production. The application role must not own the tables or have DDL/TRUNCATE rights. Ownership is intentionally not transferable in the app. Recovery requires separate operator authorization. Run `bash test-owner-lock.sh` against a running preview to exercise the lock using only its schema in a disposable database.

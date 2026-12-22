@@ -79,7 +79,7 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
     assert.equal(lines.length,3);
 
     // ChatGPT: a paid order creates a claimable account, one line and one email.
-    const {sendEsimEmails}=await import('./acp-email');
+    const {sendAccessEmails,sendAccessEmail,redeem,resendAccess}=await import('./access');const paidStill=async()=>false;
     await sql('alter table users alter id set default gen_random_uuid()::text');
     await sql('create table auth_signin_cohort(issuer text,user_id varchar,email_lower text,enrolled_by text not null)');
     await sql('create table oxio_lines(line_id text,iccid text,activation_url text,activation_code text)');
@@ -95,24 +95,59 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
     await sql(`update stripe.checkout_sessions set _raw_data=$1 where id='cs_acp'`,[JSON.stringify({...paid,metadata:{acp_session_id:'acp_cs_1',source:'acp_chatgpt'}})]);
     await Promise.all([acceptAcpPayments(),acceptAcpPayments()]);assert.equal((await acp()).state,'paid');
     const buyerApi={...api,findByEmail:async()=>null,get:async()=>({endUserId:'eu9',brandId:'dot'}),provision:async()=>({endUserId:'eu9',recovered:false})};
-    const before=lines.length;const issue=(id:string)=>issueAcpLine(id,buyerApi);
+    const before=lines.length;const issue=(id:string)=>issueAcpLine(id,buyerApi,paidStill);
     await Promise.all([issueAcpPaid(issue),issueAcpPaid(issue)]);
     let bought=await acp();assert.equal(bought.state,'issued');assert.equal(lines.length,before+1);assert.equal(lines[before].force,false);
     const claim=(await sql('select * from auth_signin_cohort')).rows;
     assert.deepEqual([claim.length,claim[0].user_id,claim[0].email_lower],[1,bought.user_id,'buyer@example.test']);
-    const mail:any[]=[];const send=async(m:any)=>{mail.push(m)};let refreshed=0;
-    await sendEsimEmails(send,async()=>{refreshed++});
+    // The customer gets a private link by email. The code itself is never in the email or the order.
+    await sql('update dot_esim_orders set emailed_at=now()');
+    const mail:any[]=[];const send=async(m:any)=>{mail.push(m)};let refreshed=0;const due=()=>sql('update dot_acp_orders set email_attempt_at=null');
+    await sendAccessEmails(send,async()=>{refreshed++},paidStill);
     assert.equal(mail.length,0,'waits for the activation code');assert.equal(refreshed,1);
     await sql(`insert into oxio_lines values($1,'8900','LPA:1$test$code',null)`,[bought.line_id]);
-    await sql('update dot_acp_orders set email_attempt_at=null');
-    await Promise.all([sendEsimEmails(send),sendEsimEmails(send)]);await sendEsimEmails(send);
-    assert.equal(mail.length,1);assert.equal(mail[0].email,'buyer@example.test');assert.equal(mail[0].lpa,'LPA:1$test$code');
-    // The real email tells the customer which phone settings to use.
-    const {sendEsimEmail}=await import('./acp-email');const realFetch=globalThis.fetch;let sentMail:any;
+    await due();await sendAccessEmails(async m=>{mail.push(m);throw Error('mail down')},undefined,paidStill);
+    await due();await Promise.all([sendAccessEmails(send,undefined,paidStill),sendAccessEmails(send,undefined,paidStill)]);await sendAccessEmails(send,undefined,paidStill);
+    assert.equal(mail.length,2);assert.deepEqual([mail[0].key,mail[0].link],[mail[1].key,mail[1].link],'a retry is the same email, so the provider sends it once');
+    assert.equal(mail[1].email,'buyer@example.test');
+    const token=mail[1].link.split('#')[1];bought=await acp();
+    assert.ok(!JSON.stringify([bought,mail]).includes('LPA:'));assert.ok(!JSON.stringify(bought).includes(token),'only the hash is stored');
+    assert.equal(await redeem('x'.repeat(43),paidStill),null);
+    await assert.rejects(redeem(token,async()=>{throw Error('Stripe down')}));assert.equal((await acp()).access_used_at,null,'a failed check does not use up the link');
+    const opened=await Promise.all([redeem(token,paidStill),redeem(token,paidStill)]);
+    assert.deepEqual(opened.map(o=>o?.code).filter(Boolean),['LPA:1$test$code'],'opens exactly once');
+    // A resend replaces the link.
+    assert.equal(await resendAccess('acp_cs_1'),'recent');
+    await sql(`update dot_acp_orders set emailed_at=now()-interval '5 minutes'`);assert.equal(await resendAccess('acp_cs_1'),'queued');
+    await sendAccessEmails(send,undefined,paidStill);assert.equal(mail.length,3);const renewed=mail[2].link.split('#')[1];
+    assert.notEqual(renewed,token);assert.equal(await redeem(token,paidStill),null);
+    await sql(`update dot_acp_orders set access_expires_at=now()-interval '1 second'`);assert.equal(await redeem(renewed,paidStill),null,'expired');
+    await sql(`update dot_acp_orders set access_expires_at=now()+interval '1 day'`);
+    assert.equal(await redeem(renewed,async()=>true),null,'refunded');assert.equal(await redeem(renewed,paidStill),null);assert.equal(await resendAccess('acp_cs_1'),'unavailable');
+    // The email explains the phone settings and that no data is included.
+    const realFetch=globalThis.fetch;let sentMail:any;
     process.env.DOT_ESIM_EMAIL_KEY='test';process.env.DOT_ESIM_EMAIL_FROM='dot@example.test';process.env.REPLIT_DEV_DOMAIN||='preview.example.test';
     globalThis.fetch=(async(_url:any,init:any)=>{sentMail=JSON.parse(init.body);return new Response('{}')}) as any;
-    try{await sendEsimEmail({orderId:'o',email:'buyer@example.test',iccid:'8900',lpa:'LPA:1$test$code'})}finally{globalThis.fetch=realFetch}
-    for(const body of [sentMail.text,sentMail.html]){assert.match(body,/internet\.oxio\.com/);assert.match(body,/data roaming/i)}
+    try{await sendAccessEmail({key:'k',email:'check@resend.dev',link:'https://example.test/esim/access#t',expiresAt:new Date(),test:false})}finally{globalThis.fetch=realFetch}
+    for(const body of [sentMail.text,sentMail.html]){assert.match(body,/internet\.oxio\.com/);assert.match(body,/data roaming/i);assert.match(body,/No data plan is included/)}
+    // A payment refunded before activation never reaches the carrier.
+    await sql(`update dot_acp_orders set state='paid',line_id=null,revoked_at=null`);const untouched=lines.length;
+    await issueAcpPaid(order=>issueAcpLine(order,buyerApi,async()=>true));
+    assert.equal((await acp()).state,'canceled');assert.equal(lines.length,untouched);
+    await issueAcpPaid(order=>issueAcpLine(order,buyerApi,paidStill));assert.equal(lines.length,untouched);
+    await sql(`update dot_acp_orders set revoked_at=null`);
+    // Website buyers get the same email; orders from before it existed do not.
+    await sql(`update dot_esim_orders set state='issued',live=false,line_id=$1,paid_at=now(),session_id=coalesce(session_id,'cs_web'),emailed_at=now()`,[bought.line_id]);
+    await sendAccessEmails(send,undefined,paidStill);assert.equal(mail.length,3);
+    await sql('update dot_esim_orders set emailed_at=null');await sendAccessEmails(send,undefined,paidStill);assert.equal(mail.length,4);
+    assert.equal((await redeem(mail[3].link.split('#')[1],paidStill))?.code,'LPA:1$test$code');
+    // ChatGPT customers see only their own orders.
+    const {orderStatus,resendEmail}=await import('./mcp');const me={subject:'user_a',email:'buyer@example.test',firstName:null,lastName:null};
+    assert.equal(await orderStatus(me,'acp_cs_1'),null);
+    await sql(`update dot_acp_orders set mcp_subject='user_a',state='issued'`);
+    assert.equal((await orderStatus(me,undefined,paidStill))?.order_id,'acp_cs_1');
+    assert.equal((await orderStatus(me,'acp_cs_1',async()=>true))?.status,'refunded');await sql('update dot_acp_orders set revoked_at=null');
+    assert.equal(await orderStatus({...me,subject:'user_b'},'acp_cs_1'),null);assert.equal(await resendEmail({...me,subject:'user_b'},'acp_cs_1'),null);
     // A second purchase by the same person adds a line to the same account.
     await sql(`update dot_acp_orders set state='paid',line_id=null`);await issueAcpPaid(issue);
     assert.equal(lines[before+1].force,true);assert.equal((await sql(`select 1 from users where email='buyer@example.test'`)).rowCount,1);
