@@ -26,7 +26,7 @@ Object.assign(env, carrierEnvironment(process.env));
 // Invite links, QR codes and email links use Dot's own address, not replit.app.
 if(prod)env.APP_URL='https://gorse.dotmobile.app';
 if(prod && process.env.DOT_LIVE_CHECKOUT==='enabled')env.DOT_LIVE_CHECKOUT='enabled';
-// Only the ChatGPT eSIM delivery email uses these. General app email stays off.
+// Only invitations and the ChatGPT eSIM delivery email use these. General app email stays off.
 if(prod){
   if(process.env.RESEND_API_KEY)env.DOT_ESIM_EMAIL_KEY=process.env.RESEND_API_KEY;
   if(process.env.FROM_EMAIL)env.DOT_ESIM_EMAIL_FROM=process.env.FROM_EMAIL;

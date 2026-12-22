@@ -45,13 +45,13 @@ interface Invite {
   emailDeliveryStatus: "pending" | "sent" | "failed" | "skipped" | null;
   emailLastSentAt: string | null;
   emailLastError: string | null;
-  emailProvider: "smtp" | "sendgrid" | "none" | null;
+  emailProvider: "smtp" | "sendgrid" | "resend" | "none" | null;
   bulkBatchId: string | null;
   createdAt: string;
 }
 
 interface MailerStatus {
-  source: "smtp" | "sendgrid" | "none";
+  source: "smtp" | "sendgrid" | "resend" | "none";
   configured: boolean;
   fromAddress: string | null;
   fromName: string | null;

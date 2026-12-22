@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import nodemailer, { type Transporter } from "nodemailer";
 
-export type MailerConfigSource = "smtp" | "sendgrid" | "none";
+export type MailerConfigSource = "smtp" | "sendgrid" | "resend" | "none";
 
 export interface MailerStatus {
   source: MailerConfigSource;
@@ -208,58 +209,42 @@ export function buildInviteEmail(ctx: InviteEmailContext): {
     ? "soon"
     : expires.toLocaleString("en-US", {
         dateStyle: "long",
-        timeStyle: "short",
       });
   const safeMessage = ctx.message ? escapeHtml(ctx.message) : "";
-  const subject = `${ctx.inviterName} invited you to ${product}`;
+  const subject = `${ctx.inviterName} invited you to ${product}`.replace(/\s+/g, " ");
+  // Ordinary members don't need to be told their role.
+  const joinAs = ctx.role === "user" ? "" : ` as ${escapeHtml(ctx.role)}`;
 
   const text = [
     `Hello,`,
     ``,
-    `${ctx.inviterName} has invited you to join ${product} as a ${ctx.role}.`,
+    `${ctx.inviterName} invited you to join ${product}${joinAs}.`,
     ctx.message ? `\nPersonal message:\n"${ctx.message}"\n` : ``,
-    `Accept your invite:`,
+    `Accept your invitation:`,
     ctx.acceptUrl,
     ``,
-    `This invite expires on ${expiresStr}.`,
+    `This invitation expires on ${expiresStr}.`,
     ``,
-    `Sign in with this email address: ${ctx.to}.`,
+    `Sign up with this email address: ${ctx.to}.`,
     ``,
     `If you weren't expecting this, you can safely ignore this email.`,
     ``,
     `— ${product}`,
   ].join("\n");
 
+  const site = new URL(ctx.acceptUrl).origin;
   const html = `<!doctype html>
-<html><body style="margin:0;background:#f6f7fb;font-family:Figtree,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0b1220;">
-  <div style="max-width:560px;margin:0 auto;padding:32px 16px;">
-    <div style="background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;padding:32px;">
-      <div style="font-size:14px;color:#6b7280;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">${escapeHtml(product)}</div>
-      <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:#0b1220;">You're invited</h1>
-      <p style="font-size:15px;line-height:1.55;margin:0 0 16px;">
-        <strong>${escapeHtml(ctx.inviterName)}</strong> has invited you to join
-        <strong>${escapeHtml(product)}</strong> as
-        <strong>${escapeHtml(ctx.role)}</strong>.
-      </p>
-      ${safeMessage ? `<blockquote style="margin:16px 0;padding:12px 16px;background:#f9fafb;border-left:3px solid #6366f1;border-radius:4px;font-size:14px;color:#374151;">${safeMessage}</blockquote>` : ``}
-      <p style="margin:24px 0;">
-        <a href="${escapeHtml(ctx.acceptUrl)}" style="display:inline-block;background:#6366f1;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;font-size:15px;">Accept invite</a>
-      </p>
-      <p style="font-size:13px;color:#6b7280;margin:0 0 8px;">
-        This invite expires on <strong>${escapeHtml(expiresStr)}</strong>.
-      </p>
-      <p style="font-size:13px;color:#6b7280;margin:0 0 8px;">
-        Sign in with this email address:
-        <strong>${escapeHtml(ctx.to)}</strong>.
-      </p>
-      <p style="font-size:12px;color:#9ca3af;margin:24px 0 0;word-break:break-all;">
-        Or paste this link in your browser:<br/>${escapeHtml(ctx.acceptUrl)}
-      </p>
-    </div>
-    <p style="font-size:12px;color:#9ca3af;text-align:center;margin:16px 0 0;">
-      If you weren't expecting this, you can safely ignore this email.
-    </p>
-  </div>
+<html><body style="margin:0;background:#222;color:#fff;font-family:Arial,sans-serif;">
+  <div style="background:#222;color:#fff;padding:32px;"><div style="max-width:480px;margin:auto;">
+    <img src="${site}/favicon.png" width="56" height="56" alt="${escapeHtml(product)}">
+    <h1 style="color:#fff478;font-size:28px;">You're invited to ${escapeHtml(product)}</h1>
+    <p style="line-height:1.55;"><strong>${escapeHtml(ctx.inviterName)}</strong> invited you to join ${escapeHtml(product)}${joinAs}.</p>
+    ${safeMessage ? `<blockquote style="margin:16px 0;padding:12px 16px;border-left:3px solid #fff478;">${safeMessage}</blockquote>` : ``}
+    <p style="margin:24px 0;"><a href="${escapeHtml(ctx.acceptUrl)}" style="display:inline-block;background:#509aff;color:#fff;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:600;">Accept invitation</a></p>
+    <p style="line-height:1.55;">Sign up with this email address: <strong>${escapeHtml(ctx.to)}</strong>. The invitation expires on ${escapeHtml(expiresStr)}.</p>
+    <p style="font-size:12px;color:#bbb;word-break:break-all;">Or paste this link in your browser:<br>${escapeHtml(ctx.acceptUrl)}</p>
+    <p style="font-size:12px;color:#bbb;">If you weren't expecting this, you can ignore this email.</p>
+  </div></div>
 </body></html>`;
 
   return { subject, html, text };
@@ -276,7 +261,51 @@ function appBaseUrl(): string {
 }
 
 export function buildInviteAcceptUrl(token: string): string {
-  return `${appBaseUrl()}/login?invite=${encodeURIComponent(token)}`;
+  return `${appBaseUrl()}/signup?invite=${encodeURIComponent(token)}`;
+}
+
+/** Invitations have their own sender, so turning them on leaves other app email off. */
+export function getInviteMailerStatus(): MailerStatus {
+  const from = process.env.DOT_ESIM_EMAIL_FROM;
+  if (!process.env.DOT_ESIM_EMAIL_KEY || !from) return getMailerStatus();
+  return {
+    source: "resend",
+    configured: true,
+    fromAddress: from.match(/<([^>]+)>/)?.[1] ?? from,
+    fromName: "Dot",
+    detail: "Resend (invitations only)",
+  };
+}
+
+async function sendInviteWithResend(input: SendEmailInput, inviteUrl: string): Promise<SendResult> {
+  const from = process.env.DOT_ESIM_EMAIL_FROM!;
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      signal: AbortSignal.timeout(15000),
+      headers: {
+        Authorization: `Bearer ${process.env.DOT_ESIM_EMAIL_KEY}`,
+        "Content-Type": "application/json",
+        // Each resend has a new link, so only an exact repeat is ignored.
+        "Idempotency-Key": `dot-invite-${createHash("sha256").update(inviteUrl).digest("hex")}`,
+      },
+      body: JSON.stringify({
+        from: from.includes("<") ? from : `Dot <${from}>`,
+        to: [input.to],
+        subject: input.subject,
+        html: input.html,
+        text: input.text,
+      }),
+    });
+    if (!response.ok) throw new Error(`resend_${response.status}`);
+    const body = (await response.json().catch(() => ({}))) as { id?: string };
+    return { sent: true, source: "resend", messageId: body.id };
+  } catch (error) {
+    // Never log the recipient or the invitation link.
+    const reason = error instanceof Error ? error.message : "resend_failed";
+    console.error("[mailer:invite] send failed:", reason);
+    return { sent: false, source: "resend", error: reason };
+  }
 }
 
 export async function sendInviteEmail(
@@ -285,6 +314,9 @@ export async function sendInviteEmail(
   const { subject, html, text } = buildInviteEmail(ctx);
   // Invitations carry a bearer token. Never use the ordinary dry-run path,
   // which logs recipient and subject when mail is not configured.
+  if (getInviteMailerStatus().source === "resend") {
+    return sendInviteWithResend({ to: ctx.to, subject, html, text }, ctx.acceptUrl);
+  }
   return sendSensitiveEmail({ to: ctx.to, subject, html, text });
 }
 

@@ -103,7 +103,7 @@ import { beginDecision, DecisionRationaleError } from "./middleware/decision-log
 import {
   sendInviteEmail,
   buildInviteAcceptUrl,
-  getMailerStatus,
+  getInviteMailerStatus,
   resetMailerCache,
 } from "./mailer";
 import { eq, desc, and, sql, gte } from "drizzle-orm";
@@ -7703,11 +7703,11 @@ export async function registerRoutes(
   // Mailer status — surfaced in the UI banner so admins know whether real
   // email delivery is wired up or invites will fall back to copy-link mode.
   app.get("/api/admin/mailer-status", requireAdmin, (_req, res) => {
-    res.json(getMailerStatus());
+    res.json(getInviteMailerStatus());
   });
   app.post("/api/admin/mailer-status/refresh", requireAdmin, (_req, res) => {
     resetMailerCache();
-    res.json(getMailerStatus());
+    res.json(getInviteMailerStatus());
   });
 
   function serializeInvite(row: any) {
@@ -7878,7 +7878,7 @@ export async function registerRoutes(
         succeeded: okCount,
         failed: failCount,
         results,
-        mailer: getMailerStatus(),
+        mailer: getInviteMailerStatus(),
       });
     } catch (error: any) {
       console.error("Error creating bulk invites:", error?.message);
