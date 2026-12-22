@@ -1,6 +1,6 @@
 # Operating Dot
 
-Rules for publishing, data, payments and the carrier. Setup is in the main [README](../../README.md).
+Rules for publishing, data, payments and the carrier. Setup is in the main [README](../../README.md). Past changes and known issues are in [Releases](releases.md).
 
 ## Production settings
 
@@ -26,7 +26,9 @@ Stripe keys come from the Replit connection. The `OXIO_*` secrets belong to Gors
 1. Run the checks in the README.
 2. Apply database changes first, as the database owner. The app's own role cannot change tables. For checkout, that is `checkout.sql` and `payg-plan.sql`.
 3. When `stripe-replit-sync` is upgraded, apply its new migrations as the database owner. The live app cannot run them.
-4. After publishing, check sign-up, login, logout and one order. Watch for sign-in, payment, duplicate order and email failures.
+4. Run the security scans: packages, code and personal data. Check each serious result in the code before you dismiss it.
+5. After publishing, check sign-up, login, logout and one order. Watch for sign-in, payment, duplicate order, email and `[rewards]` failures.
+6. Add the release to [Releases](releases.md) and tag the published commit `dot-live-YYYYMMDD`.
 
 If something goes wrong, stop new orders and background jobs first. Keep new orders and compare them with Stripe and carrier records before you resume. Undo code with a new pull request, never a force-push.
 
@@ -49,7 +51,7 @@ If something goes wrong, stop new orders and background jobs first. Keep new ord
 
 Every paid order earns 10.33% of its US dollar price in DOTM, at a fixed 1 DOTM per US$1 (`shared/rewards.ts`, `server/checkout/rewards.ts`).
 
-- Every account gets its own Ethereum wallet automatically (`server/checkout/wallets.ts`), shown at `/me/billing`. Customers can use a different wallet instead.
+- Every account gets its own Ethereum wallet automatically (`server/checkout/wallets.ts`), shown at `/me` and `/me/billing`. Customers can use a different wallet instead.
 - Dot holds the keys of the wallets it creates, encrypted in `dot_wallet_keys`. Customers can see their own key after entering their password again.
 - **Never change or lose `DOT_CREDENTIAL_ENCRYPTION_KEY`, and never delete rows from `dot_wallet_keys`.** Without both, the tokens in those wallets are gone for good. To change the secret, re-encrypt every key first.
 - The preview's wallets use a temporary secret and stop opening after a restart. They only hold test tokens.
