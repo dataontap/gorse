@@ -18,9 +18,9 @@ export async function paygPrice():Promise<string>{
     WHERE s.id=$2 AND ($3::text IS NULL OR p.id=$3) AND p.active AND s.active AND p.livemode=$1 AND s.livemode=$1
       AND p.currency='usd' AND p.unit_amount=2000 AND p.type='one_time'`,[live,product,live?livePrice:null]);
   if(rows.length!==1)throw Error('No single active GLOBAL PAYG price');
-  // The carrier plan holds 1 GB. Never charge while the payment page promises another amount.
+  // The carrier plan holds 10 GB. Never charge while the payment page promises another amount.
   const amounts=`${rows[0].name} ${rows[0].description||''}`.match(/\d+(?:\.\d+)?\s*GB/gi)||[];
-  if(!amounts.length||amounts.some(amount=>parseFloat(amount)!==1))throw Error('Stripe product does not describe 1 GB');
+  if(!amounts.length||amounts.some(amount=>parseFloat(amount)!==10))throw Error('Stripe product does not describe 10 GB');
   return rows[0].id;
 }
 const current=async(userId:string)=>(await pool.query(`SELECT * FROM dot_payg_orders WHERE user_id=$1 AND live=$2 ORDER BY created_at DESC LIMIT 1`,[userId,live])).rows[0];
@@ -84,7 +84,7 @@ export async function acceptPaygPayments(){
           VALUES($1,$2,$3,$4,'plan_purchase','pending','stripe_checkout',$2,'user',$5,$6,'created',$7)`,
           [`PAYG-${id}`,order.user_id,sub.id,PAYG_PLAN,mode,settlement,meta]);
         await client.query(`INSERT INTO payments(user_id,subscription_id,amount,currency,status,payment_mode,settlement_status,payment_method,transaction_id,source,actor_id,actor_role,description,metadata)
-          VALUES($1,$2,'20.00','USD','completed',$3,$4,'Stripe',$5,'stripe_checkout',$1,'user','GLOBAL PAYG 1 GB',$6)`,
+          VALUES($1,$2,'20.00','USD','completed',$3,$4,'Stripe',$5,'stripe_checkout',$1,'user','GLOBAL PAYG 10 GB',$6)`,
           [order.user_id,sub.id,mode,settlement,payment_intent,meta]);
         await client.query('UPDATE dot_payg_orders SET subscription_id=$2 WHERE id=$1',[id,sub.id]);
       }

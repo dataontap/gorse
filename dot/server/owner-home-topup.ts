@@ -244,7 +244,7 @@ export async function prepareOwnerHomeTopUp(
     ready: true,
     args: { targetUserId: target.id },
     confirmationSummary:
-      `Request an additional 1 GB Global PAYG allotment for ${displayName} (${emailMasked}) using a test payment. ` +
+      `Request an additional 10 GB Global PAYG allotment for ${displayName} (${emailMasked}) using a test payment. ` +
       "Mock approval collects no money. This creates a separate 30-day top-up only after carrier delivery is confirmed.",
   };
 }
@@ -285,7 +285,7 @@ export async function executeOwnerHomeTopUp(
     return {
       success: true,
       message:
-        `Carrier delivery confirmed for the additional 1 GB Global PAYG allotment for ${displayName}. ` +
+        `Carrier delivery confirmed for the additional 10 GB Global PAYG allotment for ${displayName}. ` +
         "Payment was simulated; no money was collected. The top-up has its own 30-day validity window.",
       data: {
         target: {

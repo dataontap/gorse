@@ -501,7 +501,7 @@ subscriberRouter.post("/me/payg-offer/accept", async (req, res) => {
   }
 });
 
-// Task #713 — Global PAYG data top-up (+1GB). Deliberately creates ANOTHER
+// Task #713 — Global PAYG data top-up (+10GB). Deliberately creates ANOTHER
 // same-plan subscription (metadata.topUp) and stacks one more user-plan on
 // the caller's line. Eligibility (active PAYG sub + unambiguous line) is
 // enforced in performGlobalPaygTopUp.

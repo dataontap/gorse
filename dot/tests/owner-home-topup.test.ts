@@ -156,7 +156,7 @@ describe("Owner Home top-up target resolution", () => {
     if (result.ready) {
       assert.equal(result.args.targetUserId, subscriberId);
       assert.match(result.confirmationSummary, /Taylor Subscriber/);
-      assert.match(result.confirmationSummary, /additional 1 GB/i);
+      assert.match(result.confirmationSummary, /additional 10 GB/i);
       assert.match(result.confirmationSummary, /test payment/i);
       assert.match(result.confirmationSummary, /collects no money/i);
     }
@@ -203,7 +203,7 @@ describe("Owner Home top-up confirmation and purchase delegation", () => {
     assert.equal(first.success, false);
     assert.equal(first.needsConfirmation, true);
     assert.match(first.data?.summary, /Taylor Subscriber/);
-    assert.match(first.data?.summary, /additional 1 GB/i);
+    assert.match(first.data?.summary, /additional 10 GB/i);
     assert.match(first.data?.summary, /test payment/i);
     assert.equal(performed, null, "purchase must not run before confirmation");
     assert.equal(listPendingConfirmations(firstReq, "global").length, 1);
@@ -216,12 +216,12 @@ describe("Owner Home top-up confirmation and purchase delegation", () => {
         req: secondReq,
         userId: ownerId,
         role: "owner",
-        userMessage: "Yes, confirm the 1 GB top-up with a test payment.",
+        userMessage: "Yes, confirm the 10 GB top-up with a test payment.",
       },
       "home-assistant",
     );
     assert.equal(confirmed.success, true);
-    assert.match(confirmed.message, /additional 1 GB Global PAYG allotment/i);
+    assert.match(confirmed.message, /additional 10 GB Global PAYG allotment/i);
     assert.deepEqual(performed, {
       target: subscriberId,
       actorId: ownerId,

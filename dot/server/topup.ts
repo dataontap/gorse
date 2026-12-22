@@ -1,7 +1,7 @@
 /**
  * Task #713 — Global PAYG data top-up.
  *
- * A top-up = one more Global PAYG allotment (+1GB) for a subscriber who
+ * A top-up = one more Global PAYG allotment (+10GB) for a subscriber who
  * already holds an active line and an active Global PAYG subscription.
  * Each top-up is its own subscription row (metadata.topUp = true) with its
  * own order and independent 30-day validity, and — where the plan has a
@@ -1396,7 +1396,7 @@ async function approveTopUpMockPayment(
       paymentMode: "test", settlementStatus: "simulated",
       simulationReference: reference, transactionId: reference,
       paymentMethod: "mock", source, actorId: actor.userId, actorRole: actor.role,
-      description: "Mock 1 GB top-up approval — no funds charged; carrier delivery is tracked separately",
+      description: "Mock 10 GB top-up approval — no funds charged; carrier delivery is tracked separately",
       metadata: { ...TOPUP_ORDER_PROVENANCE.metadata, topUp: true, approval: "approved" },
     });
   } catch (error) {

@@ -313,8 +313,8 @@ describe("subscriber usage integration contracts", () => {
   });
 
   it("defines and forward-corrects GLOBAL PAYG as data-only", () => {
-    assert.match(seed, /name: "GLOBAL PAYG"[\s\S]*general_data_amount: 1[\s\S]*voice_type: "NoVoice"[\s\S]*voice_minutes: 0[\s\S]*sms_type: "NoSMS"[\s\S]*sms_count: 0/);
-    assert.match(seed, /name: "GLOBAL PAYG"[\s\S]*generalDataAmount: 1[\s\S]*voiceType: "NoVoice"[\s\S]*smsType: "NoSMS"/);
+    assert.match(seed, /name: "GLOBAL PAYG"[\s\S]*general_data_amount: 10[\s\S]*voice_type: "NoVoice"[\s\S]*voice_minutes: 0[\s\S]*sms_type: "NoSMS"[\s\S]*sms_count: 0/);
+    assert.match(seed, /name: "GLOBAL PAYG"[\s\S]*generalDataAmount: 10[\s\S]*voiceType: "NoVoice"[\s\S]*smsType: "NoSMS"/);
     assert.match(PAYG_TEMPLATE_CORRECTION_SQL, /- 'voiceMinutes' - 'smsCount'[\s\S]*'voiceType', 'NoVoice'[\s\S]*'smsType', 'NoSMS'/);
     assert.match(PAYG_TEMPLATE_CORRECTION_SQL, /plan_data::jsonb->>'oxioPlanId' = \$1/);
     assert.doesNotMatch(PAYG_TEMPLATE_CORRECTION_SQL, /UPPER[\s\S]*GLOBAL PAYG/);

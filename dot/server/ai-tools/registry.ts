@@ -754,7 +754,7 @@ const TOOLS: AssistantTool[] = [
   {
     name: "top_up_subscriber_global_payg",
     description:
-      "Owner-only Home action: request one additional 1 GB Global PAYG allotment with a simulated test payment for exactly one subscriber with an eligible active line. No money is collected; carrier delivery still requires positive confirmation. Identify the subscriber by an in-app /admin/users/... profile link, exact email, or exact full name. Never guess or choose among multiple matches; if the target is missing or ambiguous, ask the Owner to provide the profile link or exact email. Requires explicit confirmation naming the subscriber and the 1 GB add-on before submission.",
+      "Owner-only Home action: request one additional 10 GB Global PAYG allotment with a simulated test payment for exactly one subscriber with an eligible active line. No money is collected; carrier delivery still requires positive confirmation. Identify the subscriber by an in-app /admin/users/... profile link, exact email, or exact full name. Never guess or choose among multiple matches; if the target is missing or ambiguous, ask the Owner to provide the profile link or exact email. Requires explicit confirmation naming the subscriber and the 1 GB add-on before submission.",
     requiredRoles: ["owner"],
     allowedSources: ["home-assistant"],
     requiresConfirmation: true,
@@ -3885,7 +3885,7 @@ function summarizeWriteAction(tool: string, args: any): string {
     case "send_sms":
       return `Send an SMS to subscriber ${a.email ?? ""}: "${String(a.body ?? "").slice(0, 60)}".`;
     case "top_up_subscriber_global_payg":
-      return "Request an additional 1 GB Global PAYG allotment for the selected subscriber using a test payment. No money is collected; carrier delivery must be confirmed separately.";
+      return "Request an additional 10 GB Global PAYG allotment for the selected subscriber using a test payment. No money is collected; carrier delivery must be confirmed separately.";
     case "approve_invoice": {
       const role = a.reviewerRole === "rev_assurance" ? "Revenue Assurance" : "Finance";
       const dec = a.decision === "rejected" ? "reject" : "approve";

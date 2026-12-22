@@ -22,7 +22,7 @@ Before live checkout, provision `dot/checkout.sql` and the StripeSync migrations
 
 ## GLOBAL PAYG checkout
 
-`/checkout?plan=global-payg` (`dot/server/checkout/payg.ts`) sells 1 GB for 30 days through the pinned US$20 price of the live Stripe product `global_data_10gb`. It needs an active line. Payment creates one subscription, order and payment record; the carrier plan is then added once, and an uncertain carrier result goes to `review` in `dot_payg_orders`. Apply `dot/checkout.sql` and `dot/payg-plan.sql` as the database owner. The plan row stays `inactive` so the older free activation paths cannot use it.
+`/checkout?plan=global-payg` (`dot/server/checkout/payg.ts`) sells 10 GB for 30 days through the pinned US$20 price of the live Stripe product `global_data_10gb`. It needs an active line. Payment creates one subscription, order and payment record; the carrier plan is then added once, and an uncertain carrier result goes to `review` in `dot_payg_orders`. Apply `dot/checkout.sql` and `dot/payg-plan.sql` as the database owner. The plan row stays `inactive` so the older free activation paths cannot use it.
 
 ## Single Owner
 

@@ -1113,12 +1113,12 @@ function ServicePlansTab({ userId }: { userId: string }) {
             disabled={topUp.isPending}
             onClick={() => (topUpArmed ? topUp.mutate() : setTopUpArmed(true))}
             data-testid="button-admin-top-up"
-            title="Add another Global PAYG allotment (+1GB) with mock payment approval; no money is collected. Requires an active Global PAYG subscription and line."
+            title="Add another Global PAYG allotment (+10GB) with mock payment approval; no money is collected. Requires an active Global PAYG subscription and line."
           >
             {topUp.isPending ? (
               <Loader2 className="h-4 w-4 mr-1 animate-spin" />
             ) : null}
-            {topUpArmed ? "Confirm +1GB (mock payment)" : "Top up +1GB"}
+            {topUpArmed ? "Confirm +10GB (mock payment)" : "Top up +10GB"}
           </Button>
         </div>
         {topUpArmed && <p className="text-xs text-muted-foreground">Test payment only: no money is collected. Carrier delivery is confirmed separately.</p>}

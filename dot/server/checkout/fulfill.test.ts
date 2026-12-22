@@ -113,10 +113,10 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
 
     // GLOBAL PAYG: one payment gives one plan, one order and one payment record.
     const {paygPrice,acceptPaygPayments,deliverPayg}=await import('./payg');
-    await fixture('products',{id:'global_data_10gb',name:'Global Data 10GB',active:true,livemode:false});
+    await fixture('products',{id:'global_data_10gb',name:'GLOBAL PAYG 1 GB',active:true,livemode:false});
     await fixture('prices',{id:'paygprice',product:'global_data_10gb',active:true,livemode:false,unit_amount:2000,currency:'usd',type:'one_time'});
-    await assert.rejects(paygPrice(),/1 GB/,'never sold under the wrong amount');
-    await sql(`update stripe.products set _raw_data=_raw_data||'{"name":"GLOBAL PAYG 1 GB"}' where id='global_data_10gb'`);
+    await assert.rejects(paygPrice(),/10 GB/,'never sold under the wrong amount');
+    await sql(`update stripe.products set _raw_data=_raw_data||'{"name":"GLOBAL PAYG 10 GB"}' where id='global_data_10gb'`);
     assert.equal(await paygPrice(),'paygprice');
     await sql(`alter table oxio_lines add id text default gen_random_uuid()::text,add user_id text,add archived_at timestamptz,add subscription_id int`);
     await sql(`create table user_subscriptions(id serial,user_id text,plan_id text,status text,activated_at timestamp default now(),billing_cycle_start timestamp,billing_cycle_end timestamp,expires_at timestamp,auto_renew boolean,metadata jsonb,updated_at timestamp)`);

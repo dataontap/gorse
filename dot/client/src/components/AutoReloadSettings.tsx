@@ -339,7 +339,7 @@ function AutoReloadEditor({ state, queryKey, refreshing, requestError, liveStatu
             </ul>
           )}
         </section>}
-        <p className="text-xs text-muted-foreground">Manual 1 GB top-ups remain available when auto-reload is off, with explicit confirmation. <Link href="/me/plans" className="underline underline-offset-2" data-testid="link-auto-reload-manual">Manage plans & manual top-ups</Link></p>
+        <p className="text-xs text-muted-foreground">Manual 10 GB top-ups remain available when auto-reload is off, with explicit confirmation. <Link href="/me/plans" className="underline underline-offset-2" data-testid="link-auto-reload-manual">Manage plans & manual top-ups</Link></p>
       </CardContent>
     </Card>
   );
