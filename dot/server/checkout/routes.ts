@@ -2,7 +2,7 @@ import type {Express} from 'express';
 import {rateLimit} from 'express-rate-limit';
 import {sessionPool as pool} from '@shared/db';
 import {currentPrice,ensureStripe,live,origin} from './stripe';
-import {carrierReady,reconcile} from './fulfill';
+import {carrierReady,findIdentity,reconcile} from './fulfill';
 import {getStripeSync,getUncachableStripeClient} from '../stripeClient';
 
 export async function startSession(userId:string,email:string){
@@ -65,6 +65,8 @@ export function checkoutRoutes(app:Express){
         return res.json({state:'confirming'});
       }
       if(member.oxio_end_user_id||member.oxio_line_id)return res.json({state:'existing'});
+      // Settle this before payment, so an unusable email is never charged.
+      if(live&&(await findIdentity(user.id,member.email)).status==='conflict')return res.json({state:'emailConflict'});
       return res.json(await startSession(user.id,member.email));
     }catch{console.warn('[checkout] Could not process request');return res.sendStatus(503)}
   });

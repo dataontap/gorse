@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 
 test('fulfillment requires matching confirmed payment and never submits twice',{skip:!process.env.DOT_ISOLATED_CHECKOUT_TEST},async()=>{
   const {sessionPool:pool}=await import('@shared/db');
-  const {acceptPayments,issuePaid,NotStarted}=await import('./fulfill');
+  const {acceptPayments,issuePaid,issueLine,findIdentity,NotStarted}=await import('./fulfill');
   const {currentPrice}=await import('./stripe');
   const url=new URL(process.env.DOT_DATABASE_URL!);
   assert.match(url.searchParams.get('host')||'',/^\/tmp\/dot-checkout-test\./);
@@ -41,5 +41,36 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
     await issuePaid(async()=>{throw new NotStarted()});assert.equal(await state(),'paid','a failed lookup is retried automatically');
     await issuePaid(async()=>{throw Error('timeout')});await acceptPayments();await issuePaid(fake);
     assert.equal(calls,1);assert.equal(await state(),'review');
+
+    // Emails the carrier already knows are linked and served, not held for review.
+    await sql(`alter table users add email text,add first_name text,add last_name text,add enabled boolean default true,add role text default 'user',
+      add oxio_end_user_id text,add oxio_line_id text,add oxio_sync_status text,add oxio_last_sync_env text,add oxio_last_sync_at timestamptz`);
+    await sql(`create table auth_identities(user_id varchar,verified_email text,revoked_at timestamptz)`);
+    await sql(`update users set email='known@example.test',enabled=true,role='user'`);
+    await sql(`insert into auth_identities values($1,'known@example.test')`,[user]);
+    const customer={endUserId:'eu1',brandId:'dot',email:'Known@example.test'};
+    const lines:any[]=[];let created=0;
+    const api:any={findByEmail:async()=>customer,get:async()=>customer,brand:async()=>'dot',baseUrl:()=>'test',
+      provision:async()=>{created++;return {endUserId:'eu1',recovered:false}},line:async(p:any)=>{lines.push(p);return {ok:true,status:201,body:{lineId:'line'+lines.length}}}};
+    const unbind=()=>sql('update users set oxio_end_user_id=null where id=$1',[user]);
+    await sql(`update dot_esim_orders set state='paid',line_id=null`);
+    await issuePaid(id=>issueLine(id,api));
+    assert.equal(await state(),'issued');assert.equal(created,0);assert.equal(lines.length,1);
+    assert.equal(lines[0].expectedEndUserId,'eu1');assert.equal(lines[0].force,true,'a returning customer may already have a line');
+    await unbind();
+    // The first lookup misses the customer, but creating them reports they exist.
+    let lookups=0;
+    await issueLine(user,{...api,findByEmail:async()=>lookups++?customer:null,provision:async()=>({endUserId:'eu1',recovered:true})});
+    assert.equal(lines[1].force,true);await unbind();
+    await issueLine(user,{...api,findByEmail:async()=>null});
+    assert.equal(created,1);assert.equal(lines[2].force,false,'a new customer gets exactly one line');await unbind();
+    await assert.rejects(issueLine(user,{...api,get:async()=>{throw Error('down')}}),NotStarted);
+    const status=async(override={})=>(await findIdentity(user,'known@example.test',{...api,...override})).status;
+    assert.equal(await status(),'known');
+    assert.equal(await status({get:async()=>({...customer,brandId:'other'})}),'conflict');
+    assert.equal(await status({get:async()=>({...customer,email:'someone@example.test'})}),'conflict');
+    await sql(`insert into users(id,oxio_end_user_id) values('other','eu1')`);
+    assert.equal(await status(),'conflict','another account keeps its own mobile identity');
+    assert.equal(lines.length,3);
   }finally{await pool.end()}
 });

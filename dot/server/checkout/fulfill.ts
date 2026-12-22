@@ -1,6 +1,6 @@
 import { sessionPool as pool } from '@shared/db';
 import { live, productId } from './stripe';
-import {createEndUser, deriveFirstLastName, getEndUser, getEndUserByEmail, getOxioConfig, resolveOxioBrandId} from '../oxio-client';
+import {getEndUser, getEndUserByEmail, getOxioConfig, provisionEndUser, resolveOxioBrandId} from '../oxio-client';
 import {provisionOxioLine} from '../oxio-line-provisioning';
 
 // Only synced Stripe data can move an order across the payment boundary.
@@ -25,27 +25,64 @@ export function carrierReady(){
 }
 // Thrown only while nothing has been sent to the carrier, so trying again is safe.
 export class NotStarted extends Error {}
-async function activate(userId:string):Promise<string>{
-  if(!carrierReady())throw Error('Carrier unavailable');
+// Replaceable in tests, so no test can reach the carrier.
+const carrier={
+  findByEmail:getEndUserByEmail, get:getEndUser, provision:provisionEndUser, line:provisionOxioLine,
+  brand:async()=>(await resolveOxioBrandId()).brandId, baseUrl:()=>getOxioConfig().baseUrl,
+};
+export type Carrier=typeof carrier;
+type Identity={status:'new'}|{status:'known';endUserId:string}|{status:'conflict'};
+/**
+ * Read-only. A carrier customer is reused only for the owner of the same verified
+ * email, under Dot's brand, and never when another Dot account already uses it.
+ */
+export async function findIdentity(userId:string,email:string,api:Carrier=carrier):Promise<Identity>{
+  const found=await api.findByEmail(email);
+  if(!found?.endUserId)return {status:'new'};
+  const [customer,brandId]=await Promise.all([api.get(found.endUserId),api.brand()]);
+  const {rowCount:taken}=await pool.query('SELECT 1 FROM users WHERE oxio_end_user_id=$1 AND id<>$2',[found.endUserId,userId]);
+  if(taken || !brandId || customer.brandId!==brandId || customer.endUserId!==found.endUserId ||
+    customer.email?.toLowerCase()!==email.toLowerCase())return {status:'conflict'};
+  return {status:'known',endUserId:found.endUserId};
+}
+export async function issueLine(userId:string,api:Carrier=carrier):Promise<string>{
   const {rows:[user]}=await pool.query(`SELECT u.email,u.first_name AS "firstName",u.last_name AS "lastName" FROM users u JOIN auth_identities a ON a.user_id=u.id
     WHERE u.id=$1 AND u.enabled AND u.role='user' AND a.revoked_at IS NULL AND lower(a.verified_email)=lower(u.email)
     AND u.oxio_end_user_id IS NULL AND u.oxio_line_id IS NULL`,[userId]);
   if(!user)throw Error('Identity needs review');
-  let known;
-  try{known=await getEndUserByEmail(user.email)}catch{throw new NotStarted('Carrier lookup unavailable')}
-  if(known)throw Error('Identity needs review');
-  const {brandId}=await resolveOxioBrandId();
-  if(live&&!brandId)throw Error('Brand required');
-  const created=await createEndUser({...deriveFirstLastName(user),email:user.email});
-  if(!created.endUserId)throw Error('Missing identity');
-  const verified=await getEndUser(created.endUserId);
-  if(verified.endUserId!==created.endUserId || (brandId && verified.brandId!==brandId))throw Error('Identity mismatch');
+  let identity;
+  try{identity=await findIdentity(userId,user.email,api)}catch{throw new NotStarted('Carrier lookup unavailable')}
+  let known=identity.status==='known';
+  if(identity.status==='new'){
+    const brandId=await api.brand();
+    if(!brandId)throw Error('Brand required');
+    const created=await api.provision(user);
+    if(created.recovered){
+      // The carrier knew this email although the lookup had missed it.
+      identity=await findIdentity(userId,user.email,api);
+      known=true;
+    }else{
+      const verified=await api.get(created.endUserId);
+      if(verified.endUserId!==created.endUserId || verified.brandId!==brandId)throw Error('Identity mismatch');
+      identity={status:'known' as const,endUserId:created.endUserId};
+    }
+  }
+  if(identity.status!=='known')throw Error('Identity needs review');
+  const {endUserId}=identity;
   const bound=await pool.query(`UPDATE users SET oxio_end_user_id=$2,oxio_sync_status='linked',oxio_last_sync_env=$3,oxio_last_sync_at=now()
-    WHERE id=$1 AND oxio_end_user_id IS NULL AND email=$4 AND enabled`,[userId,created.endUserId,getOxioConfig().baseUrl,user.email]);
+    WHERE id=$1 AND oxio_end_user_id IS NULL AND email=$4 AND enabled
+      AND NOT EXISTS (SELECT 1 FROM users other WHERE other.oxio_end_user_id=$2 AND other.id<>$1)`,[userId,endUserId,api.baseUrl(),user.email]);
   if(!bound.rowCount)throw Error('Binding changed');
-  const line=await provisionOxioLine({userId,expectedEndUserId:created.endUserId,countryCode:'CA',force:false,actor:{actorUserId:userId}});
+  // A returning customer may already have a line. They paid for a new eSIM, so
+  // allow one more. Each order is claimed once and the submission fence still
+  // blocks a repeat, so this cannot create two lines for one payment.
+  const line=await api.line({userId,expectedEndUserId:endUserId,countryCode:'CA',force:known,actor:{actorUserId:userId}});
   if(!line.ok || typeof line.body.lineId!=='string')throw Error('Line needs review');
   return line.body.lineId;
+}
+async function activate(userId:string):Promise<string>{
+  if(!carrierReady())throw Error('Carrier unavailable');
+  return issueLine(userId);
 }
 // Persist a claim BEFORE any carrier POST. Unknown outcomes require reconciliation,
 // never a second blind submission (including after a restart).

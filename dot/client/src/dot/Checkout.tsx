@@ -10,6 +10,7 @@ const messages:Record<string,string>={
   activating:'Payment confirmed. We’re setting up your eSIM…',
   issued:'Your eSIM is ready. Open My eSIM to see your installation details.',
   existing:'You already have a mobile account. Check your lines before purchasing.',
+  emailConflict:'This email is already linked to another mobile account. You have not been charged. Please sign up with a different email or contact support.',
   review:'We received your payment. Activation needs a manual check. Please contact support. Do not pay again.',
   delayed:'Payment has not been confirmed yet. Check the status before trying to pay again.',
   error:'We couldn’t reach checkout. Please try again. If you already paid, check your order status.',
@@ -50,7 +51,7 @@ export default function DotCheckout(){
       {state==='cancel'&&<a className={button} href="/checkout">Resume checkout</a>}
       {state==='error'&&<a className={button} href={action==='confirm'?'/checkout?result=success':'/checkout'}>Try again</a>}
       {['delayed','paid'].includes(state)&&<a className={button} href="/checkout?result=success">Check payment status</a>}
-      {state==='review'&&<a className={button} href="/support">Contact support</a>}
+      {['review','emailConflict'].includes(state)&&<a className={button} href="/support">Contact support</a>}
       <a className="block text-center underline underline-offset-4" href={state==='issued'?'/me/plans':'/me'}>{state==='issued'?'Open My eSIM':'Go to my account'}</a>
     </section>
   </main>;
