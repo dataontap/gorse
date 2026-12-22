@@ -1,4 +1,5 @@
 import {sessionPool as pool} from '@shared/db';
+import {esimSetupHtml,esimSetupText} from '@shared/esim-setup';
 import {generateLpaQrDataUrl} from '../oxio-client';
 import {refreshOxioLinesForUser} from '../oxio-line-refresh';
 import {live,origin} from './stripe';
@@ -16,12 +17,13 @@ export async function sendEsimEmail({orderId,email,iccid,lpa}:Delivery){
     // The same key on a retry means the customer never gets the email twice.
     headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json','Idempotency-Key':`dot-esim-${orderId}`},
     body:JSON.stringify({from:/</.test(from)?from:`Dot <${from}>`,to:[email],subject:'Your Dot eSIM is ready',
-      text:`Your Dot eSIM is ready.\n\nActivation code: ${code}\n${iccid?`ICCID: ${iccid}\n`:''}\nOn your phone, open the mobile or cellular settings, choose Add eSIM, then scan the attached QR code or enter the activation code.\n\nTo manage your eSIM, sign up with this email address at ${site}/signup`,
+      text:`Your Dot eSIM is ready.\n\nActivation code: ${code}\n${iccid?`ICCID: ${iccid}\n`:''}\nOn your phone, open the mobile or cellular settings, choose Add eSIM, then scan the attached QR code or enter the activation code.\n\n${esimSetupText()}\n\nTo manage your eSIM, sign up with this email address at ${site}/signup`,
       html:`<div style="background:#222;color:#fff;font-family:Arial,sans-serif;padding:32px"><div style="max-width:480px;margin:auto">
 <img src="${site}/favicon.png" width="56" height="56" alt="Dot"><h1 style="color:#fff478;font-size:28px">Your Dot eSIM is ready</h1>
 <p>Thank you for your purchase through ChatGPT. On your phone, open the mobile or cellular settings, choose <strong>Add eSIM</strong>, then scan this code.</p>
 <p style="background:#fff;padding:16px;text-align:center"><img src="cid:esim-qr-code" width="256" height="256" alt="eSIM QR code"></p>
 <p>Or enter this activation code:<br><code style="word-break:break-all">${escape(code)}</code></p>${iccid?`<p>ICCID: ${escape(iccid)}</p>`:''}
+${esimSetupHtml()}
 <p>To manage your eSIM, <a style="color:#8fb2f2" href="${site}/signup">sign up</a> with this email address.</p></div></div>`,
       attachments:[{filename:'esim-qr-code.png',content:qr.split(',')[1],content_id:'esim-qr-code'}]})});
   if(!response.ok)throw Error(`Email provider returned ${response.status}`);

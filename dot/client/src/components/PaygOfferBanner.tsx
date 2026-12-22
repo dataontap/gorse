@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/components/LanguageProvider";
+import { EsimPhoneSettings } from "@/components/EsimPhoneSettings";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Check, Copy, Globe, Loader2, Phone, Sparkles } from "lucide-react";
 
@@ -147,6 +148,7 @@ export function PaygOfferBanner({ className = "" }: { className?: string }) {
                 <div className="font-mono" data-testid="text-payg-offer-iccid">ICCID: {line.iccid}</div>
               )}
             </div>
+            <EsimPhoneSettings className="w-full max-w-lg" />
           </div>
         </CardContent>
       </Card>

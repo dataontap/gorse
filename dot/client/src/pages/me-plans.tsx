@@ -27,6 +27,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { MetricInfo } from "@/components/metric-info";
 import { PaygOfferBanner } from "@/components/PaygOfferBanner";
+import { EsimPhoneSettings } from "@/components/EsimPhoneSettings";
 import { ManualTopUp } from "@/components/ManualTopUp";
 import { PortalCheckoutButton } from "@/components/PortalCheckoutButton";
 import {
@@ -675,6 +676,7 @@ function EsimDialog({ subscriptionId, open, onOpenChange }: { subscriptionId: nu
                 <li>{t("subscriber.esim.androidStep4")}</li>
               </ol>
             </TabsContent>
+            <EsimPhoneSettings className="mt-4" />
           </Tabs>
         )}
       </DialogContent>
@@ -1063,6 +1065,7 @@ function NewNumberCard() {
                 <div className="font-mono" data-testid="text-new-number-iccid">ICCID: {result.iccid}</div>
               )}
             </div>
+            <EsimPhoneSettings className="w-full" />
           </div>
         ) : (
           <>
@@ -1529,6 +1532,8 @@ export default function MePlans() {
             </CardContent>
           </Card>
         )}
+
+        {hasLine && <EsimPhoneSettings />}
 
         {/* Current subscriptions */}
         <Card data-testid="card-current-subs">

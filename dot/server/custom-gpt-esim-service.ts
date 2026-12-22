@@ -1,3 +1,4 @@
+import { esimSetupHtml, esimSetupText } from "@shared/esim-setup";
 import crypto from "crypto";
 import { db } from "@shared/db";
 import { oxioLines, users } from "@shared/schema";
@@ -77,8 +78,8 @@ function installationEmail(activation: string, qrDataUrl: string | null) {
     : "";
   return {
     subject: "Your Dot eSIM installation details",
-    text: `Your active eSIM installation details were requested.\n\nActivation information:\n${activation}\n\nIf you did not request this email, contact Dot support.`,
-    html: `<h1>Your Dot eSIM installation details</h1><p>Your active eSIM installation details were requested.</p>${qr}<p><strong>Activation information:</strong><br>${safe}</p><p>If you did not request this email, contact Dot support.</p>`,
+    text: `Your active eSIM installation details were requested.\n\nActivation information:\n${activation}\n\n${esimSetupText()}\n\nIf you did not request this email, contact Dot support.`,
+    html: `<h1>Your Dot eSIM installation details</h1><p>Your active eSIM installation details were requested.</p>${qr}<p><strong>Activation information:</strong><br>${safe}</p>${esimSetupHtml()}<p>If you did not request this email, contact Dot support.</p>`,
   };
 }
 

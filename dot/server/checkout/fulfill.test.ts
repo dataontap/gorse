@@ -107,6 +107,12 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
     await sql('update dot_acp_orders set email_attempt_at=null');
     await Promise.all([sendEsimEmails(send),sendEsimEmails(send)]);await sendEsimEmails(send);
     assert.equal(mail.length,1);assert.equal(mail[0].email,'buyer@example.test');assert.equal(mail[0].lpa,'LPA:1$test$code');
+    // The real email tells the customer which phone settings to use.
+    const {sendEsimEmail}=await import('./acp-email');const realFetch=globalThis.fetch;let sentMail:any;
+    process.env.DOT_ESIM_EMAIL_KEY='test';process.env.DOT_ESIM_EMAIL_FROM='dot@example.test';process.env.REPLIT_DEV_DOMAIN||='preview.example.test';
+    globalThis.fetch=(async(_url:any,init:any)=>{sentMail=JSON.parse(init.body);return new Response('{}')}) as any;
+    try{await sendEsimEmail({orderId:'o',email:'buyer@example.test',iccid:'8900',lpa:'LPA:1$test$code'})}finally{globalThis.fetch=realFetch}
+    for(const body of [sentMail.text,sentMail.html]){assert.match(body,/internet\.oxio\.com/);assert.match(body,/data roaming/i)}
     // A second purchase by the same person adds a line to the same account.
     await sql(`update dot_acp_orders set state='paid',line_id=null`);await issueAcpPaid(issue);
     assert.equal(lines[before+1].force,true);assert.equal((await sql(`select 1 from users where email='buyer@example.test'`)).rowCount,1);
