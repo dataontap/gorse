@@ -28,6 +28,7 @@ import { PaygOfferBanner } from "@/components/PaygOfferBanner";
 import { ConnectivityEventTiles } from "@/components/connectivity-event-tiles";
 import { SubscriberPlanBalances } from "@/components/plan-balances";
 import { ManualTopUp } from "@/components/ManualTopUp";
+import { WalletCard } from "@/dot/Rewards";
 import {
   UsageMeters,
   UsageQueryErrorNotice,
@@ -427,6 +428,8 @@ export default function MeHome() {
             )}
           </CardContent>
         </Card>
+
+        <WalletCard />
 
         {/* eSIM & number history summary (Task #368) */}
         <LineActivitySummary />

@@ -1,5 +1,7 @@
 import {useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
+import {Link} from 'wouter';
+import {ArrowRight,Wallet} from 'lucide-react';
 import {Card,CardContent,CardDescription,CardHeader,CardTitle} from '@/components/ui/card';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
@@ -34,6 +36,26 @@ function WalletKey({address}:{address:string}){
         <Button type="submit" size="sm" disabled={busy}>{busy?'Checking…':'Show key'}</Button></form>}
     <Button variant="ghost" size="sm" onClick={close}>Hide</Button>
   </div>;
+}
+
+/** The customer's wallet on their account home page. Billing has the rewards list and wallet settings. */
+export function WalletCard(){
+  const {data}=useQuery({queryKey:key,queryFn:()=>call('status')}), [copied,setCopied]=useState('');
+  if(!data?.wallet)return null;
+  const wallet=data.wallet;
+  const copy=()=>navigator.clipboard.writeText(wallet).then(()=>setCopied('Copied'),()=>setCopied('Select the address to copy it'));
+  return <Card data-testid="card-wallet">
+    <CardHeader><div className="flex items-center justify-between">
+      <div className="flex items-center gap-2"><Wallet className="h-5 w-5 text-muted-foreground"/><CardTitle>My wallet</CardTitle></div>
+      <Button asChild variant="ghost" size="sm"><Link to="/me/billing">Rewards <ArrowRight className="ml-1 h-3.5 w-3.5"/></Link></Button>
+    </div><CardDescription>Your DOTM rewards are sent to this Ethereum wallet.{data.test?' Test network only.':''}</CardDescription></CardHeader>
+    <CardContent className="space-y-3 text-sm">
+      <p className="break-all font-mono" data-testid="text-home-wallet">{wallet}</p>
+      <div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" onClick={copy}>Copy address</Button>
+        <Button asChild variant="outline" size="sm"><a href={`${data.token}?a=${wallet}`} target="_blank" rel="noreferrer">See balance on Etherscan</a></Button>
+        <span role="status" className="text-muted-foreground">{copied}</span></div>
+    </CardContent>
+  </Card>;
 }
 
 /** DOTM earned from purchases, and the wallet it is sent to. */
