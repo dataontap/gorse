@@ -110,7 +110,7 @@ export function SubscriberLayout({ children }: SubscriberLayoutProps) {
           {BrandMark}
         </Link>
         <div className="hidden md:block">
-          {!preview && <NotificationCenter />}
+          {!preview && <NotificationCenter customer />}
         </div>
         <button
           className="md:hidden p-1 text-muted-foreground"
@@ -188,7 +188,7 @@ export function SubscriberLayout({ children }: SubscriberLayoutProps) {
           {BrandMark}
         </Link>
         <div className="flex items-center gap-1">
-          {!preview && <NotificationCenter />}
+          {!preview && <NotificationCenter customer />}
           <Button
             variant="ghost"
             size="icon"

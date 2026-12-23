@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useSearch } from "wouter";
+import { Link, useSearch } from "wouter";
 import { MessageSquarePlus, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { SubscriberLayout } from "@/components/SubscriberLayout";
-import { categoryLabels } from "@/components/NotificationCenter";
+import { categoryLabels } from "@/lib/notification-history";
+import MeNotifications from "./me-notifications";
 import { TicketDetail, refreshNotifications } from "./me-support";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { SupportTicket, Notification } from "@shared/schema";
@@ -107,11 +108,14 @@ function Compose({
 }
 export function CustomerInbox() {
   const search = useSearch();
+  const params = new URLSearchParams(search);
+  if (!params.has("ticket") && !params.has("inbox")) return <MeNotifications />;
   return (
     <SubscriberLayout>
+      <Link className="inline-block mb-4 text-sm underline" href="/me/notifications">Back to all notifications</Link>
       <History
         key={search}
-        initial={Number(new URLSearchParams(search).get("ticket"))}
+        initial={Number(params.get("ticket"))}
       />
     </SubscriberLayout>
   );

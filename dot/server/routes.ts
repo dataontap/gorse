@@ -665,7 +665,7 @@ export async function registerRoutes(
   // when the ephemeral filesystem has been reset. We deliberately do NOT
   // expose the on-disk evidence directory via express.static.
 
-  // ==========================================================================
+  // ------
   // Partner-scoped routes (Task #193 + Task #204).
   //
   // The handlers for the 17 partner-org-scoped endpoints (brands, brand-
@@ -676,7 +676,7 @@ export async function registerRoutes(
   // `tests/partner-org-scope.test.ts`. We construct multer + the
   // path-traversal-safe unlinker here because they need the real
   // `contractsUploadDir` resolved against the live process cwd.
-  // ==========================================================================
+  // ------
   const multerForContracts = (await import("multer")).default;
   const fsForContracts = (await import("fs")).default;
   const pathForContracts = (await import("path")).default;
@@ -893,7 +893,7 @@ export async function registerRoutes(
   // Mount Staff Subscriber Management routes
   app.use("/api/v1/subscribers", staffSubscriberRouter);
 
-  // ==================== Advanced Call Routing ====================
+  // ------ Advanced Call Routing ------
 
   app.post("/api/advanced-call-routing/ping", requireAuth, async (req, res) => {
     function isPrivateIP(ip: string): boolean {
@@ -1033,7 +1033,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== Advanced Message Routing (SMS) ====================
+  // ------ Advanced Message Routing (SMS) ------
 
   app.post("/api/advanced-message-routing/ping", requireAuth, async (req, res) => {
     function isPrivateIP(ip: string): boolean {
@@ -1173,7 +1173,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== Plans Routes ====================
+  // ------ Plans Routes ------
 
   app.get("/api/my-plan", requireAuth, async (req, res) => {
     try {
@@ -2229,7 +2229,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== Templates Routes ====================
+  // ------ Templates Routes ------
 
   app.get("/api/templates", requireAuth, async (req, res) => {
     try {
@@ -2416,7 +2416,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== Real-Time Activity Dashboard ====================
+  // ------ Real-Time Activity Dashboard ------
   // Partner-scoped activity-dashboard handlers were extracted to
   // ./routes-partner so they can be exercised by tests/partner-org-scope.test.ts.
   // See registerPartnerScopedRoutes(app, ...) above.
@@ -2571,7 +2571,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== Restricted Destinations Routes ====================
+  // ------ Restricted Destinations Routes ------
 
   // Get all restricted destinations
   app.get("/api/restricted-destinations", requireAuth, async (req, res) => {
@@ -3290,7 +3290,7 @@ export async function registerRoutes(
     }
   });
 
-  // ============== eSIM MANAGEMENT ROUTES ==============
+  // ------ eSIM MANAGEMENT ROUTES ------
 
   // IMSI Providers
   // Partner helpers (Task #193, extracted in Task #204 → middleware/partner-scope.ts).
@@ -3761,7 +3761,7 @@ export async function registerRoutes(
   // Partner-scoped GET/POST/PUT/DELETE (incl. document upload/delete) were
   // extracted to ./routes-partner; see registerPartnerScopedRoutes above.
 
-  // ==========================================================================
+  // ------
   // Network Slices, APN/DNN Catalog, QoS Profiles & Bindings (Task #184)
   //
   // CATALOG-ONLY: This is metadata only. NO core-network push (no Matrixx /
@@ -3772,7 +3772,7 @@ export async function registerRoutes(
   // brandId=null/omit to read across all brands + catalog-wide rows.
   // Mutations are admin-only; partner read-only access lives on
   // /api/partner/network-slices.
-  // ==========================================================================
+  // ------
   const sliceStorage = await import("./storage");
   const sliceSchemas = await import("@shared/schema");
 
@@ -4042,9 +4042,9 @@ export async function registerRoutes(
     });
   });
 
-  // ==========================================================================
+  // ------
   // Service Profiles (Task #131) — Owner-only mutations, Admin-readable lists.
-  // ==========================================================================
+  // ------
   // Slim, read-only catalog of ACTIVE service profiles for admin/owner staff.
   // Used by the plan wizard and the brand/contract dialogs to render the
   // picker without granting access to the Owner-only admin catalog (full CRUD
@@ -6022,9 +6022,9 @@ export async function registerRoutes(
     }
   });
 
-  // ============================================
+  // ------
   // IMSI Inventory Routes
-  // ============================================
+  // ------
 
   app.get("/api/admin/imsi-inventory", requireAdmin, async (req, res) => {
     try {
@@ -6169,9 +6169,9 @@ export async function registerRoutes(
     }
   });
 
-  // ============================================
+  // ------
   // eSIM Orders Routes
-  // ============================================
+  // ------
 
   app.get("/api/admin/esim-orders", requireAdmin, async (req, res) => {
     try {
@@ -6287,9 +6287,9 @@ export async function registerRoutes(
     }
   });
 
-  // ============================================
+  // ------
   // User Spending / Billing Routes
-  // ============================================
+  // ------
 
   app.get("/api/user/spending", requireAuth, async (req, res) => {
     try {
@@ -6330,9 +6330,9 @@ export async function registerRoutes(
     }
   });
 
-  // ============================================
+  // ------
   // SIM Configuration Import/Export Routes
-  // ============================================
+  // ------
 
   app.get("/api/admin/sim-config-files", requireAdmin, async (req, res) => {
     try {
@@ -6706,10 +6706,18 @@ export async function registerRoutes(
 
   // ===== Notifications =====
 
-  app.get("/api/notifications/history", requireAuth, async (req,res)=>{
-    res.set("Cache-Control","private, no-store");
-    try{const {getAllNotificationsForUser}=await import('./storage');res.json(await getAllNotificationsForUser(req.user!.id))}
-    catch{res.sendStatus(503)}
+  app.get("/api/notifications/history", requireAuth, async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    try {
+      const userId = (req.user as User).id;
+      const history = await storage.getAllNotificationsForUser(userId);
+      // Preserve first-use tips, but never recreate them after dismissal.
+      if (history.length) return res.json(history);
+      await storage.ensureNotificationsForUser(userId);
+      res.json(await storage.getAllNotificationsForUser(userId));
+    } catch {
+      res.status(500).json({ error: "Could not load notification history" });
+    }
   });
   app.get("/api/notifications", requireAuth, async (req, res) => {
     try {
@@ -8263,7 +8271,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== WNOC Routes ====================
+  // ------ WNOC Routes ------
 
   app.get("/api/wnoc/api-health/:hours", requireStaff, async (req, res) => {
     try {
@@ -8873,9 +8881,9 @@ export async function registerRoutes(
     }
   });
 
-  // ============================================================
+  // ------
   // Data Sources CRUD — used by WNOC Data Sources Manager tab
-  // ============================================================
+  // ------
 
   app.get("/api/data-sources", requireAdmin, async (req, res) => {
     try {
@@ -9425,7 +9433,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== Lawful Intercept / CPNI Routes ====================
+  // ------ Lawful Intercept / CPNI Routes ------
 
   const cpniRetentionCategories = [
     { id: "cdr", name: "Call Detail Records", description: "Records of all calls including origin, destination, duration, and timestamps", enabled: true, retentionDays: 730, lastCollected: new Date(Date.now() - 3600000).toISOString(), recordCount: 2847563 },
@@ -9489,7 +9497,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== Product Roadmap Routes ====================
+  // ------ Product Roadmap Routes ------
 
   app.get("/api/admin/roadmap", requireOwner, async (_req, res) => {
     try {
@@ -9903,9 +9911,9 @@ export async function registerRoutes(
     }
   });
 
-  // ==========================================
+  // ------
   // Developer Portal - Documents, API Keys & Test Checklists (DB-backed)
-  // ==========================================
+  // ------
   const { developerApiCredentials, developerTestChecklists: devTestChecklistsTable, developerTestCases: devTestCasesTable } = await import("@shared/schema");
 
   const DEVELOPER_TEST_CASE_SEED = [
@@ -10299,7 +10307,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== Dot Integration Routes ====================
+  // ------ Dot Integration Routes ------
   {
     const { getOxioConfig, testConnection: oxioTestConnection } = await import("./oxio-client");
     const {
@@ -10432,7 +10440,7 @@ export async function registerRoutes(
     });
   }
 
-  // ==================== OTA Push Routes ====================
+  // ------ OTA Push Routes ------
 
   const otaPushCreateSchema = z.object({
     mode: z.enum(["single", "scheduled_batch", "lifecycle"]),
@@ -10552,7 +10560,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== OTA Lifecycle Flow Routes ====================
+  // ------ OTA Lifecycle Flow Routes ------
 
   app.get("/api/admin/ota/flows", requireAdmin, async (_req, res) => {
     try {
@@ -10624,7 +10632,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== Cell Broadcast Routes ====================
+  // ------ Cell Broadcast Routes ------
 
   app.get("/api/admin/cell-broadcast", requireAdmin, async (_req, res) => {
     try {
@@ -10719,7 +10727,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== Campaigns Routes ====================
+  // ------ Campaigns Routes ------
 
   app.get("/api/campaigns", requireAuth, async (_req, res) => {
     try {
@@ -10789,7 +10797,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== Promotions Routes ====================
+  // ------ Promotions Routes ------
 
   app.get("/api/promotions", requireAuth, async (req, res) => {
     try {
@@ -10891,7 +10899,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== Promo Codes Routes ====================
+  // ------ Promo Codes Routes ------
 
   app.get("/api/promo-codes", requireAdmin, async (req, res) => {
     try {
@@ -11024,7 +11032,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== Decision Log (Task 171) ====================
+  // ------ Decision Log (Task 171) ------
   app.get("/api/admin/decision-log", requireAdmin, async (req, res) => {
     try {
       const limit = Math.min(parseInt((req.query.limit as string) || "50", 10) || 50, 200);
@@ -11163,7 +11171,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== Git Instructions (Skills) Routes ====================
+  // ------ Git Instructions (Skills) Routes ------
   // Read access is admin-level so the BI page's Instructions tab can list
   // skills; create/edit/delete/upload below remain owner-only. The payload
   // contains no secret values (name/url/description/body/kind/version only).
@@ -11406,7 +11414,7 @@ export async function registerRoutes(
     });
   });
 
-  // ==================== Lifecycle Management ====================
+  // ------ Lifecycle Management ------
 
   app.get("/api/admin/lifecycle/stats", requireAdmin, async (_req, res) => {
     try {
@@ -11665,7 +11673,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== Business KPIs (Task #211) ====================
+  // ------ Business KPIs (Task #211) ------
   // Activity Dashboard's Business KPIs section. One read endpoint that
   // returns MRR / churn / plan changes / ARPU / CSAT / NPS for the
   // selected period and brand, plus two minimal ingestion endpoints used
@@ -11867,7 +11875,7 @@ export async function registerRoutes(
     }
   });
 
-  // ==================== eSIM Sales Funnel KPIs (Task #672) ====================
+  // ------ eSIM Sales Funnel KPIs (Task #672) ------
   // Admin-only sales funnel dashboard: funnel stages, daily eSIM activations +
   // cost (configurable unit cost, default $0.30), invitation lifecycle
   // metrics, NPS, and the user status board. All computed from real data in

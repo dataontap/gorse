@@ -25,18 +25,7 @@ import {
 } from "lucide-react";
 import { useLocation } from "wouter";
 
-interface Notification {
-  id: string;
-  userId: string;
-  category: string;
-  title: string;
-  message: string;
-  icon: string | null;
-  metadata: any;
-  isRead: boolean;
-  dismissedAt: string | null;
-  createdAt: string;
-}
+import { categoryColors, categoryLabels, useNotificationHistory, type Notification } from "@/lib/notification-history";
 
 const iconMap: Record<string, any> = {
   CreditCard,
@@ -53,32 +42,6 @@ const iconMap: Record<string, any> = {
   ShieldCheck,
 };
 
-const categoryColors: Record<string, string> = {
-  bill_reminder: "bg-orange-100 text-orange-700 border-orange-200",
-  usage_alert: "bg-red-100 text-red-700 border-red-200",
-  financial_tip: "bg-blue-100 text-blue-700 border-blue-200",
-  network_alert: "bg-purple-100 text-purple-700 border-purple-200",
-  oxio_sync_alert: "bg-amber-100 text-amber-700 border-amber-200",
-  account_subscription: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  account_profile: "bg-slate-100 text-slate-700 border-slate-200",
-  account_payment: "bg-indigo-100 text-indigo-700 border-indigo-200",
-  account_support: "bg-cyan-100 text-cyan-700 border-cyan-200",
-  account_line: "bg-teal-100 text-teal-700 border-teal-200",
-};
-
-export const categoryLabels: Record<string, string> = {
-  bill_reminder: "Bill Reminder",
-  usage_alert: "Usage Alert",
-  financial_tip: "Financial Tip",
-  network_alert: "Network Alert",
-  oxio_sync_alert: "Dot Sync",
-  account_subscription: "Subscription",
-  account_profile: "Account",
-  account_payment: "Payment",
-  account_support: "Support",
-  account_line: "Your Line",
-};
-
 function formatTimeAgo(dateStr: string): string {
   const date = new Date(dateStr);
   const now = new Date();
@@ -93,7 +56,7 @@ function formatTimeAgo(dateStr: string): string {
   return date.toLocaleDateString();
 }
 
-export function NotificationCenter() {
+export function NotificationCenter({ customer = false }: { customer?: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   const [showBanner, setShowBanner] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -105,11 +68,15 @@ export function NotificationCenter() {
     queryKey: ["/api/auth/user"],
   });
 
-  const { data: notifications = [], isLoading } = useQuery<Notification[]>({
+  const { data: active = [], isLoading: loadingActive } = useQuery<Notification[]>({
     queryKey: ["/api/notifications"],
     refetchInterval: 30000,
-    enabled: !!user,
+    enabled: !!user && !customer,
   });
+
+  const history = useNotificationHistory(customer ? user?.id : undefined);
+  const notifications = customer ? (history.data ?? []).filter(n => !n.dismissedAt) : active;
+  const isLoading = customer ? history.isLoading : loadingActive;
 
   const bannerNotifications = useMemo(() => {
     return notifications
@@ -120,10 +87,10 @@ export function NotificationCenter() {
   const { data: unreadData } = useQuery<{ count: number }>({
     queryKey: ["/api/notifications/unread-count"],
     refetchInterval: 15000,
-    enabled: !!user,
+    enabled: !!user && !customer,
   });
 
-  const unreadCount = unreadData?.count || 0;
+  const unreadCount = customer ? notifications.filter(n => !n.isRead).length : unreadData?.count || 0;
 
   const markReadMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -241,6 +208,8 @@ export function NotificationCenter() {
       )}
 
       <Button
+        aria-label="Notifications"
+        aria-expanded={isOpen}
         ref={buttonRef}
         variant="outline"
         size="icon"
@@ -298,13 +267,20 @@ export function NotificationCenter() {
             </div>
           </div>
 
-          <Button variant="ghost" onClick={()=>{setIsOpen(false);setLocation('/me/notifications')}}>View history & message Dot</Button>
+          <Button variant="ghost" className="shrink-0 border-b rounded-none text-primary" onClick={() => {
+            setIsOpen(false);
+            setLocation("/me/notifications");
+          }}>View all notifications</Button>
+          <Button variant="ghost" className="shrink-0 border-b rounded-none" onClick={() => {
+            setIsOpen(false);
+            setLocation("/me/notifications?inbox=1");
+          }}>View history &amp; message Dot</Button>
           <div className="overflow-y-auto flex-1">
             {isLoading ? (
               <div className="flex items-center justify-center py-12">
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
               </div>
-            ) : notifications.length === 0 ? (
+            ) : customer && history.isError ? <p className="p-4 text-sm">Could not refresh notifications.</p> : notifications.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
                 <Bell className="h-10 w-10 mb-3 opacity-30" />
                 <p className="text-sm font-medium">No notifications</p>
