@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { carrierEnvironment, directDatabaseUrl, validateProductionConfig } from './production-config.mjs';
 const prod=process.env.NODE_ENV==='production';
 const env={};
-for(const name of ['PATH','HOME','LANG','PORT','NODE_ENV','DOT_DATABASE_URL','CLERK_SECRET_KEY','CLERK_PUBLISHABLE_KEY','VITE_CLERK_PUBLISHABLE_KEY','VITE_CLERK_PROXY_URL','REPL_ID','REPLIT_DEV_DOMAIN','REPLIT_DOMAINS','REPLIT_DEPLOYMENT','GITHUB_ACTIVITY_BRANCH','DOT_GUEST_CHECKOUT']) {
+for(const name of ['PATH','HOME','LANG','PORT','NODE_ENV','DOT_DATABASE_URL','CLERK_SECRET_KEY','CLERK_PUBLISHABLE_KEY','VITE_CLERK_PUBLISHABLE_KEY','VITE_CLERK_PROXY_URL','REPL_ID','REPLIT_DEV_DOMAIN','REPLIT_DOMAINS','REPLIT_DEPLOYMENT','GITHUB_ACTIVITY_BRANCH','DOT_GUEST_CHECKOUT','DOT_ESIM_SUPPORT_MCP']) {
   if(process.env[name]) env[name]=process.env[name];
 }
 for(const k of ["REPLIT_CONNECTORS_HOSTNAME","REPLIT_CONNECTORS_AUDIENCE","REPLIT_CLI","REPL_IDENTITY","REPLIT_CONRUN","REPLIT_DEPLOYMENT_ENVIRONMENT","REPLIT_DEPLOYMENT_ID"]) if(process.env[k]) env[k]=process.env[k];

@@ -23,8 +23,20 @@ Keep the existing private ChatGPT app, endpoint and **Dot eSIM for ChatGPT** pre
 [Exact tools/list JSON including input/output schemas, annotations and both securitySchemes locations](esim-tools.json). This snapshot is checked by the isolated suite. Regenerate intentionally with `WRITE_TOOL_SCHEMA=1 bash test-checkout.sh` from `dot`.
 
 - `get_products {}` and `create_checkout {product_id:"esim_beta",email?:string,attempt_id?:UUIDv4}`: `[{"type":"noauth"},{"type":"oauth2","scopes":["openid","email","profile"]}]`.
-- `get_order_status {order_id?:string}` and `resend_access_email {order_id:string,confirm:true}`: `[{"type":"oauth2","scopes":["openid","email","profile"]}]`. Anonymous valid calls get a tool error with a Bearer challenge, not order data. A missing or foreign order gets the same response. Omit order_id for the latest linked purchase. Never request a code or access link in chat.
+- `get_order_status {order_id?:string}` and `resend_access_email {order_id:string,confirm:true}`: `[{"type":"oauth2","scopes":["openid","email","profile"]}]`. Anonymous valid calls get a tool error with a Bearer challenge, not order data. A missing or foreign order gets the same normal answer: `{"order_found":false,"message":"..."}` with no error flag. A found order has `order_found:true` plus the order fields. An error means bad input or a temporary failure. A resend for an unknown order returns `sent:false`. Omit order_id for the latest linked purchase. Never request a code or access link in chat.
 - New guest result: `{"order_id":"acp_cs_<24 hex>","checkout_url":"<Stripe-hosted URL>","amount":100,"currency":"usd","status":"pending_payment"}`. Signed-in customers retain the extended response and verified primary delivery address. No redirection by email input.
+
+- Signed-in checkout also honours `attempt_id`: a late retry of a finished purchase returns that order and never opens a second payment page.
+- Website eSIM purchases are separate orders (`dot_esim_orders`). These tools do not list them, so a customer who only bought on the website gets `order_found:false`. They see that eSIM on the Plans page. Nothing is migrated.
+
+## Support-only configuration (off by default)
+
+`DOT_ESIM_SUPPORT_MCP=enabled` adds a second address, `/mcp/esim-support`, on the same server with the same OAuth client. It offers only `get_order_status` and `resend_access_email`, always requires sign-in, and has no catalog, checkout, prices, rewards or payment links. Status returns only `order_found`, `order_id`, `status`, `message`, `access_email_sent_at` and `access_link_expires_at`. `/mcp/esim` does not change.
+
+- Keep them apart: the private ChatGPT app stays on `/mcp/esim`. Only the public submission uses `/mcp/esim-support`. Never point one app at the other address, and compare the tool list with this section before each submission.
+- The setup values are at `/mcp/esim-support/setup` when it is on. Access tokens from the shared client work at both addresses.
+- The replacement email itself is the normal order email. It still shows the US$1.00 receipt and the DOTM reward.
+- Turn it off by removing the setting and publishing. There is no database change.
 
 ## Instructions for ChatGPT
 
@@ -63,6 +75,8 @@ There is nothing to claim. The delivery email, confirmed in chat or entered on S
 | Scenario | Result |
 |---|---|
 | Migration twice; website, ACP, signed-in MCP and PAYG regression | Pass |
+| Empty result, newest order, website-only customer, resend confirmation, 24-hour link expiry, late signed-in retry | Pass; expiry tested by moving the stored time |
+| Support-only address: off by default, sign-in required, two tools, no sales text in any tested response, private tools unchanged | Pass |
 | Anonymous initialize/list/browse/create, mixed descriptors, malformed credentials, protected OAuth challenges, missing resend confirmation | Pass |
 | New + alias, returning unsigned, Stripe-collected email, signed-in primary restriction, invalid email | Pass |
 | Parallel retry vs separate same-address attempt, unpaid/decline fixture, abandonment, delayed success, duplicate reconciliation | Pass |

@@ -132,10 +132,70 @@ export async function guestFixtures(){
     const checkout=await buy(email);
     assert.equal((checkout.structuredContent as any)?.status,signed?'awaiting_payment':'pending_payment');
     assert.deepEqual((await buy(email)).structuredContent,checkout.structuredContent);
+    if(signed){
+      // A late retry of the same attempt, after that order was finished, never opens a second payment.
+      const first=(checkout.structuredContent as any).order_id;
+      await sql(`update dot_acp_orders set state='issued',paid_at=now() where id=$1`,[first]);
+      const late=(await buy(email)).structuredContent as any;
+      assert.equal(late.order_id,first);assert.equal(late.checkout_url,null);
+      assert.equal((await sql('select 1 from dot_acp_orders where mcp_subject=$1',[me.subject])).rowCount,1);
+      await sql('delete from dot_acp_orders where id=$1',[first]);
+    }
     await client.close();await tools.close();
   }
+  await support(me,collect,mail);
   console.log('Anonymous and signed-in tool calls, confirmed primary address and retries passed');
   await protocol();
+}
+
+// Both configurations of the two support tools, signed in, with a test mailbox.
+async function support(me:any,order:string,mail:any[]){
+  const paid=async()=>false,banned=/checkout|price|amount|currency|usd|US\$|\bdotm\b|reward|stripe|https?:|buy|purchase|withheld|@example/i;
+  const connect=async(customer:any,support:boolean)=>{
+    const [a,b]=InMemoryTransport.createLinkedPair();
+    const tools=toolServer(customer,undefined,async()=>{},undefined,{support,reversed:paid,send:()=>sendAccessEmails(async m=>{mail.push(m)},undefined,paid)});
+    await tools.connect(b);const client=new Client({name:'fixture',version:'1'});await client.connect(a);return client;
+  };
+  const call=async(client:Client,name:string,args={})=>client.callTool({name,arguments:args});
+  const set=(state:string)=>pool.query(`update dot_acp_orders set ${state} where id=$1`,[order]);
+  const missing='acp_cs_'+'2'.repeat(24);
+  await set('created_at=now()');
+  for(const mode of [false,true]){
+    const client=await connect(me,mode),stranger=await connect({...me,subject:'user_none',email:'new@example.test'},mode);
+    const website=await connect({...me,subject:'user_known',email:'website-only@example.test'},mode);
+    const latest=(await call(client,'get_order_status')).structuredContent as any;
+    assert.equal(latest.order_found,true);assert.equal(latest.order_id,order,'newest order');
+    for(const reply of [await call(stranger,'get_order_status'),await call(website,'get_order_status'),await call(stranger,'get_order_status',{order_id:order}),await call(client,'get_order_status',{order_id:missing})]){
+      assert.ok(!reply.isError);assert.deepEqual(Object.keys(reply.structuredContent as any).sort(),['message','order_found']);assert.equal((reply.structuredContent as any).order_found,false);
+    }
+    assert.ok((await call(client,'get_order_status',{order_id:'bad'})).isError,'a malformed reference is still an error');
+    for(const args of [{order_id:order},{order_id:order,confirm:false},{order_id:order,confirm:true,email:'new@example.test'}])assert.ok((await call(client,'resend_access_email',args)).isError);
+    const denied=(await call(stranger,'resend_access_email',{order_id:order,confirm:true})).structuredContent as any;assert.equal(denied.sent,false);
+    // Confirmed resend: the old link stops working and the new one goes only to the original address.
+    const old=mail.filter(m=>m.guestOrder===order).at(-1).link.split('#')[1],before=mail.length;
+    await set(`emailed_at=now()-interval '3 minutes'`);
+    const sent=await call(client,'resend_access_email',{order_id:order,confirm:true});
+    assert.equal((sent.structuredContent as any).sent,true);assert.equal(mail.length,before+1);assert.equal(mail.at(-1).email,me.email);
+    const fresh=mail.at(-1).link.split('#')[1];assert.notEqual(fresh,old);assert.ok(!JSON.stringify(sent).includes(fresh));assert.equal(await redeem(old,paid),null);
+    // The link lasts 24 hours, then stops. The clock is moved by shifting the stored expiry.
+    const left=mail.at(-1).expiresAt.getTime()-Date.now();assert.ok(left>86390000&&left<=86401000);
+    await set(`access_expires_at=access_expires_at-interval '24 hours 1 second'`);assert.equal(await redeem(fresh,paid),null);
+    await set(`access_expires_at=now()+interval '1 minute'`);assert.ok(await redeem(fresh,paid));assert.equal(await redeem(fresh,paid),null,'one use');
+    if(!mode)continue;
+    const listed=await client.listTools();
+    assert.deepEqual(listed.tools.map(t=>t.name).sort(),['get_order_status','resend_access_email']);
+    const seen=[JSON.stringify(listed.tools).replaceAll('http://json-schema.org/draft-07/schema#',''),client.getInstructions()];
+    for(const name of ['get_products','create_checkout'])assert.ok((await call(client,name,{product_id:'esim_beta'})).isError);
+    for(const [state,want] of [[`state='open',session_id=null`,'pending_payment'],[`state='canceled',session_id='cs_'||id`,'expired'],[`state='paid'`,'paid'],[`state='activating',emailed_at=null`,'provisioning'],[`state='review'`,'needs_review'],[`state='issued',emailed_at=now()`,'access_email_sent']]){
+      await set(state);const reply=await call(client,'get_order_status',{order_id:order});
+      assert.equal((reply.structuredContent as any).status,want);seen.push(JSON.stringify(reply));
+      if(want!=='access_email_sent')seen.push(JSON.stringify(await call(client,'resend_access_email',{order_id:order,confirm:true})));
+      assert.deepEqual(Object.keys(reply.structuredContent as any).sort(),['access_email_sent_at','access_link_expires_at','message','order_found','order_id','status']);
+    }
+    seen.push(JSON.stringify(sent),JSON.stringify(await call(stranger,'get_order_status')));
+    for(const item of seen)assert.doesNotMatch(item!,banned);
+  }
+  console.log('Empty results, newest order, resend confirmation, 24-hour single-use link and support-only configuration passed');
 }
 
 async function protocol(){
@@ -158,6 +218,16 @@ async function protocol(){
       assert.ok(reply.isError&&reply._meta['mcp/www_authenticate']);
     }
     assert.ok((await result('tools/call',{name:'resend_access_email',arguments:{order_id:'acp_cs_'+'1'.repeat(24)}})).isError);
+    // The support-only address does not exist unless it is switched on, and then always requires sign-in.
+    assert.equal((await fetch(base+'/mcp/esim-support',{method:'POST'})).status,404);
+    const extra=express();process.env.DOT_ESIM_SUPPORT_MCP='enabled';esimMcp(extra);delete process.env.DOT_ESIM_SUPPORT_MCP;
+    const second=extra.listen(0,'127.0.0.1');await new Promise(resolve=>second.once('listening',resolve));
+    try{
+      const at='http://127.0.0.1:'+(second.address() as any).port,send=(path:string)=>fetch(at+path,{method:'POST',headers:{accept:'application/json, text/event-stream','content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list',params:{}})});
+      const closed=await send('/mcp/esim-support');assert.equal(closed.status,401);assert.match(closed.headers.get('www-authenticate')!,/oauth-protected-resource\/mcp\/esim-support"/);
+      assert.match((await (await fetch(at+'/.well-known/oauth-protected-resource/mcp/esim-support')).json()).resource,/\/mcp\/esim-support$/);
+      const usual=JSON.parse((await (await send('/mcp/esim')).text()).split('data: ')[1]).result.tools;assert.deepEqual(usual,tools,'the private configuration is unchanged');
+    }finally{second.close()}
     const rejected=await fetch(base+'/stripe/webhook-acp/chatgpt_esim_a1b2c3d4e5f6',{method:'POST',headers:{'content-type':'application/json','stripe-signature':'invalid'},body:'{}'});
     assert.equal(rejected.status,400);
     console.log('MCP initialization, mixed discovery, invalid credentials, OAuth challenges, resend confirmation and invalid Stripe signature passed');

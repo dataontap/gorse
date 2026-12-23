@@ -16,7 +16,9 @@ import {currentPrice,ensureStripe,live,noPlan,origin} from './stripe';
 
 export const mcpPath='/mcp/esim';
 const scopes=['openid','email','profile'];
-const metadataPath='/.well-known/oauth-protected-resource'+mcpPath;
+// Order support only: nothing for sale and no payment links. Off unless DOT_ESIM_SUPPORT_MCP=enabled.
+export const supportPath='/mcp/esim-support';
+const metadataFor=(path:string)=>'/.well-known/oauth-protected-resource'+path;
 const clientName='Dot eSIM for ChatGPT';
 const redirectUris=['https://chatgpt.com/connector_platform_oauth_redirect'];
 // Published sites reach Clerk through their own address, and tokens name that address.
@@ -73,6 +75,11 @@ const explain:Record<string,string>={
   refunded:'This payment was refunded or disputed, so the eSIM link no longer works.',
   canceled:'This order was canceled.',
 };
+const explainSupport:Record<string,string>={...explain,
+  pending_payment:'Payment has not been confirmed yet. If you submitted payment, do not pay again.',
+  awaiting_payment:'Payment has not been confirmed yet. If you submitted payment, do not pay again.',
+  expired:'The order expired before payment was confirmed.',
+};
 const mask=(email:string)=>email.replace(/^(.).*(@.*)$/,'$1***$2');
 const iso=(value:Date|null)=>value?.toISOString()??null;
 const describe=(order:Order,checkoutUrl:string|null=null)=>({order_id:order.id,status:status(order),message:explain[status(order)],
@@ -86,18 +93,26 @@ const own=async(customer:Customer,orderId?:string):Promise<Order|undefined>=>(aw
     (guest_attempt IS NOT NULL AND $3 IS NOT NULL AND confirmed_email=$4 AND guest_id IS NULL))
     ORDER BY o.created_at DESC LIMIT 1`,[customer.subject,live,orderId??null,customer.email.toLowerCase()])).rows[0];
 
-export async function createCheckout(customer:Customer,pageFor=paymentPage){
+export async function createCheckout(customer:Customer,pageFor=paymentPage,attempt?:string){
   if(live&&!carrierReady())throw Error('Carrier unavailable');
   const unfinished=async()=>(await pool.query(`SELECT * FROM dot_acp_orders WHERE mcp_subject=$1 AND live=$2 AND state NOT IN ('issued','canceled')`,[customer.subject,live])).rows[0];
   // The same request twice returns the same order and payment page.
-  let order=await unfinished();
-  if(order)order=await settle(order);
+  const key=attempt?'mcp:'+createHash('sha256').update(customer.subject+':'+attempt.toLowerCase()).digest('hex'):null;
+  let order=key?(await pool.query('SELECT * FROM dot_acp_orders WHERE idempotency_key=$1 AND mcp_subject=$2 AND live=$3',[key,customer.subject,live])).rows[0]:undefined;
+  if(order){
+    // A late retry of a finished purchase reports it and never opens another payment.
+    order=await settle(order);
+    if(order!.state!=='open')return describe(order!);
+  }else{
+    order=await unfinished();
+    if(order)order=await settle(order);
+  }
   if(!order||['issued','canceled'].includes(order.state)){
     // It was paid a moment ago. Report that instead of opening another payment.
     if(order?.state==='issued')return describe(order);
     if(await emailBlocked(customer.email))return null;
-    await pool.query(`INSERT INTO dot_acp_orders(id,item_id,order_id,price_id,live,email,first_name,last_name,mcp_subject) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING`,
-      [id('acp_cs_',24),id('li_',16),id('acp_ord_',20),await currentPrice(),live,customer.email,customer.firstName,customer.lastName,customer.subject]);
+    await pool.query(`INSERT INTO dot_acp_orders(id,item_id,order_id,price_id,live,email,first_name,last_name,mcp_subject,idempotency_key) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`,
+      [id('acp_cs_',24),id('li_',16),id('acp_ord_',20),await currentPrice(),live,customer.email,customer.firstName,customer.lastName,customer.subject,key]);
     order=await unfinished();
     if(!order)throw Error('Order changed');
   }
@@ -114,35 +129,43 @@ export async function orderStatus(customer:Customer,orderId?:string,reversed=pay
   await revokeIfReversed(order as any,reversed);
   return describe((await load(order.id))!);
 }
-export async function resendEmail(customer:Customer,orderId:string){
+export async function resendEmail(customer:Customer,orderId:string,reversed=paymentReversed,send:()=>Promise<unknown>=()=>sendAccessEmails(),text=explain){
   const order=await own(customer,orderId);
   if(!order)return null;
-  await revokeIfReversed(order as any);
+  await revokeIfReversed(order as any,reversed);
   const result=await resendAccess(order.id);
-  if(result==='queued')await sendAccessEmails();
+  if(result==='queued')await send();
   const current=(await load(order.id))!;
-  const message={queued:current.revoked_at?explain.refunded:current.emailed_at?'A new private link was emailed. The earlier link no longer works.':'The email could not be sent right now. It will be retried automatically.',
+  const message={queued:current.revoked_at?text.refunded:current.emailed_at?'A new private link was emailed. The earlier link no longer works.':'The email could not be sent right now. It will be retried automatically.',
     recent:'An email was sent less than two minutes ago. Check the inbox and spam folder first.',
     limit:'This order has reached its email limit. Contact support@dotmobile.app.',
-    unavailable:explain[status(current)]}[result];
+    unavailable:text[status(current)]}[result];
   return {order_id:current.id,sent:result==='queued'&&Boolean(current.emailed_at),message,email:current.guest_attempt?'withheld':mask(current.email),access_link_expires_at:iso(current.access_expires_at)};
 }
 
 const orderShape={order_id:z.string(),status:z.enum(['pending_payment','paid','provisioning','expired','awaiting_payment','preparing_esim','sending_email','access_email_sent','needs_review','refunded','canceled']),message:z.string(),
   checkout_url:z.string().nullable(),amount:z.number().int(),currency:z.string(),dotm_reward:z.string(),email:z.string(),created_at:z.string(),paid_at:z.string().nullable(),
   access_email_sent_at:z.string().nullable(),access_link_expires_at:z.string().nullable(),access_link_used:z.boolean(),test_mode:z.boolean()};
-const orderId=z.string().regex(/^acp_cs_[a-f0-9]{24}$/).describe('The order_id returned by create_checkout');
-export function toolServer(customer:Customer|null,requestKey?:string,ready=ensureStripe,pageFor=paymentPage){
-  const server=new McpServer({name:'dot-esim',version:'1.1.0'},{instructions:`Offer one Dot eSIM profile for US$1.00 once, no plan or subscription. Call get_products first. Confirm price, no data and delivery choice explicitly before checkout. Guests need no login. Pay only on Stripe. Never ask for credentials, phone, device, QR or private links. A redirect is not payment proof. Never suggest paying again after payment. The delivery email becomes the customer’s Dot account and the DOTM reward goes to its wallet automatically; nothing to claim. To check an order or resend its email, they sign in with that same email. For delays contact support@dotmobile.app.`});
+const orderId=z.string().regex(/^acp_cs_[a-f0-9]{24}$/).describe('The order reference, starting with acp_cs_');
+// Having no order is a normal answer, not an error. A wrong reference and another customer's order look the same.
+const noOrder='No order was found for this sign-in email. Orders appear only for the exact delivery email, including any + alias. An eSIM bought on the Dot website is shown on the Plans page after signing in there.';
+const statusShape={...z.object(orderShape).partial().shape,order_found:z.boolean(),message:z.string()};
+const supportShape={order_found:z.boolean(),message:z.string(),order_id:z.string().optional(),status:orderShape.status.optional(),
+  access_email_sent_at:z.string().nullable().optional(),access_link_expires_at:z.string().nullable().optional()};
+type Options={support?:boolean;reversed?:typeof paymentReversed;send?:()=>Promise<unknown>};
+export function toolServer(customer:Customer|null,requestKey?:string,ready=ensureStripe,pageFor=paymentPage,{support=false,reversed=paymentReversed,send}:Options={}){
+  const text=support?explainSupport:explain;
+  const server=new McpServer({name:'dot-esim',version:'1.1.0'},{instructions:support?'Help customers check an existing Dot eSIM order or request a replacement delivery email. Sign-in with the exact delivery email, including any + alias, is required. A sent email does not prove the eSIM is installed. Before a resend, ask: "Send a replacement to the original address and turn off the previous link?" Replacements go only to the original address. Never ask for credentials, codes, QR or private links, and never reveal whether an address has an account. If payment was submitted, never suggest paying again. For delays give the order reference and support@dotmobile.app.':`Offer one Dot eSIM profile for US$1.00 once, no plan or subscription. Call get_products first. Confirm price, no data and delivery choice explicitly before checkout. Guests need no login. Pay only on Stripe. Never ask for credentials, phone, device, QR or private links. A redirect is not payment proof. Never suggest paying again after payment. The exact delivery email from chat or Stripe automatically becomes the Dot account email. The order and eligible DOTM reward are added automatically. To check an order or resend its email, the customer signs in with that same address, including any + alias. Never reveal whether an address already has an account. For delays contact support@dotmobile.app.`});
   const security={securitySchemes:[{type:'oauth2',scopes}]};
   const mixed={securitySchemes:[{type:'noauth'},...security.securitySchemes]};
   const challenge=()=>({isError:true,content:[{type:'text' as const,text:'Sign in to Dot to manage a verified order.'}],
-    _meta:{'mcp/www_authenticate':[`Bearer resource_metadata="${origin()}${metadataPath}", scope="${scopes.join(' ')}"`]}});
+    _meta:{'mcp/www_authenticate':[`Bearer resource_metadata="${origin()}${metadataFor(support?supportPath:mcpPath)}", scope="${scopes.join(' ')}"`]}});
   const answer=(data:Record<string,unknown>|null,missing:string)=>data?{structuredContent:data,content:[{type:'text' as const,text:JSON.stringify(data)}]}:{isError:true,content:[{type:'text' as const,text:missing}]};
   const safely=async(run:()=>Promise<ReturnType<typeof answer>>)=>{
     try{await ready();return await run()}
-    catch(error){console.warn('[esim-mcp] Tool failed');return answer(null,'Dot checkout is temporarily unavailable. Please try again. You have not been charged by this request.')}
+    catch(error){console.warn('[esim-mcp] Tool failed');return answer(null,support?'Order support is temporarily unavailable. Please try again.':'Dot checkout is temporarily unavailable. Please try again. You have not been charged by this request.')}
   };
+  if(!support){
   server.registerTool('get_products',{title:'Get eSIM products',description:'Use this to see the Dot eSIM for sale, its price and what is included.',inputSchema:{},
     outputSchema:{attempt_id:z.string(),products:z.array(z.object({id:z.string(),name:z.string(),description:z.string(),amount:z.number().int(),currency:z.string(),dotm_reward:z.string(),recurring:z.boolean(),includes_data_plan:z.boolean(),delivery:z.string()})),test_mode:z.boolean()},
     annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false},_meta:mixed},
@@ -153,24 +176,35 @@ export function toolServer(customer:Customer|null,requestKey?:string,ready=ensur
     annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true},_meta:mixed},
     ({email,attempt_id})=>safely(async()=>{
       const unavailable='Cannot open this checkout. If you submitted payment, do not pay again. Contact support@dotmobile.app.';
-      if(customer)return answer(email&&email!==customer.email?null:await createCheckout(customer,pageFor),unavailable);
+      if(customer)return answer(email&&email!==customer.email?null:await createCheckout(customer,pageFor,attempt_id??(attemptId.safeParse(requestKey).success?requestKey:undefined)),unavailable);
       return answer(await guestCheckout(email,attempt_id??requestKey,pageFor),unavailable);
     }));
-  server.registerTool('get_order_status',{title:'Get eSIM order status',description:'Use this to check whether an eSIM order was paid, prepared and emailed. Leave out order_id for the latest order.',
-    inputSchema:{order_id:orderId.optional()},outputSchema:orderShape,
+  }
+  server.registerTool('get_order_status',{title:'Get eSIM order status',description:'Use this to check whether an eSIM order was paid, prepared and emailed. Leave out order_id for the latest order. If there is no order, order_found is false.',
+    inputSchema:z.object({order_id:orderId.optional()}).strict(),outputSchema:support?supportShape:statusShape,
     annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false},_meta:security},
-    ({order_id})=>!customer?challenge():safely(async()=>answer(await orderStatus(customer,order_id),'No matching order was found for this account.')));
+    ({order_id})=>!customer?challenge():safely(async()=>{
+      const order=await orderStatus(customer,order_id,reversed);
+      if(!order)return answer({order_found:false,message:noOrder},'');
+      if(!support)return answer({order_found:true,...order},'');
+      return answer({order_found:true,order_id:order.order_id,status:order.status,message:text[order.status],
+        access_email_sent_at:order.access_email_sent_at,access_link_expires_at:order.access_link_expires_at},'');
+    }));
   server.registerTool('resend_access_email',{title:'Resend eSIM email',description:'Obtain explicit confirmation to invalidate the previous link before requesting a resend. Use this when the customer did not get the eSIM email, or the link expired or was already used. Emails a new private link to the address on the order and turns off the earlier link.',
-    inputSchema:{order_id:orderId,confirm:z.literal(true)},outputSchema:{order_id:z.string(),sent:z.boolean(),message:z.string(),email:z.string(),access_link_expires_at:z.string().nullable()},
+    inputSchema:z.object({order_id:orderId,confirm:z.literal(true)}).strict(),outputSchema:{order_id:z.string(),sent:z.boolean(),message:z.string(),...support?{}:{email:z.string().optional()},access_link_expires_at:z.string().nullable().optional()},
     annotations:{readOnlyHint:false,destructiveHint:true,idempotentHint:false,openWorldHint:true},_meta:security},
-    ({order_id})=>!customer?challenge():safely(async()=>answer(await resendEmail(customer,order_id),'No matching order was found for this account.')));
+    ({order_id})=>!customer?challenge():safely(async()=>{
+      const result=await resendEmail(customer,order_id,reversed,send,text);
+      if(!result)return answer({order_id,sent:false,message:noOrder},'');
+      const {email,...rest}=result;
+      return answer(support?rest:{...rest,email},'');
+    }));
   return server;
 }
 
 export function esimMcp(app:Express){
-  const metadata=(_req:Request,res:Response)=>res.set('Cache-Control','no-store').json({resource:origin()+mcpPath,authorization_servers:[issuer()],scopes_supported:scopes,
+  const metadata=(path:string)=>(_req:Request,res:Response)=>res.set('Cache-Control','no-store').json({resource:origin()+path,authorization_servers:[issuer()],scopes_supported:scopes,
     bearer_methods_supported:['header'],resource_name:'Dot eSIM',resource_policy_uri:origin()+'/privacy',resource_tos_uri:origin()+'/terms'});
-  app.get(metadataPath,metadata);
   // The issuer has a path, so clients look here first. Serve Clerk's own answer.
   for(const kind of ['oauth-authorization-server','openid-configuration'])app.get(`/.well-known/${kind}/api/__clerk`,async(_req,res)=>{
     try{
@@ -179,24 +213,26 @@ export function esimMcp(app:Express){
       res.set('Cache-Control','no-store').json(await reply.json());
     }catch{res.sendStatus(503)}
   });
+  const mount=(path:string,support:boolean)=>{
+  app.get(metadataFor(path),metadata(path));
   // What an operator enters in ChatGPT. A public client's ID is not a secret.
-  app.get(mcpPath+'/setup',rateLimit({windowMs:60000,limit:20}),async(_req,res)=>{
+  app.get(path+'/setup',rateLimit({windowMs:60000,limit:20}),async(_req,res)=>{
     res.set('Cache-Control','no-store');
-    try{res.json({endpoint:origin()+mcpPath,transport:'streamable-http',authentication:'mixed',public_tools:['get_products','create_checkout'],oauth_tools:['get_order_status','resend_access_email'],client_id:await oauthClient(),client_secret:null,token_endpoint_auth_method:'none',pkce:'S256',scopes,redirect_uris:redirectUris,authorization_server:issuer(),test_mode:!live})}
+    try{res.json({endpoint:origin()+path,transport:'streamable-http',authentication:support?'oauth':'mixed',public_tools:support?[]:['get_products','create_checkout'],oauth_tools:['get_order_status','resend_access_email'],client_id:await oauthClient(),client_secret:null,token_endpoint_auth_method:'none',pkce:'S256',scopes,redirect_uris:redirectUris,authorization_server:issuer(),test_mode:!live})}
     catch{res.sendStatus(503)}
   });
   const limited=(limit:number,keyGenerator:(req:Request)=>string)=>rateLimit({windowMs:60000,limit,keyGenerator,standardHeaders:true,legacyHeaders:false});
-  app.post(mcpPath,limited(300,req=>ipKeyGenerator(req.ip||'')),limited(60,req=>createHash('sha256').update(req.get('authorization')||ipKeyGenerator(req.ip||'')).digest('hex')),express.json({limit:'64kb'}),async(req,res)=>{
+  app.post(path,limited(300,req=>ipKeyGenerator(req.ip||'')),limited(60,req=>createHash('sha256').update(req.get('authorization')||ipKeyGenerator(req.ip||'')).digest('hex')),express.json({limit:'64kb'}),async(req,res)=>{
     res.set('Cache-Control','no-store');
     const token=/^Bearer (\S{10,4096})$/i.exec(req.get('authorization')||'')?.[1];
     let customer:Customer|null;
     try{customer=token?await signedIn(token):null}
     catch{return res.status(503).json({error:'temporarily_unavailable'})}
-    if((req.headers.authorization!==undefined&&!customer)||req.query.access_token!==undefined||req.headers['x-api-key']!==undefined){
-      res.set('WWW-Authenticate',`Bearer resource_metadata="${origin()}${metadataPath}", scope="${scopes.join(' ')}"${token?', error="invalid_token"':''}`);
+    if((support&&!customer)||(req.headers.authorization!==undefined&&!customer)||req.query.access_token!==undefined||req.headers['x-api-key']!==undefined){
+      res.set('WWW-Authenticate',`Bearer resource_metadata="${origin()}${metadataFor(path)}", scope="${scopes.join(' ')}"${token?', error="invalid_token"':''}`);
       return res.status(401).json({error:'unauthorized'});
     }
-    const server=toolServer(customer,req.get('Idempotency-Key')), transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined});
+    const server=toolServer(customer,req.get('Idempotency-Key'),undefined,undefined,{support}), transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined});
     // The SDK serializes extension fields only inside _meta. Mirror on the wire
     // for clients reading the top-level Apps SDK descriptor.
     const send=transport.send.bind(transport);
@@ -210,5 +246,8 @@ export function esimMcp(app:Express){
     try{await server.connect(transport);await transport.handleRequest(req,res,req.body)}
     catch{if(!res.headersSent)res.status(500).json({error:'mcp_unavailable'})}
   });
-  app.all(mcpPath,(_req,res)=>res.set('Allow','POST').sendStatus(405));
+  app.all(path,(_req,res)=>res.set('Allow','POST').sendStatus(405));
+  };
+  mount(mcpPath,false);
+  if(process.env.DOT_ESIM_SUPPORT_MCP==='enabled')mount(supportPath,true);
 }

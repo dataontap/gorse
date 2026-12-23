@@ -142,7 +142,7 @@ export async function redeem(token:unknown,reversed=paymentReversed){
 }
 
 export function accessRoutes(app:Express){
-  app.get('/esim/thanks',(_req,res)=>res.set('Cache-Control','no-store').send(`<!doctype html><meta name="viewport" content="width=device-width"><title>Dot eSIM</title><main style="background:#222;color:white;font:18px/1.6 Arial;min-height:100vh;padding:8%"><img src="/logo.svg" width="72" alt="Dot"><h1 style="color:#fff478">Check your inbox</h1>Once Stripe confirms payment, we’ll email your eSIM. No plan is included. You don’t need an account. If delivery is delayed, contact support@dotmobile.app with your order reference. Do not pay again.</main>`));
+  app.get('/esim/thanks',(_req,res)=>res.set('Cache-Control','no-store').send(`<!doctype html><meta name="viewport" content="width=device-width"><title>Dot eSIM</title><main style="background:#222;color:white;font:18px/1.6 Arial;min-height:100vh;padding:8%"><img src="/logo.svg" width="72" alt="Dot"><h1 style="color:#fff478">Check your inbox</h1>Once Stripe confirms payment, we’ll email your eSIM. No plan is included. That email becomes your Dot account automatically. To check your order, sign in with the same address, including any + alias. If delivery is delayed, contact support@dotmobile.app with your order reference. Do not pay again.</main>`));
   app.get('/esim/access' ,(_req,res)=>{
     res.set({'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex',
       'Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});
