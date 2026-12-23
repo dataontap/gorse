@@ -106,14 +106,77 @@ test(
     ]);
     assert.equal((await listThreads())[0].needs, true);
     assert.equal((await messages("app:40")).length, 2);
+    await db.query(
+      `INSERT INTO users(id,email,role) VALUES ('other','other@example.com','admin')`,
+    );
+    const snapshot = async (key: string) =>
+      (await call(`/inbox/${key}`)).json();
+    const key = { thread: "app:40" };
     const reply = {
-      thread: "app:40",
+      ...key,
+      revision: (await snapshot(key.thread)).revision,
       id: randomUUID(),
       body: "Public answer",
       copy: true,
     };
+    assert.equal((await call("/inbox/reply", reply)).status, 409);
+    const race = await Promise.all(
+      ["staff", "other"].map((who) =>
+        call("/inbox/claim", key, "admin", "", who),
+      ),
+    );
+    assert.deepEqual(race.map((r) => r.status).sort(), [200, 409]);
+    const winner = race[0].ok ? "staff" : "other";
+    const loser = winner === "staff" ? "other" : "staff";
+    const owned = (await listThreads(winner))[0];
+    assert.equal(owned.mine, true);
+    assert.equal(owned.handler, `${winner}@example.com`);
+    assert.equal(
+      (await call("/inbox/release", key, "admin", "", loser)).status,
+      409,
+    );
+    assert.equal(
+      (await call("/inbox/reply", reply, "admin", "", loser)).status,
+      409,
+    );
+    assert.equal(
+      (await call("/inbox/release", key, "admin", "", winner)).status,
+      200,
+    );
+    assert.equal(
+      (await call("/inbox/claim", key, "admin", "", "other")).status,
+      200,
+    );
+    await db.query(
+      `UPDATE dot_inbox_claims SET expires_at=now()-interval '1 second'`,
+    );
+    assert.equal((await listThreads("other"))[0].handler, null);
+    assert.equal(
+      (await call("/inbox/reply", reply, "admin", "", "other")).status,
+      409,
+    );
+    assert.equal((await call("/inbox/claim", key)).status, 200);
+    assert.equal((await call("/inbox/claim", key)).status, 200);
     for (let i = 0; i < 2; i++)
       assert.equal((await call("/inbox/reply", reply)).status, 200);
+    assert.equal((await listThreads("staff"))[0].handler, null);
+    assert.equal(
+      (await call("/inbox/claim", key, "admin", "", "other")).status,
+      200,
+    );
+    assert.equal(
+      (
+        await call(
+          "/inbox/reply",
+          { ...reply, id: randomUUID() },
+          "admin",
+          "",
+          "other",
+        )
+      ).status,
+      409,
+    );
+    assert.equal((await listThreads("other"))[0].mine, true);
     const chat = await messages("app:40");
     assert.equal(chat.length, 3);
     assert.match(chat[2].state, /preview/);
@@ -184,6 +247,26 @@ test(
     assert.equal((await messages(thread)).length, 4);
     assert.equal((await listThreads()).length, 3);
     assert.equal(calls, 3);
+    const draft = {
+      ...reply,
+      thread,
+      id: randomUUID(),
+      revision: (await snapshot(thread)).revision,
+    };
+    assert.equal((await call("/inbox/claim", { thread })).status, 200);
+    await db.query(
+      `INSERT INTO dot_inbox_mail(thread,address,subject,body,direction,state)
+      VALUES($1,'guest@example.com','Question','Update','in','received')`,
+      [thread],
+    );
+    assert.equal((await call("/inbox/reply", draft)).status, 409);
+    assert.equal((await messages(thread)).length, 5);
+    draft.revision = (await snapshot(thread)).revision;
+    const sends = await Promise.all(
+      [1, 2].map(() => call("/inbox/reply", { ...draft, id: randomUUID() })),
+    );
+    assert.deepEqual(sends.map((r) => r.status).sort(), [200, 409]);
+    assert.equal((await messages(thread)).length, 6);
     const { subscriberRouter } = await import("../routes-subscriber");
     app.use("/me-api", subscriberRouter);
     assert.equal(

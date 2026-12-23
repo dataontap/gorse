@@ -1,6 +1,6 @@
 import { sessionPool as pool } from "@shared/db";
 import type { PoolClient } from "pg";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 export async function atomic<T>(work: (db: PoolClient) => Promise<T>) {
   const db = await pool.connect();
@@ -139,8 +139,11 @@ export async function automatedIds(ticket: number) {
   );
   return new Set(rows.map((row) => row.comment_id));
 }
-export async function listThreads() {
-  const { rows } = await pool.query(`SELECT threads.*,
+export async function listThreads(actor?: string) {
+  const { rows } = await pool.query(
+    `SELECT threads.*,
+ cl.expires_at, cl.actor=$1 AS mine,
+ coalesce(nullif(trim(concat_ws(' ',staff.first_name,staff.last_name)),''),staff.email) AS handler,
  EXISTS(SELECT 1 FROM dot_inbox_mail f WHERE f.thread=threads.thread AND (f.state LIKE 'failed%' OR f.state IN ('bounced','complaint','suppressed') OR (f.state IN ('queued','sending') AND f.created_at<now()-interval '1 minute'))) AS failed,
  EXISTS(SELECT 1 FROM dot_inbox_actions a WHERE a.target=threads.thread AND a.action='ack failed') AS ack_failed
  FROM (
@@ -153,24 +156,57 @@ export async function listThreads() {
  UNION ALL
  (SELECT DISTINCT ON (m.thread) m.thread,m.subject,m.address,'email','email',m.created_at,m.direction='in'
  FROM dot_inbox_mail m WHERE m.ticket_id IS NULL AND (m.direction='in' OR (NOT m.automated AND m.state IN ('accepted','delivered'))) ORDER BY m.thread,m.created_at DESC)
- ) threads ORDER BY stamp DESC`);
+ ) threads
+ LEFT JOIN dot_inbox_claims cl ON cl.thread=threads.thread AND cl.expires_at>now()
+ LEFT JOIN users staff ON staff.id=cl.actor
+ ORDER BY stamp DESC`,
+    [actor],
+  );
   return rows;
 }
-export async function messages(thread: string) {
+export async function messages(
+  thread: string,
+  db: Pick<PoolClient, "query"> = pool,
+) {
   if (thread.startsWith("email:"))
     return (
-      await pool.query(
+      await db.query(
         `SELECT * FROM dot_inbox_mail WHERE thread=$1 AND ticket_id IS NULL ORDER BY created_at`,
         [thread],
       )
     ).rows;
   return (
-    await pool.query(
-      `SELECT c.content body,c.created_at,m.id,m.state,m.attempts,m.automated,m.address,
+    await db.query(
+      `SELECT c.id comment_id,c.content body,c.created_at,m.id,m.state,m.attempts,m.automated,m.address,
  CASE WHEN m.id IS NULL AND c.author_id=t.user_id THEN 'in' ELSE 'out' END direction
  FROM support_tickets t JOIN ticket_comments c ON c.ticket_id=t.id LEFT JOIN dot_inbox_mail m ON m.comment_id=c.id
- WHERE t.id=$1 AND NOT c.is_internal UNION ALL SELECT description,created_at,null,null,null,false,null,'in' FROM support_tickets WHERE id=$1 ORDER BY created_at`,
+ WHERE t.id=$1 AND NOT c.is_internal UNION ALL SELECT null,description,created_at,null,null,null,false,null,'in' FROM support_tickets WHERE id=$1 ORDER BY created_at`,
       [thread.slice(4)],
     )
   ).rows;
+}
+
+// Derive the revision from the exact snapshot displayed, not delivery status
+// or timestamps (two messages can share a timestamp).
+export function revision(rows: Awaited<ReturnType<typeof messages>>) {
+  const ids = rows.map((m) => m.comment_id ?? m.id ?? "opening").sort();
+  return createHash("sha256").update(JSON.stringify(ids)).digest("hex");
+}
+
+export async function lockConversation(db: PoolClient, thread: string) {
+  if (thread.startsWith("app:")) {
+    const ticket = await db.query(
+      "SELECT id FROM support_tickets WHERE id=$1 AND status!='closed' FOR UPDATE",
+      [thread.slice(4)],
+    );
+    if (!ticket.rowCount) throw Error("missing");
+  } else {
+    // Use the same transaction lock as incoming mail in receive.ts.
+    const mail = await db.query(
+      `SELECT pg_advisory_xact_lock(hashtext(address)) FROM dot_inbox_mail
+       WHERE thread=$1 AND direction='in' LIMIT 1`,
+      [thread],
+    );
+    if (!mail.rowCount) throw Error("missing");
+  }
 }

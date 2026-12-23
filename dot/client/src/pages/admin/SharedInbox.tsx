@@ -18,6 +18,9 @@ type Rule = {
   enabled: boolean;
 };
 type Thread = {
+  handler: string | null;
+  mine: boolean | null;
+  expires_at: string | null;
   failed: boolean;
   ack_failed: boolean;
   thread: string;
@@ -55,12 +58,14 @@ function useAction(key: string, onSuccess: () => void) {
       await queryClient.invalidateQueries({ queryKey: [url, key] });
       onSuccess();
     },
-    onError: (e: Error) =>
+    onError: (e: Error) => {
+      void queryClient.invalidateQueries({ queryKey: [url, key] });
       toast({
         title: "Could not complete action",
         description: e.message,
         variant: "destructive",
-      }),
+      });
+    },
   });
 }
 function Rules({ rules, account }: { rules: Rule[]; account: string }) {
@@ -161,6 +166,11 @@ function Rules({ rules, account }: { rules: Rule[]; account: string }) {
     </details>
   );
 }
+function handling(t: Thread) {
+  return t.expires_at
+    ? `Handling: ${t.mine ? "You" : t.handler || "Staff"}`
+    : "Unclaimed";
+}
 function Conversation({
   thread: t,
   rules,
@@ -171,9 +181,10 @@ function Conversation({
   account: string;
 }) {
   const [body, set] = useState(""),
+    [base, setBase] = useState<string | null>(null),
     [copy, setCopy] = useState(false),
     [id, renew] = useState(() => crypto.randomUUID());
-  const q = useQuery<Message[]>({
+  const q = useQuery<{ messages: Message[]; revision: string }>({
     queryKey: [url, account, t.thread],
     queryFn: async () => (await apiRequest("GET", `${url}/${t.thread}`)).json(),
     refetchInterval: 15000,
@@ -181,13 +192,22 @@ function Conversation({
   });
   const reply = useAction(account, () => {
     set("");
+    setBase(null);
     setCopy(false);
     renew(crypto.randomUUID());
   });
   const retry = useAction(account, () => {});
+  const claim = useAction(account, () => {});
+  const busy = reply.isPending || claim.isPending;
   const email = t.thread.startsWith("email:");
-  if (q.isError) return <p role="alert">Could not load messages.</p>;
+  if (q.isError && !q.data) return <p role="alert">Could not load messages.</p>;
   if (!q.data) return <p>Loading messages…</p>;
+  const { messages, revision } = q.data;
+  const stale = base !== null && base !== revision;
+  function edit(text: string) {
+    set(text);
+    setBase(text ? (base ?? revision) : null);
+  }
   return (
     <Card className="min-w-0 p-4 space-y-4 break-words">
       <div>
@@ -202,8 +222,39 @@ function Conversation({
           </p>
         )}
       </div>
+      {t.status !== "closed" && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted p-3">
+          <span className="mr-auto" role="status">
+            {handling(t)}
+            {t.expires_at && ` · Until ${date(t.expires_at)}`}
+          </span>
+          {(!t.expires_at || t.mine) && (
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() =>
+                claim.mutate({ path: "claim", data: { thread: t.thread } })
+              }
+            >
+              {t.mine ? "Renew" : "Claim"} for 15 minutes
+            </Button>
+          )}
+          {t.mine && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                claim.mutate({ path: "release", data: { thread: t.thread } })
+              }
+            >
+              Release
+            </Button>
+          )}
+        </div>
+      )}
       <div className="space-y-3 max-h-[55vh] overflow-y-auto">
-        {q.data.map((m, i) => (
+        {messages.map((m, i) => (
           <article
             key={i}
             className={`rounded-lg p-3 ${m.direction === "in" ? "bg-muted mr-5" : "border ml-5"}`}
@@ -247,14 +298,32 @@ function Conversation({
           </article>
         ))}
       </div>
-      {t.status !== "closed" && (
-        <fieldset className="space-y-3" disabled={reply.isPending}>
+      {q.isError && (
+        <p role="alert">Could not refresh messages. Sending paused.</p>
+      )}
+      {stale && (
+        <div role="alert" className="space-y-2 rounded-md border p-3">
+          <p>
+            New messages arrived. Review them above before sending your draft.
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || q.isError}
+            onClick={() => setBase(revision)}
+          >
+            I’ve reviewed the new messages
+          </Button>
+        </div>
+      )}
+      {t.status !== "closed" && (t.mine || body) && (
+        <fieldset className="space-y-3" disabled={busy || !t.mine}>
           <select
             aria-label="Insert saved reply"
             value=""
             className={select}
             onChange={(e) =>
-              set(rules.find((r) => r.id === e.target.value)?.body || "")
+              edit(rules.find((r) => r.id === e.target.value)?.body || "")
             }
           >
             <option value="">Insert saved reply…</option>
@@ -270,7 +339,7 @@ function Conversation({
             rows={4}
             maxLength={8000}
             value={body}
-            onChange={(e) => set(e.target.value)}
+            onChange={(e) => edit(e.target.value)}
           />
           {!email && (
             <label className="block">
@@ -284,6 +353,8 @@ function Conversation({
           )}
           <Button
             disabled={
+              stale ||
+              q.isError ||
               !body.trim() ||
               t.address === "(invalid sender)" ||
               (email && t.address === "rbm@dotmobile.app")
@@ -291,7 +362,7 @@ function Conversation({
             onClick={() =>
               reply.mutate({
                 path: "reply",
-                data: { body, id, copy, thread: t.thread },
+                data: { body, id, copy, thread: t.thread, revision: base },
               })
             }
           >
@@ -311,7 +382,7 @@ export function SharedInbox({ account }: { account: string }) {
     refetchInterval: 15000,
     gcTime: 0,
   });
-  if (q.isError)
+  if (q.isError && !q.data)
     return (
       <p role="alert">Inbox unavailable. Check access and database setup.</p>
     );
@@ -321,6 +392,11 @@ export function SharedInbox({ account }: { account: string }) {
   return (
     <section className="space-y-4 text-sm">
       <h2 className="text-xl font-semibold">rbm@dotmobile.app</h2>
+      {q.isError && (
+        <p role="alert">
+          Could not refresh the inbox. Claims may be out of date.
+        </p>
+      )}
       <p>
         Sending: {data.sending} · Receiving: {data.receiving}{" "}
         {data.last && `· Last received ${date(data.last)}`}
@@ -351,6 +427,11 @@ export function SharedInbox({ account }: { account: string }) {
                   </div>
                   <div className="truncate font-semibold">{x.subject}</div>
                   <div className="truncate">{x.address}</div>
+                  {x.status !== "closed" && (
+                    <div className="truncate text-xs font-medium my-1">
+                      {handling(x)}
+                    </div>
+                  )}
                   {x.failed && (
                     <Badge variant="destructive">Check delivery</Badge>
                   )}
@@ -367,7 +448,7 @@ export function SharedInbox({ account }: { account: string }) {
         </Card>
         {t ? (
           <Conversation
-            key={t.thread}
+            key={`${account}:${t.thread}`}
             thread={t}
             rules={data.rules}
             account={account}
