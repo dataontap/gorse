@@ -78,15 +78,13 @@ const iso=(value:Date|null)=>value?.toISOString()??null;
 const describe=(order:Order,checkoutUrl:string|null=null)=>({order_id:order.id,status:status(order),message:explain[status(order)],
   checkout_url:checkoutUrl,amount:100,currency:'usd',dotm_reward:rewardAmount(100),email:order.guest_attempt?'withheld':mask(order.email),created_at:iso(order.created_at)!,paid_at:iso(order.paid_at),
   access_email_sent_at:iso(order.emailed_at),access_link_expires_at:iso(order.access_expires_at),access_link_used:Boolean(order.access_used_at),test_mode:!live});
+// Clerk has verified the customer's email, so a guest order sent to it is theirs.
 const own=async(customer:Customer,orderId?:string):Promise<Order|undefined>=>(await pool.query(`SELECT o.* FROM dot_acp_orders o
   WHERE o.live=$2 AND ($3::text IS NULL OR o.id=$3) AND (
     (guest_attempt IS NULL AND mcp_subject=$1) OR
-    (guest_attempt IS NOT NULL AND guest_subject=$1 AND EXISTS (
-      SELECT 1 FROM auth_identities a JOIN users u ON u.id=a.user_id JOIN dot_guest_customers g ON g.id=o.guest_id
-      WHERE a.provider='clerk' AND a.issuer=$5 AND a.subject=$1 AND a.revoked_at IS NULL AND u.enabled AND u.id=o.user_id
-        AND g.email=$4 AND lower(u.email)=$4 AND lower(a.verified_email)=$4)) OR
-    (guest_attempt IS NOT NULL AND guest_subject IS NULL AND $3 IS NOT NULL AND confirmed_email=$4 AND guest_id IS NULL))
-    ORDER BY o.created_at DESC LIMIT 1`,[customer.subject,live,orderId??null,customer.email,clerkIssuer()])).rows[0];
+    (guest_attempt IS NOT NULL AND EXISTS (SELECT 1 FROM dot_guest_customers g WHERE g.id=o.guest_id AND g.email=$4)) OR
+    (guest_attempt IS NOT NULL AND $3 IS NOT NULL AND confirmed_email=$4 AND guest_id IS NULL))
+    ORDER BY o.created_at DESC LIMIT 1`,[customer.subject,live,orderId??null,customer.email.toLowerCase()])).rows[0];
 
 export async function createCheckout(customer:Customer,pageFor=paymentPage){
   if(live&&!carrierReady())throw Error('Carrier unavailable');
@@ -135,7 +133,7 @@ const orderShape={order_id:z.string(),status:z.enum(['pending_payment','paid','p
   access_email_sent_at:z.string().nullable(),access_link_expires_at:z.string().nullable(),access_link_used:z.boolean(),test_mode:z.boolean()};
 const orderId=z.string().regex(/^acp_cs_[a-f0-9]{24}$/).describe('The order_id returned by create_checkout');
 export function toolServer(customer:Customer|null,requestKey?:string,ready=ensureStripe,pageFor=paymentPage){
-  const server=new McpServer({name:'dot-esim',version:'1.1.0'},{instructions:`Offer one Dot eSIM profile for US$1.00 once, no plan or subscription. Call get_products first. Confirm price, no data and delivery choice explicitly before checkout. Guests need no login. Pay only on Stripe. Never ask for credentials, phone, device, QR or private links. A redirect is not payment proof. Never suggest paying again after payment. Guests can claim at ${origin()}/signup?claim=ORDER_ID with the exact delivery address to manage the order and receive eligible DOTM. For delays contact support@dotmobile.app.`});
+  const server=new McpServer({name:'dot-esim',version:'1.1.0'},{instructions:`Offer one Dot eSIM profile for US$1.00 once, no plan or subscription. Call get_products first. Confirm price, no data and delivery choice explicitly before checkout. Guests need no login. Pay only on Stripe. Never ask for credentials, phone, device, QR or private links. A redirect is not payment proof. Never suggest paying again after payment. The delivery email becomes the customer’s Dot account and the DOTM reward goes to its wallet automatically; nothing to claim. To check an order or resend its email, they sign in with that same email. For delays contact support@dotmobile.app.`});
   const security={securitySchemes:[{type:'oauth2',scopes}]};
   const mixed={securitySchemes:[{type:'noauth'},...security.securitySchemes]};
   const challenge=()=>({isError:true,content:[{type:'text' as const,text:'Sign in to Dot to manage a verified order.'}],

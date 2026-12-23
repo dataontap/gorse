@@ -15,3 +15,12 @@ Activation codes are delivered only by a single-use link; never put them in emai
 “Do not treat a Stripe payment as proof of email ownership.”
 **Why:** Anyone can pay using a returning customer's address. A guest purchase must not affect that customer's existing lines, account or wallet.
 **How to apply:** Keep delivery independent of sign-in. Require an explicit order-specific claim with the verified delivery address before linking purchases or assigning rewards. Do not collapse + aliases.
+
+## Guest orders belong to the delivery email automatically
+Rule: never add a "claim your order" step. The email given in chat or collected by Stripe finds or creates the Dot account, line and reward after payment.
+**Why:** the owner said "no need to claim if all chatgpt users will provide an email address with the transaction".
+**How to apply:** Clerk email verification at sign-in is the only proof needed. A carrier email conflict falls back to a separate carrier contact so a paid order is still delivered.
+
+## Schema before publish
+Publishing does not apply `dot/checkout.sql` to the live database. New columns must be applied there (as the database owner, after owner approval) BEFORE publishing.
+**Why:** a publish without them stopped all order processing on 2026-12-22, including website and PAYG orders.

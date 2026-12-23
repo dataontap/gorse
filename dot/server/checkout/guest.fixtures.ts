@@ -13,9 +13,9 @@ import {acpCheckout,paymentPage} from './acp';
 import {toolServer,esimMcp,orderStatus,resendEmail,status} from './mcp';
 import {acceptAcpPayments,issueAcpLine,issueAcpPaid} from './fulfill';
 import {redeem,resendAccess,sandboxLine,sendAccessEmail,sendAccessEmails} from './access';
-import {claimOrder} from './claim';
-import {clerkIssuer,verifiedEmailProfile} from '../clerk-auth';
+import {verifiedEmailProfile} from '../clerk-auth';
 import {recordRewards} from './rewards';
+import {createWallets} from './wallets';
 
 export async function guestFixtures(){
   assert.match(new URL(process.env.DOT_DATABASE_URL!).searchParams.get('host')||'',/^\/tmp\/dot-checkout-test\./);
@@ -66,19 +66,33 @@ export async function guestFixtures(){
   for(const key of [existing,id,collect]){assert.equal((await reward(key))[0].user_id,null);assert.equal((await row(key)).email,null)}
   console.log('Guest checkout, alias, existing address, collection, retries, expiry, delayed and duplicate payment, mismatch passed');
   let calls=0,unavailable=true;
+  const issued:any[]=[];
   const issue=async(key:string)=>{
     let alias='';
     return issueAcpLine(key,{
-      brand:async()=>{if(key===collect&&unavailable)throw Error();return 'brand'},
-      provision:async({email}:any)=>{alias=email;assert.match(email,/@guest\.dotmobile\.app$/);return {endUserId:'eu'+key,recovered:false}},
-      get:async()=>({email:alias,brandId:'brand',endUserId:'eu'+key}),
-      guestLine:async(input:any)=>{calls++;assert.deepEqual(input,{endUserId:'eu'+key,countryCode:'CA'});if(key===existing)throw Error('ambiguous');return {lineId:await sandboxLine(key)}}
-    } as any,paid);
+      brand:async()=>'brand',baseUrl:()=>'fixture',
+      findByEmail:async()=>key===existing?{endUserId:'someone-else'}:null,
+      provision:async({email:used}:any)=>{alias=used;return {endUserId:'eu'+key,recovered:false}},
+      get:async(who:string)=>who==='someone-else'?{email:'known@example.test',brandId:'other',endUserId:who}:{email:alias,brandId:'brand',endUserId:who},
+      line:async(input:any)=>{calls++;issued.push(input);return {ok:true,body:{lineId:await sandboxLine(key)}}},
+      guestLine:async(input:any)=>{calls++;assert.equal(key,existing,'only when the email has a carrier conflict');assert.match(alias,/@guest\.dotmobile\.app$/);assert.deepEqual(input,{endUserId:'eu'+key,countryCode:'CA'});throw Error('ambiguous')},
+    } as any,async()=>{if(key===collect&&unavailable)throw Error();return false});
   };
+  await sql(`update users set oxio_end_user_id=null where email='known@example.test'`);
   await Promise.all([issueAcpPaid(issue),issueAcpPaid(issue)]);await issueAcpPaid(issue);
   assert.equal(calls,2);assert.equal((await row(existing)).state,'review');assert.equal((await row(collect)).guest_retries,1);
   unavailable=false;await sql('update dot_acp_orders set retry_after=now()');await issueAcpPaid(issue);await issueAcpPaid(issue);
-  assert.equal(calls,3);assert.equal((await row(id)).state,'issued');assert.equal((await row(id)).user_id,null);
+  assert.equal(calls,3);assert.equal((await row(id)).state,'issued');
+  // The email from Stripe is enough: one account, its lines and its rewards, with nothing to claim.
+  const owner=(await sql('select id,oxio_end_user_id from users where email=$1',[email])).rows;
+  assert.equal(owner.length,1);assert.equal(owner[0].oxio_end_user_id,'eu'+id);
+  assert.deepEqual(issued.map(i=>[i.userId,i.force]),[[owner[0].id,false],[owner[0].id,true]],'both eSIMs are on the same account');
+  await recordRewards();await createWallets();
+  for(const key of [id,collect]){assert.equal((await row(key)).user_id,owner[0].id);assert.deepEqual((await reward(key)).map(r=>r.user_id),[owner[0].id])}
+  assert.equal((await sql('select 1 from dot_wallets where user_id=$1',[owner[0].id])).rowCount,1);
+  const known=(await sql(`select id from users where email='known@example.test'`)).rows;assert.equal(known.length,1);
+  assert.equal((await reward(existing))[0].user_id,known[0].id);assert.equal((await reward(mismatch))[0].user_id,null);
+  assert.equal((await sql('select 1 from auth_signin_cohort where user_id=$1 and email_lower=$2',[owner[0].id,email])).rowCount,1,'they can sign in later with that email');
   const mail:any[]=[];
   await sendAccessEmails(async m=>{mail.push(m);throw Error()},undefined,paid);
   await sql('update dot_acp_orders set email_attempt_at=null');await sendAccessEmails(async m=>{mail.push(m)},undefined,paid);
@@ -87,31 +101,21 @@ export async function guestFixtures(){
   const realFetch=globalThis.fetch;let message:any;
   globalThis.fetch=async(_,opts)=>{message=JSON.parse(String(opts?.body));return new Response('{}')};
   try{await sendAccessEmail({...pair[0],email:'check@resend.dev'})}finally{globalThis.fetch=realFetch}
-  for(const body of [message.text,message.html])for(const word of [id,'Payment confirmed','iOS','Android','No data plan','support@dotmobile.app','signup?claim='+id])assert.ok(body.includes(word));
+  for(const body of [message.text,message.html])for(const word of [id,'Payment confirmed','iOS','Android','No data plan','support@dotmobile.app','/signup?next=/me/billing'])assert.ok(body.includes(word),word);
+  assert.doesNotMatch(message.text+message.html,/claim/i);
   let clicks=0;
   runInNewContext(readFileSync('client/public/static/esim-access.js','utf8'),{location:{hash:'#'+token},document:{getElementById:()=>({addEventListener:()=>clicks++})},fetch:()=>assert.fail()});
   assert.equal(clicks,2);assert.equal((await row(id)).access_used_at,null);
   console.log('Isolated profile, safe retry, ambiguous review, email contents and retry, scanner visit passed');
-  await sql(`create table invites(id text,role text,invited_by_user_id text,expires_at timestamp,status text,organization_id text,brand_id text,email text,created_at timestamp)`);
   const me={subject:'user_guest',email,firstName:null,lastName:null};
-  assert.equal(await orderStatus(me,id,paid),null);assert.equal(await resendEmail(me,id),null);
-  const profile={email,clerkUserId:me.subject};
   assert.throws(()=>verifiedEmailProfile(me.subject,{emailAddresses:[{emailAddress:email,verification:{strategy:'email_code',status:'unverified'}}]}));
-  assert.equal(await claimOrder(id,{...profile,email:'other@example.test'},paid),false);
-  assert.deepEqual(await Promise.all([claimOrder(id,profile,paid),claimOrder(id,profile,paid)]),[true,true]);
-  assert.equal(await claimOrder(id,{...profile,clerkUserId:'user_other'},paid),false);
-  assert.equal((await sql('select * from users where email=$1',[email])).rowCount,1);
-  assert.equal((await row(collect)).user_id,null);await recordRewards();
-  assert.equal((await reward(id)).length,1);assert.equal((await reward(id))[0].user_id,(await row(id)).user_id);
-  assert.equal((await reward(collect))[0].user_id,null);
-  await sql(`update auth_identities set subject='user_known',issuer=$1,provider='clerk' where verified_email='known@example.test'`,[clerkIssuer()]);
-  assert.ok(await claimOrder(existing,{email:'known@example.test',clerkUserId:'user_known'},paid));
-  assert.equal((await orderStatus(me,id,paid))?.status,'access_email_sent');assert.equal(await orderStatus({...me,subject:'user_other'},id,paid),null);
+  for(const other of ['other@example.test','new@example.test']){assert.equal(await orderStatus({...me,email:other},id,paid),null);assert.equal(await resendEmail({...me,email:other},id),null)}
+  assert.equal((await orderStatus(me,id,paid))?.status,'access_email_sent');
   assert.equal(await resendAccess(id),'recent');await sql(`update dot_acp_orders set emailed_at=now()-interval '3 minutes' where id=$1`,[id]);
   assert.equal(await resendAccess(id),'queued');assert.equal(await redeem(token,paid),null);
   await sendAccessEmails(async m=>{mail.push(m)},undefined,paid);
   const fresh=mail.at(-1).link.split('#')[1];assert.equal(await redeem(fresh,async()=>true),null);assert.equal(status(await row(id)),'refunded');
-  console.log('Verified claims, account isolation, one reward per order, resend and refund passed');
+  console.log('Automatic accounts and wallets, account isolation, one reward per order, resend and refund passed');
   for(const signed of [null,me]){
     const [clientTransport,serverTransport]=InMemoryTransport.createLinkedPair();
     const tools=toolServer(signed,undefined,async()=>{},async order=>{

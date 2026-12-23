@@ -68,8 +68,9 @@ async function linkIdentity(user:Buyer,api:Carrier):Promise<{endUserId:string;kn
   try{identity=await findIdentity(user.id,user.email,api)}catch{throw new NotStarted('Carrier lookup unavailable')}
   let known=identity.status==='known';
   if(identity.status==='new'){
-    const brandId=await api.brand();
-    if(!brandId)throw Error('Brand required');
+    let brandId;
+    try{brandId=await api.brand()}catch{throw new NotStarted('Carrier lookup unavailable')}
+    if(!brandId)throw new NotStarted('Brand required');
     const created=await api.provision({email:user.email,firstName:user.firstName,lastName:user.lastName});
     if(created.recovered){
       // The carrier knew this email although the lookup had missed it.
@@ -106,7 +107,8 @@ export async function issueLine(userId:string,api:Carrier=carrier):Promise<strin
  * The local record for a ChatGPT buyer. A new one can be claimed later by signing
  * up with the same email: Clerk must verify that email first.
  */
-async function acpBuyer(order:{email:string;first_name:string|null;last_name:string|null}){
+type AcpBuyer=Buyer&{enabled:boolean;endUserId:string|null};
+async function acpBuyer(order:{email:string;first_name:string|null;last_name:string|null}):Promise<AcpBuyer[]>{
   const client=await pool.connect();
   try{
     await client.query('BEGIN');
@@ -124,8 +126,21 @@ async function acpBuyer(order:{email:string;first_name:string|null;last_name:str
     return rows;
   }catch(error){await client.query('ROLLBACK');throw error}finally{client.release()}
 }
-// The carrier requires an email. Use an opaque, order-specific Dot address,
-// never the unverified delivery address or an existing subscriber's identity.
+/**
+ * Give a guest order to the Dot account with its delivery email, creating the account if
+ * needed. Only someone who can open that inbox can sign in to it. Null when there is no usable account.
+ */
+export async function linkGuest(orderId:string):Promise<AcpBuyer|null>{
+  const {rows:[guest]}=await pool.query(`SELECT g.email,o.first_name,o.last_name FROM dot_acp_orders o JOIN dot_guest_customers g ON g.id=o.guest_id WHERE o.id=$1`,[orderId]);
+  if(!guest)return null;
+  const buyers=await acpBuyer(guest);
+  if(buyers.length!==1||!buyers[0].enabled)return null;
+  await pool.query(`WITH linked AS (UPDATE dot_acp_orders SET user_id=$2 WHERE id=$1)
+    UPDATE dot_rewards SET user_id=$2 WHERE order_key='acp:'||$1 AND user_id IS NULL AND state='waiting'`,[orderId,buyers[0].id]);
+  return buyers[0];
+}
+// For a paid guest order whose email cannot use its own carrier record. The customer still
+// gets the eSIM, under an opaque address that belongs to this order only.
 async function issueGuestLine(orderId:string,api:Carrier){
   let brand;
   try{brand=await api.brand()}catch{throw new NotStarted()}
@@ -148,9 +163,14 @@ export async function issueAcpLine(orderId:string,api:Carrier=carrier,reversed=p
   let refunded;
   try{refunded=await reversed(order.session_id)}catch{throw new NotStarted('Payment check unavailable')}
   if(refunded)throw new Reversed('Payment was refunded or disputed');
-  if(order.guest_attempt)return issueGuestLine(orderId,api);
-  let buyers;
-  try{buyers=await acpBuyer(order)}catch{throw new NotStarted('Account lookup unavailable')}
+  let buyers:AcpBuyer[];
+  try{
+    if(order.guest_attempt){
+      const guest=await linkGuest(orderId);
+      if(!guest||!guest.endUserId&&(await findIdentity(guest.id,guest.email,api)).status==='conflict')return issueGuestLine(orderId,api);
+      buyers=[guest];
+    }else buyers=await acpBuyer(order);
+  }catch{throw new NotStarted('Account lookup unavailable')}
   const [buyer]=buyers;
   if(buyers.length!==1||!buyer.enabled)throw Error('Identity needs review');
   await pool.query('UPDATE dot_acp_orders SET user_id=$2 WHERE id=$1',[orderId,buyer.id]);
@@ -209,7 +229,7 @@ export async function reconcile(){
   await acceptPayments();
   await acceptAcpPayments();
   await acceptPaygPayments();
-  if(!live){await issueAcpPaid(order=>sandboxLine(order));await sendAccessEmails();await rewardPass();return}
+  if(!live){await issueAcpPaid(async order=>{await linkGuest(order);return sandboxLine(order)});await sendAccessEmails();await rewardPass();return}
   if(!carrierReady())return;
   await issuePaid();
   await issueAcpPaid();

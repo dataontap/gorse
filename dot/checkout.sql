@@ -88,7 +88,7 @@ ALTER TABLE dot_acp_orders
   ADD COLUMN IF NOT EXISTS guest_attempt text,
   ADD COLUMN IF NOT EXISTS confirmed_email text,
   ADD COLUMN IF NOT EXISTS guest_id uuid REFERENCES dot_guest_customers(id),
-  ADD COLUMN IF NOT EXISTS guest_subject text,
+  ADD COLUMN IF NOT EXISTS guest_subject text, -- no longer used
   ADD COLUMN IF NOT EXISTS guest_intent text,
   ADD COLUMN IF NOT EXISTS guest_carrier_id text UNIQUE,
   ADD COLUMN IF NOT EXISTS guest_retries integer NOT NULL DEFAULT 0,

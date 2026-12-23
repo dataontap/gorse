@@ -1,4 +1,3 @@
-import {claimRoutes} from "./checkout/claim";
 import {checkoutRoutes} from "./checkout/routes";
 import {stripeWebhook} from "./checkout/stripe";
 import {acpCheckout} from "./checkout/acp";
@@ -236,7 +235,6 @@ dotRoutes(app);
 checkoutRoutes(app);
 paygRoutes(app);
 rewardRoutes(app);
-claimRoutes(app);
 app.use(brandWorkspaceBoundary);
 app.use(subscriberPortalBoundary);
 

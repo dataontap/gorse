@@ -66,7 +66,7 @@ Every paid order earns 10.33% of its US dollar price in DOTM, at a fixed 1 DOTM 
 
 - [ChatGPT eSIM tools](esim-mcp.md) at `/mcp/esim` allow guests to buy; order management requires sign-in. `DOT_GUEST_CHECKOUT` gates new live guest checkout. See the linked guide before rollback.
 - The older `/acp` checkout (`server/checkout/acp.ts`) uses access keys, stored only as SHA-256 hashes in `dot_acp_keys`. Its description is at `/static/openapi_acp.json`.
-- Both sell only the US$1 eSIM. A buyer without an account can claim one later by verifying the same email.
+- Both sell only the US$1 eSIM. The delivery email becomes the buyer's Dot account automatically. They can sign in later by verifying that email.
 
 ## The single Owner
 
