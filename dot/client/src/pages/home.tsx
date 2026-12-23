@@ -35,6 +35,16 @@ export default function Home() {
     queryKey: ["/api/auth/user"],
   });
 
+  // Customers who only have a SIM start on Plans, where their eSIM and data options are.
+  const isSubscriber = (user?.role as string) === "user" || (user?.role as string) === "tester";
+  const hasLine = !!user?.oxioLineId;
+  const subs = useQuery<{ status: string | null }[]>({
+    queryKey: ["/api/v1/me/subscriptions"],
+    enabled: isSubscriber && hasLine,
+  });
+  const simOnly = hasLine && !!subs.data && !subs.data.some((s) => !["cancelled", "expired"].includes(s.status ?? ""));
+  const choosing = isSubscriber && hasLine && subs.isLoading;
+
   const realRole = user?.realRole ?? user?.role;
   const isAdminOrOwner = realRole === "admin" || realRole === "owner";
   const currentViewAs = user?.viewAsRole ?? null;
@@ -78,10 +88,10 @@ export default function Home() {
   // Genuine Agents keep their queue landing; Agent previews start in My account.
   // Owners/Admins signing in at "/" also start in My account.
   useEffect(() => {
-    if (!isLoading && user) {
+    if (!isLoading && user && !choosing) {
       const effectiveRole = user.role as string;
       if (effectiveRole === "user" || effectiveRole === "tester") {
-        setLocation("/me");
+        setLocation(simOnly ? "/me/plans" : "/me");
       } else if (effectiveRole === "partner") {
         setLocation("/partner");
       } else if (effectiveRole === "curp") {
@@ -94,7 +104,7 @@ export default function Home() {
         setLocation("/me");
       }
     }
-  }, [isLoading, user, setLocation]);
+  }, [isLoading, user, choosing, simOnly, setLocation]);
 
   // Close the "What's hidden" dialog whenever preview mode ends so it doesn't
   // re-appear on the next preview session.
@@ -119,7 +129,7 @@ export default function Home() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading || isSubscriber) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />

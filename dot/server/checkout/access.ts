@@ -60,12 +60,12 @@ export async function sendAccessEmail({guestOrder,key,email,link,expiresAt,test}
     html:`<div style="background:#222;color:#fff;font-family:Arial,sans-serif;padding:32px"><div style="max-width:480px;margin:auto">
 <img src="${site}/favicon.png" width="56" height="56" alt="Dot"><h1 style="color:#fff478;font-size:28px">Your Dot eSIM is ready</h1>${note?`<p><strong>${note}</strong></p>`:''}
 <p>${how}</p>
-<p style="margin:24px 0"><a href="${app}" style="display:inline-block;background:#509aff;color:#fff;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:600">Open my eSIM in the app</a></p>
+<p style="margin:24px 0"><a href="${app}" target="_blank" rel="noopener" style="display:inline-block;background:#509aff;color:#fff;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:600">Open my eSIM in the app</a></p>
 <p>${steps}</p>
 ${receipt?`<p>${receipt}</p>`:''}<p>This is an eSIM profile only. No data plan is included.</p>
 <p>${earns(100)} They go to your Dot wallet in the app.</p>
 ${esimSetupHtml()}
-<p style="font-size:13px;color:#ccc">Can’t sign in? <a style="color:#8fb2f2" href="${link}">Use this backup link</a>. It shows your QR code once and expires on ${expires}. Do not forward it. Help: support@dotmobile.app</p></div></div>`};
+<p style="font-size:13px;color:#ccc">Can’t sign in? <a style="color:#8fb2f2" href="${link}" target="_blank" rel="noopener">Use this backup link</a>. It shows your QR code once and expires on ${expires}. Do not forward it. Help: support@dotmobile.app</p></div></div>`};
   const apiKey=process.env.DOT_ESIM_EMAIL_KEY, from=process.env.DOT_ESIM_EMAIL_FROM;
   // Outside production, only the email provider's own test inbox gets real mail.
   if(!live&&!(apiKey&&email.endsWith('@resend.dev'))){

@@ -57,7 +57,7 @@ function EsimCheckout(){
       {['delayed','paid'].includes(state)&&<a className={button} href="/checkout?result=success">Check payment status</a>}
       {['review','emailConflict'].includes(state)&&<a className={button} href="/support">Contact support</a>}
       {['paid','activating','issued','testPaid'].includes(state)&&<p>You earned {rewardAmount(100)} DOTM tokens. They go to <a className="underline underline-offset-4" href="/me/billing">your Dot wallet</a>.</p>}
-      <a className="block text-center underline underline-offset-4" href={state==='issued'?'/me/plans':'/me'}>{state==='issued'?'Open My eSIM':'Go to my account'}</a>
+      <a className="block text-center underline underline-offset-4" href={['issued','existing'].includes(state)?'/me/plans':'/me'}>{['issued','existing'].includes(state)?'Open My eSIM':'Go to my account'}</a>
     </section>
   </main>;
 }
