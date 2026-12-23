@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Dot eSIM">
+  <defs>
+    <linearGradient id="dot-bg" x1="26" y1="26" x2="230" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1220"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="dot-ring" x1="60" y1="60" x2="196" y2="196" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#22C55E"/>
+    </linearGradient>
+  </defs>
+  <rect x="26" y="26" width="204" height="204" rx="44" fill="url(#dot-bg)" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="3"/>
+  <circle cx="128" cy="128" r="60" fill="none" stroke="url(#dot-ring)" stroke-width="6"/>
+  <ellipse cx="128" cy="128" rx="28" ry="60" fill="none" stroke="#38BDF8" stroke-opacity="0.7" stroke-width="4"/>
+  <line x1="68" y1="128" x2="188" y2="128" stroke="#38BDF8" stroke-opacity="0.7" stroke-width="4"/>
+  <circle cx="128" cy="128" r="15" fill="#22C55E"/>
+  <circle cx="128" cy="128" r="6" fill="#F8FAFC"/>
+</svg>

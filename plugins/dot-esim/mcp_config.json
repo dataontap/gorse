@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "esim": {
+      "url": "https://gorse.dotmobile.app/mcp/esim",
+      "oauth": {
+        "clientId": "GKLKAaLC7ADgn7c0"
+      }
+    }
+  }
+}
