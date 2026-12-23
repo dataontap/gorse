@@ -15,12 +15,16 @@
 // on (actorId, targetUserId). When the cache misses or has expired the
 // detail endpoint returns 428 Precondition Required, prompting the agent to
 // re-acknowledge.
-import { Router, type Request } from "express";
+import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import * as storage from "./storage";
-import { requireStaff } from "./middleware/auth";
+import { getEffectiveRole, requireStaff } from "./middleware/auth";
+import { staffScopeAllows } from "./user360-scope";
+import { createOffer, OfferError, offerStatus } from "./checkout/offers";
+import { notifyUser } from "./notification-targeting";
 import { sessionPool } from "@shared/db";
 import type { User } from "@shared/schema";
+import { GLOBAL_PAYG_PATH } from "@shared/agent-links";
 import { activationOptions, activateStaff } from "./staff-activation";
 
 export const agentCrmRouter = Router();
@@ -78,6 +82,57 @@ agentCrmRouter.post("/users/:id/activate", async (req, res) => {
     const result = await activateStaff(req, req.params.id, "agent_crm");
     res.status(result.status === "pending" ? 202 : 201).json(result);
   } catch (e: any) { res.status(e.statusCode || 400).json({ message: e.message, status: e.status || "failed" }); }
+});
+
+// A payment link for 10 GB more, with an optional discount. The customer always
+// pays; nothing here adds data or charges a card.
+async function assertOfferAccess(req: Request): Promise<string> {
+  const actor = getActor(req);
+  const role = getEffectiveRole(req) ?? "user";
+  const target = await storage.getUser(req.params.id);
+  if (!target) throw new OfferError("User not found", 404);
+  if (!staffScopeAllows(role, actor.organizationId, target.organizationId)) {
+    throw new OfferError("Subscriber is outside your organization scope", 403);
+  }
+  if (!ackValid(actor.id, target.id)) throw new OfferError("CPNI acknowledgement required", 428);
+  return role;
+}
+function offerFailure(res: Response, error: unknown) {
+  if (error instanceof OfferError) return res.status(error.statusCode).json({ message: error.message });
+  console.error("[agent-crm] data offer failed:", error instanceof Error ? error.message : "unknown");
+  return res.status(500).json({ message: "The payment link is not available right now." });
+}
+
+agentCrmRouter.get("/users/:id/data-offer", async (req, res) => {
+  try {
+    await assertOfferAccess(req);
+    res.json(await offerStatus(req.params.id));
+  } catch (e) { offerFailure(res, e); }
+});
+
+agentCrmRouter.post("/users/:id/data-offer", async (req, res) => {
+  try {
+    const role = await assertOfferAccess(req);
+    const actor = getActor(req);
+    const { price, ...status } = await createOffer({ id: actor.id, role }, req.params.id, req.body?.percent);
+    const percent = status.offer?.percent ?? 0;
+    // The offer row is the permanent record of who gave what; this puts it in the activity feed too.
+    await storage.createUserLog({
+      userId: req.params.id,
+      action: `DATA_OFFER by ${actor.email ?? actor.id} (role=${role}): 10 GB at ${price}, ${percent}% off`,
+      ipAddress: req.ip ?? null,
+      userAgent: req.get("user-agent") ?? null,
+      status: "success",
+    }).catch(() => console.warn("[agent-crm] data offer activity log failed"));
+    await notifyUser(req.params.id, {
+      category: "account_subscription",
+      title: "Add 10 GB of data",
+      message: `Dot support sent you a link to buy 10 GB for ${price}${percent ? ` (${percent}% off)` : ""}. This price is good for 7 days.`,
+      icon: "Smartphone",
+      metadata: { redirectUrl: GLOBAL_PAYG_PATH },
+    });
+    res.status(201).json(status);
+  } catch (e) { offerFailure(res, e); }
 });
 
 // Returns only id/name/email + masked phone so the search list itself is

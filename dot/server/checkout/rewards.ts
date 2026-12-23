@@ -52,7 +52,7 @@ function ethereum(){
 export type Chain=NonNullable<ReturnType<typeof ethereum>>;
 
 const orders=`SELECT 'esim:'||id AS key,user_id,live,state,paid_at,session_id,100 AS cents FROM dot_esim_orders
-  UNION ALL SELECT 'payg:'||id,user_id,live,state,paid_at,session_id,2000 FROM dot_payg_orders
+  UNION ALL SELECT 'payg:'||id,user_id,live,state,paid_at,session_id,amount_cents FROM dot_payg_orders
   UNION ALL SELECT 'acp:'||o.id,CASE WHEN o.guest_attempt IS NOT NULL THEN o.user_id ELSE coalesce(o.user_id,(SELECT u.id FROM users u WHERE lower(u.email)=lower(o.email) LIMIT 1)) END,o.live,o.state,o.paid_at,o.session_id,100 FROM dot_acp_orders o`;
 /** Give each paid order its reward, once. */
 export async function recordRewards(){

@@ -105,3 +105,15 @@ CREATE TABLE IF NOT EXISTS dot_checkins (
   updated_at timestamptz NOT NULL DEFAULT now(), created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(user_id, step)
 );
+-- Payment links for 10 GB sent by support. The price, any discount and who gave it are fixed when the link is made.
+CREATE TABLE IF NOT EXISTS dot_payg_offers (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  live boolean NOT NULL, percent integer NOT NULL CHECK(percent BETWEEN 0 AND 50),
+  actor_id varchar REFERENCES users(id) ON DELETE SET NULL, actor_role text NOT NULL,
+  expires_at timestamptz NOT NULL DEFAULT now()+interval '7 days', created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS dot_payg_offers_user ON dot_payg_offers(user_id,live,created_at DESC);
+-- What the customer is asked to pay. Orders from before discounts were all US$20.
+ALTER TABLE dot_payg_orders ADD COLUMN IF NOT EXISTS amount_cents integer NOT NULL DEFAULT 2000 CHECK(amount_cents BETWEEN 1000 AND 2000),
+  ADD COLUMN IF NOT EXISTS offer_id uuid REFERENCES dot_payg_offers(id) ON DELETE SET NULL;

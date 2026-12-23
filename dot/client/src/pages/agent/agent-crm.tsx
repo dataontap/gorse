@@ -35,6 +35,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { SupportAgentChat } from "@/components/scoped-agents";
 import { StaffLineActivation } from "@/components/staff-line-activation";
 import { StaffPlanBalances } from "@/components/plan-balances";
+import { StaffDataOffer } from "@/components/staff-data-offer";
 
 type SearchHit = {
   id: string;
@@ -358,6 +359,7 @@ function CrmDetailView({ detail, onReAck }: { detail: CrmDetail; onReAck: () => 
         </CardContent>
       </Card>
       <StaffPlanBalances userId={u.id} cpniExpiresAt={detail.ackExpiresAt} onAcknowledge={onReAck} />
+      <StaffDataOffer key={u.id} userId={u.id} />
       <StaffLineActivation userId={u.id} base="/api/agent-crm/users" />
 
       <Tabs defaultValue="tickets">

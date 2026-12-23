@@ -54,6 +54,7 @@ There are four smaller roles. A **Tester** is a customer who can also run servic
 | Action | Agent | Admin | Owner |
 |---|:---:|:---:|:---:|
 | Work support tickets and look up customers | Yes | Yes | Yes |
+| Send a customer a payment link for 10 GB, with up to 50% off | Yes | Yes | Yes |
 | See network health | Yes | Yes | Yes |
 | Manage the support team, skills and shared saved answers | No | Yes | Yes |
 | Manage users, orders, products, eSIM stock and campaigns | No | Yes | Yes |
@@ -68,7 +69,7 @@ There are four smaller roles. A **Tester** is a customer who can also run servic
 Agents are people on the support team. They are different from the AI agents described below.
 
 - **Tickets:** claim a ticket in their skill area, reply, use saved answers, pass it to a qualified colleague, or escalate it to an admin.
-- **Customer Lookup:** search for a customer and activate a line for them. Before private details open, the agent must confirm why they need them. That confirmation is logged and lasts 30 minutes.
+- **Customer Lookup:** search for a customer, see how much data they have left, activate a line for them, or send them a link to pay for 10 GB more. The agent can take 10%, 25% or 50% off. The data is added after the customer pays. Before private details open, the agent must confirm why they need them. That confirmation is logged and lasts 30 minutes.
 - **Their own work:** set their status, see who is online and check their own results.
 - **Limits:** agents cannot open the admin dashboard, change roles, or reply to a ticket assigned to someone else.
 

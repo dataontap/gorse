@@ -43,6 +43,7 @@ If something goes wrong, stop new orders and background jobs first. Keep new ord
 
 - The live Stripe account is shared with Gorse. Leave its other products, webhooks and subscriptions alone, and never connect the account to another managed StripeSync app.
 - The US$1 eSIM is the `esim_beta` product. Its price is pinned in `server/checkout/stripe.ts`.
+- Support discounts on the 10 GB plan use Stripe coupons named `dot-payg-10-off`, `dot-payg-25-off` and `dot-payg-50-off`. Dot creates each one the first time it is needed. `dot_payg_offers` records who gave each discount. The choices are in `shared/payg-offer.ts`.
 - GLOBAL PAYG is the `global_data_10gb` product at a pinned US$20 price (`server/checkout/payg.ts`). It needs an active line. Its plan row stays `inactive` so that older free activation paths cannot use it.
 - Test payments must never reach the carrier.
 - Compare orders in `review` with carrier records before you act. Never simply retry them.

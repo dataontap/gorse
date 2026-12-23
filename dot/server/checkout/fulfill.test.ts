@@ -201,6 +201,32 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
     assert.equal(sent,1,'an uncertain result is never sent again');assert.equal(await third.state(),'review');
     assert.equal(await count('payments'),3);
 
+    // Support sends a payment link. The customer pays the price it promised, once.
+    const {activeOffer,createOffer,offerStatus}=await import('./offers');const agent={id:'other',role:'agent'};
+    await assert.rejects(createOffer(agent,user,25),/manual check/,'never asks for a second payment');
+    await sql(`update dot_payg_orders set state='issued',paid_at=now()-interval '1 minute' where id=$1`,[third.id]);
+    for(const bad of [100,51,-10,'25',undefined])await assert.rejects(createOffer(agent,user,bad),/listed discounts/);
+    await assert.rejects(createOffer({id:user,role:'agent'},user,50),/own account/);
+    await createOffer(agent,user,50);const sentOffer=await createOffer(agent,user,25);
+    assert.deepEqual([sentOffer.price,sentOffer.offer?.percent,sentOffer.offer?.cents],['US$15.00',25,1500],'the newest link wins');
+    assert.equal(await activeOffer('other'),null,'the price belongs to one account');
+    const deal=await buy(4,{amount_total:1500});
+    await acceptPaygPayments();assert.equal(await deal.state(),'open','a discount the order does not have is refused');
+    await sql(`update dot_payg_orders set amount_cents=1500,offer_id=$2 where id=$1`,[deal.id,sentOffer.offer!.id]);
+    await acceptPaygPayments();assert.equal(await deal.state(),'open','the item must cost the same');
+    await sql(`update stripe.checkout_session_line_items set _raw_data=_raw_data||'{"amount_total":1500}' where id='li_payg4'`);
+    await acceptPaygPayments();assert.equal(await deal.state(),'paid');
+    assert.equal(await activeOffer(user),null,'used once');assert.equal((await offerStatus(user)).order?.state,'paid');
+    const reduced=(await sql(`select amount,metadata from payments where transaction_id='pi_4'`)).rows[0];
+    assert.deepEqual([reduced.amount,reduced.metadata.paymentAmount,reduced.metadata.offerId],['15.00','15.00',sentOffer.offer!.id]);
+    await deliverPayg(attach('attached'));assert.equal(await deal.state(),'issued');
+    await createOffer(agent,user,10);await sql(`update dot_payg_offers set expires_at=now()-interval '1 second' where percent=10`);
+    assert.equal(await activeOffer(user),null,'expired');
+    const {recordRewards:record}=await import('./rewards');await record();
+    assert.equal((await sql('select amount_cents from dot_rewards where order_key=$1',['payg:'+deal.id])).rows[0].amount_cents,1500,'rewards follow what was paid');
+    await sql('delete from dot_rewards');await sql('delete from dot_payg_orders where id=$1',[deal.id]);
+    await sql(`update dot_payg_orders set state='review',paid_at=now() where id=$1`,[third.id]);
+
     // DOTM rewards: each paid order is minted once, to the customer's own wallet.
     const {recordRewards,mintRewards,walletAddress}=await import('./rewards');const {rewardUnits,rewardAmount,DOTM_TOKEN}=await import('@shared/rewards');
     assert.deepEqual([rewardUnits(100),rewardUnits(2000)],[103300000000000000n,2066000000000000000n]);assert.deepEqual([rewardAmount(100),rewardAmount(2000)],['0.1033','2.066']);

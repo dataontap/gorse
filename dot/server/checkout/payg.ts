@@ -9,6 +9,8 @@ import {attachTopUpPlanToLine} from '../oxio-plan-attach';
 import {refreshOxioLinesForUser} from '../oxio-line-refresh';
 import {earns,ensureStripe,live,origin} from './stripe';
 import {carrierReady,reconcile} from './fulfill';
+import {activeOffer} from './offers';
+import {PAYG_CENTS} from '@shared/payg-offer';
 
 export const PAYG_PLAN=GLOBAL_PAYG_ID;
 const product='global_data_10gb', livePrice='price_1SegOhJnTfh0bNQQqXC0Ogd1';
@@ -30,32 +32,44 @@ const current=async(userId:string)=>(await pool.query(`SELECT o.*,s.expires_at F
 const activeLines=async(userId:string)=>(await pool.query(`SELECT line_id AS id,phone_number AS phone,right(iccid,4) AS iccid FROM oxio_lines
   WHERE user_id=$1 AND archived_at IS NULL AND oxio_environment='production' AND upper(status) IN ('ACTIVE','ACTIVATED') ORDER BY created_at`,[userId])).rows;
 
-export async function startPayg(userId:string,email:string,lineId:string|null){
-  const price=await paygPrice();
-  await pool.query(`INSERT INTO dot_payg_orders(user_id,price_id,live,line_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,[userId,price,live,lineId]);
+/** One reusable coupon per discount, limited to the 10 GB product. Customers see the discount on the Stripe page. */
+async function coupon(stripe:Awaited<ReturnType<typeof getUncachableStripeClient>>,percent:number){
+  const id=`dot-payg-${percent}-off`;
+  try{await stripe.coupons.create({id,name:`${percent}% off from Dot support`,percent_off:percent,duration:'once',applies_to:{products:[product]}})}
+  catch(error){if((error as {code?:string}).code!=='resource_already_exists')throw error}
+  return id;
+}
+
+export async function startPayg(userId:string,email:string,lineId:string|null,shownCents?:number){
+  const price=await paygPrice(), offer=await activeOffer(userId), cents=offer?.cents??PAYG_CENTS;
+  // Never open a payment for a different amount than the page showed.
+  if(shownCents!==undefined&&shownCents!==cents)return {state:'priceChanged',offer};
+  await pool.query(`INSERT INTO dot_payg_orders(user_id,price_id,live,line_id,amount_cents,offer_id) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,[userId,price,live,lineId,cents,offer?.id??null]);
   let {rows:[order]}=await pool.query(`SELECT * FROM dot_payg_orders WHERE user_id=$1 AND live=$2 AND state<>'issued'`,[userId,live]);
   if(!order)return {state:'confirming'};
   if(order.state!=='open')return {state:order.state};
+  const same=()=>order.line_id===lineId&&order.price_id===price&&order.amount_cents===cents&&order.offer_id===(offer?.id??null);
   const stripe=await getUncachableStripeClient();
   if(order.session_id){
     const old=await stripe.checkout.sessions.retrieve(order.session_id);
-    if(old.status==='open'&&old.url&&old.metadata?.validity_seconds===String(GLOBAL_PAYG_SECONDS)&&order.line_id===lineId&&order.price_id===price)return {url:old.url};
+    if(old.status==='open'&&old.url&&old.metadata?.validity_seconds===String(GLOBAL_PAYG_SECONDS)&&same())return {url:old.url};
     if(old.status==='open')try{await stripe.checkout.sessions.expire(old.id)}catch{return {state:'confirming'}}
     else if(old.status!=='expired')return {state:'confirming'};
   }
-  if(order.session_id||order.line_id!==lineId||order.price_id!==price){
-    ({rows:[order]}=await pool.query(`UPDATE dot_payg_orders SET attempt=attempt+1,session_id=NULL,line_id=$2,price_id=$3,updated_at=now()
-      WHERE id=$1 AND attempt=$4 AND state='open' RETURNING *`,[order.id,lineId,price,order.attempt]));
+  if(order.session_id||!same()){
+    ({rows:[order]}=await pool.query(`UPDATE dot_payg_orders SET attempt=attempt+1,session_id=NULL,line_id=$2,price_id=$3,amount_cents=$5,offer_id=$6,updated_at=now()
+      WHERE id=$1 AND attempt=$4 AND state='open' RETURNING *`,[order.id,lineId,price,order.attempt,cents,offer?.id??null]));
     if(!order)return {state:'confirming'};
   }
   const session=await stripe.checkout.sessions.create({
     branding_settings:{icon:{type:'url',url:origin()+'/favicon.png'},display_name:'Dot',background_color:'#222222',button_color:'#509aff'},
     mode:'payment',payment_method_types:['card'],customer_email:email,customer_creation:'always',
-    line_items:[{price,quantity:1}],adaptive_pricing:{enabled:false},custom_text:{submit:{message:earns(2000)}},
+    line_items:[{price,quantity:1}],adaptive_pricing:{enabled:false},custom_text:{submit:{message:earns(cents)}},
+    ...(offer?.percent?{discounts:[{coupon:await coupon(stripe,offer.percent)}]}:{}),
     client_reference_id:order.id,metadata:{sku:'global_payg',order_id:order.id,validity_seconds:String(GLOBAL_PAYG_SECONDS)},
     success_url:`${origin()}${page}&result=success`,cancel_url:`${origin()}${page}&result=cancel`,
   },{idempotencyKey:`dot-payg-${order.id}-${order.attempt}`});
-  if(!session.url||session.livemode!==live||session.currency!=='usd'||session.amount_total!==2000)throw Error('Checkout mismatch');
+  if(!session.url||session.livemode!==live||session.currency!=='usd'||session.amount_total!==cents)throw Error('Checkout mismatch');
   const saved=await pool.query(`UPDATE dot_payg_orders SET session_id=$2,updated_at=now() WHERE id=$1 AND attempt=$3 AND state='open' AND (session_id IS NULL OR session_id=$2)`,[order.id,session.id,order.attempt]);
   return saved.rowCount?{url:session.url}:{state:'confirming'};
 }
@@ -68,8 +82,8 @@ export async function acceptPaygPayments(){
     WHERE o.state='open' AND o.live=$1 AND s.livemode=o.live AND p.livemode=o.live AND s.mode='payment'
       AND s.client_reference_id=o.id::text AND s.metadata->>'order_id'=o.id::text AND s.metadata->>'sku'='global_payg'
       AND s.status='complete' AND s.payment_status='paid' AND s.payment_intent IS NOT NULL
-      AND s.amount_total=2000 AND s.amount_subtotal=2000 AND s.currency='usd' AND l.currency='usd'
-      AND l.price=o.price_id AND l.quantity=1 AND l.amount_total=2000
+      AND s.amount_total=o.amount_cents AND s.amount_subtotal=2000 AND s.currency='usd' AND l.currency='usd'
+      AND l.price=o.price_id AND l.quantity=1 AND l.amount_total=o.amount_cents
       AND p.product=$2 AND p.currency='usd' AND p.unit_amount=2000 AND p.type='one_time'
       AND NOT EXISTS (SELECT 1 FROM stripe.checkout_session_line_items extra WHERE extra.checkout_session=s.id AND extra.id<>l.id)`,[live,product]);
   // Sandbox purchases are labelled as test payments in the member's history.
@@ -87,15 +101,17 @@ export async function acceptPaygPayments(){
       await client.query('BEGIN');
       const {rows:[order]}=await client.query(`UPDATE dot_payg_orders SET state='paid',paid_at=now(),updated_at=now() WHERE id=$1 AND session_id=$2 AND state='open' RETURNING *`,[id,session_id]);
       if(order){
-        const meta=JSON.stringify({validitySeconds,checkout:'stripe',checkoutOrderId:id,checkoutSessionId:order.session_id,lineId:order.line_id,paymentAmount:'20.00',paymentCurrency:'USD'});
+        const paid=(order.amount_cents/100).toFixed(2);
+        const meta=JSON.stringify({validitySeconds,checkout:'stripe',checkoutOrderId:id,checkoutSessionId:order.session_id,lineId:order.line_id,paymentAmount:paid,paymentCurrency:'USD',
+          ...(order.offer_id?{offerId:order.offer_id,fullPrice:'20.00'}:{})});
         const {rows:[sub]}=await client.query(`INSERT INTO user_subscriptions(user_id,plan_id,status,activated_at,billing_cycle_start,auto_renew,metadata)
           VALUES($1,$2,'created',NULL,NULL,false,$3) RETURNING id`,[order.user_id,PAYG_PLAN,meta]);
         await client.query(`INSERT INTO orders(order_number,user_id,subscription_id,plan_id,order_type,status,source,actor_id,actor_role,payment_mode,settlement_status,new_state,metadata)
           VALUES($1,$2,$3,$4,'plan_purchase','pending','stripe_checkout',$2,'user',$5,$6,'created',$7)`,
           [`PAYG-${id}`,order.user_id,sub.id,PAYG_PLAN,mode,settlement,meta]);
         await client.query(`INSERT INTO payments(user_id,subscription_id,amount,currency,status,payment_mode,settlement_status,payment_method,transaction_id,source,actor_id,actor_role,description,metadata)
-          VALUES($1,$2,'20.00','USD','completed',$3,$4,'Stripe',$5,'stripe_checkout',$1,'user','GLOBAL PAYG 10 GB',$6)`,
-          [order.user_id,sub.id,mode,settlement,payment_intent,meta]);
+          VALUES($1,$2,$7,'USD','completed',$3,$4,'Stripe',$5,'stripe_checkout',$1,'user','GLOBAL PAYG 10 GB',$6)`,
+          [order.user_id,sub.id,mode,settlement,payment_intent,meta,paid]);
         await client.query('UPDATE dot_payg_orders SET subscription_id=$2 WHERE id=$1',[id,sub.id]);
       }
       await client.query('COMMIT');
@@ -167,9 +183,9 @@ export function paygRoutes(app:Express){
         WHERE u.id=$1 AND a.subject=$2 AND a.provider='clerk' AND a.revoked_at IS NULL AND u.enabled AND lower(u.email)=lower(a.verified_email)`,[user.id,subject]);
       if(!member)return res.sendStatus(403);
       const answer=(order:any)=>({state:!order?'none':!live&&order.state==='paid'?'testPaid':order.state,
-        expiresAt:order?.state==='issued'?order.expires_at:null});
+        expiresAt:order?.state==='issued'?order.expires_at:null,cents:order?.amount_cents??PAYG_CENTS});
       const order=await current(user.id);
-      if(action==='status')return res.json(answer(order));
+      if(action==='status')return res.json({...answer(order),offer:await activeOffer(user.id)});
       if(action==='confirm'){
         if(order?.state==='open'&&order.session_id){
           await ensureStripe();
@@ -191,7 +207,7 @@ export function paygRoutes(app:Express){
         lineId=chosen.id;
       }
       await ensureStripe();
-      return res.json(await startPayg(user.id,member.email,lineId));
+      return res.json(await startPayg(user.id,member.email,lineId,Number.isInteger(req.body?.cents)?req.body.cents:undefined));
     }catch(error){console.warn('[checkout] GLOBAL PAYG request failed:',error instanceof Error?error.message:'unknown');return res.sendStatus(503)}
   });
 }

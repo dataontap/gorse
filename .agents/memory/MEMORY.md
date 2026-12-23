@@ -8,3 +8,4 @@
 - [GitHub after each release](github-after-release.md) — owner approved pushing main and the tag once a release is live, not before.
 - [Global PAYG validity scope](payg-validity.md) — only the 10 GB global data-only plan; keep local API edits distinct from carrier enforcement.
 - [Dot component checks](dot-component-checks.md) — running React interactions with jsdom under tsx outside Vite.
+- [Support 10 GB offers](support-data-offers.md) — customer always pays, Agents may discount; order amount is the truth; testing Stripe checkout.
