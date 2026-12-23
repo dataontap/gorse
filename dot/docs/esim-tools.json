@@ -1,0 +1,484 @@
+[
+  {
+    "name": "get_products",
+    "title": "Get eSIM products",
+    "description": "Use this to see the Dot eSIM for sale, its price and what is included.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "noauth"
+        },
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "attempt_id": {
+          "type": "string"
+        },
+        "products": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "integer"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "dotm_reward": {
+                "type": "string"
+              },
+              "recurring": {
+                "type": "boolean"
+              },
+              "includes_data_plan": {
+                "type": "boolean"
+              },
+              "delivery": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description",
+              "amount",
+              "currency",
+              "dotm_reward",
+              "recurring",
+              "includes_data_plan",
+              "delivery"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "test_mode": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "attempt_id",
+        "products",
+        "test_mode"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "securitySchemes": [
+      {
+        "type": "noauth"
+      },
+      {
+        "type": "oauth2",
+        "scopes": [
+          "openid",
+          "email",
+          "profile"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "create_checkout",
+    "title": "Create eSIM checkout",
+    "description": "Only after explicit confirmation: one US$1.00 Dot eSIM, no plan or subscription. Confirm delivery email or collection on Stripe. Signed-in delivery uses only the verified primary email. Reuse the private attempt_id from get_products on every retry; do not display it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "product_id": {
+          "type": "string",
+          "const": "esim_beta"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "format": "email"
+        },
+        "attempt_id": {
+          "type": "string",
+          "pattern": "^[\\da-f]{8}-[\\da-f]{4}-4[\\da-f]{3}-[89ab][\\da-f]{3}-[\\da-f]{12}$"
+        }
+      },
+      "required": [
+        "product_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "noauth"
+        },
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending_payment",
+            "paid",
+            "provisioning",
+            "expired",
+            "awaiting_payment",
+            "preparing_esim",
+            "sending_email",
+            "access_email_sent",
+            "needs_review",
+            "refunded",
+            "canceled"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "checkout_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "amount": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "dotm_reward": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "paid_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "access_email_sent_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "access_link_expires_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "access_link_used": {
+          "type": "boolean"
+        },
+        "test_mode": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "order_id",
+        "status",
+        "checkout_url",
+        "amount",
+        "currency"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "securitySchemes": [
+      {
+        "type": "noauth"
+      },
+      {
+        "type": "oauth2",
+        "scopes": [
+          "openid",
+          "email",
+          "profile"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "get_order_status",
+    "title": "Get eSIM order status",
+    "description": "Use this to check whether an eSIM order was paid, prepared and emailed. Leave out order_id for the latest order.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "pattern": "^acp_cs_[a-f0-9]{24}$",
+          "description": "The order_id returned by create_checkout"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending_payment",
+            "paid",
+            "provisioning",
+            "expired",
+            "awaiting_payment",
+            "preparing_esim",
+            "sending_email",
+            "access_email_sent",
+            "needs_review",
+            "refunded",
+            "canceled"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "checkout_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "amount": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "dotm_reward": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "paid_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "access_email_sent_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "access_link_expires_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "access_link_used": {
+          "type": "boolean"
+        },
+        "test_mode": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "order_id",
+        "status",
+        "message",
+        "checkout_url",
+        "amount",
+        "currency",
+        "dotm_reward",
+        "email",
+        "created_at",
+        "paid_at",
+        "access_email_sent_at",
+        "access_link_expires_at",
+        "access_link_used",
+        "test_mode"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "openid",
+          "email",
+          "profile"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "resend_access_email",
+    "title": "Resend eSIM email",
+    "description": "Obtain explicit confirmation to invalidate the previous link before requesting a resend. Use this when the customer did not get the eSIM email, or the link expired or was already used. Emails a new private link to the address on the order and turns off the earlier link.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "pattern": "^acp_cs_[a-f0-9]{24}$",
+          "description": "The order_id returned by create_checkout"
+        },
+        "confirm": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "order_id",
+        "confirm"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string"
+        },
+        "sent": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "access_link_expires_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "order_id",
+        "sent",
+        "message",
+        "email",
+        "access_link_expires_at"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "openid",
+          "email",
+          "profile"
+        ]
+      }
+    ]
+  }
+]

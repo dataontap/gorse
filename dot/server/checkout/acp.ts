@@ -40,25 +40,29 @@ async function close(order:Order){
   }
   return session.status==='expired';
 }
-export async function paymentPage(order:Order):Promise<string|null>{
-  const stripe=await getUncachableStripeClient();
+export async function paymentPage(order:Order,client=getUncachableStripeClient):Promise<string|null>{
+  const stripe=await client();
   if(order.session_id){
     const existing=await stripe.checkout.sessions.retrieve(order.session_id);
-    if(existing.status==='open')return existing.url;
-    if(existing.status!=='expired')return null;
+    if(existing.status==='open'){
+      if(order.guest_attempt&&(existing.client_reference_id!==order.id||existing.livemode!==live||existing.metadata?.source!=='mcp_guest'||existing.currency!=='usd'||existing.amount_total!==100))throw Error('Checkout mismatch');
+      return existing.url;
+    }
+    if(order.guest_attempt||existing.status!=='expired')return null;
     const {rows:[next]}=await pool.query(`UPDATE dot_acp_orders SET attempt=attempt+1,session_id=NULL,price_id=$3,updated_at=now()
       WHERE id=$1 AND session_id=$2 AND state='open' RETURNING *`,[order.id,order.session_id,await currentPrice()]);
     if(!next)return null;
     order=next;
   }
+  const delivery=order.guest_attempt?order.confirmed_email:order.email;
   const session=await stripe.checkout.sessions.create({
     branding_settings:{icon:{type:'url',url:origin()+'/favicon.png'},display_name:'Dot',background_color:'#222222',button_color:'#509aff'},
     mode:'payment',payment_method_types:['card'],line_items:[{price:order.price_id,quantity:1}],adaptive_pricing:{enabled:false},
-    ...(order.email?{customer_email:order.email}:{}),client_reference_id:order.id,
+    ...(delivery?{customer_email:delivery}:{}),client_reference_id:order.id,
     custom_text:{submit:{message:`${noPlan} ${earns(100)}`}},
-    success_url:`${origin()}/esim/success?session_id={CHECKOUT_SESSION_ID}&acp_session=${order.id}`,
+    success_url:order.guest_attempt?origin()+"/esim/thanks":`${origin()}/esim/success?session_id={CHECKOUT_SESSION_ID}&acp_session=${order.id}`,
     cancel_url:`${origin()}/?canceled=true&acp_session=${order.id}`,
-    metadata:{acp_session_id:order.id,source:'acp_chatgpt',product:productId,firebase_uid:'',user_email:order.email||''},
+    metadata:order.guest_attempt?{acp_session_id:order.id,source:'mcp_guest',product:productId}:{acp_session_id:order.id,source:'acp_chatgpt',product:productId,firebase_uid:'',user_email:order.email||''},
   },{idempotencyKey:`dot-acp-${order.id}-${order.attempt}`});
   if(session.livemode!==live||session.currency!=='usd'||session.amount_total!==100)throw Error('Checkout mismatch');
   const saved=await pool.query(`UPDATE dot_acp_orders SET session_id=$2,updated_at=now() WHERE id=$1 AND attempt=$3 AND state='open' AND (session_id IS NULL OR session_id=$2)`,[order.id,session.id,order.attempt]);
@@ -129,7 +133,7 @@ async function authenticate(req:Request,res:Response,next:NextFunction){
   }catch{problem(res,503,'service_unavailable','Please try again shortly')}
 }
 
-export function acpCheckout(app:Express){
+export function acpCheckout(app:Express,webhookClient=getUncachableStripeClient){
   app.route('/stripe/webhook-acp/chatgpt_esim_a1b2c3d4e5f6')
     .get((_req,res)=>res.json({status:'acp_chatgpt_webhook_active',purpose:'ChatGPT eSIM purchases only'}))
     .post(express.raw({type:'application/json'}),async(req,res)=>{
@@ -137,14 +141,19 @@ export function acpCheckout(app:Express){
       if(!secret)return res.status(500).json({error:'ACP webhook secret not configured'});
       if(!signature||!Buffer.isBuffer(req.body))return res.status(400).json({error:'Missing webhook signature'});
       let event;
-      try{event=(await getUncachableStripeClient()).webhooks.constructEvent(req.body,signature,secret)}
+      try{event=(await webhookClient()).webhooks.constructEvent(req.body,signature,secret)}
       catch{return res.status(400).json({error:'Invalid signature'})}
-      if(event.type!=='checkout.session.completed')return res.json({status:'ignored',event_type:event.type});
+      if(event.livemode!==live||event.type!=='checkout.session.completed'&&event.type!=='checkout.session.async_payment_succeeded'&&event.type!=='checkout.session.expired'&&event.type!=='checkout.session.async_payment_failed')return res.json({status:'ignored',event_type:event.type});
       const {metadata,id:sessionId}=event.data.object;
-      if(metadata?.source!=='acp_chatgpt')return res.json({status:'ignored',source:metadata?.source||''});
+      if(metadata?.source!=='acp_chatgpt'&&metadata?.source!=='mcp_guest')return res.json({status:'ignored',source:metadata?.source||''});
       try{
         await ensureStripe();
         await (await getStripeSync()).syncSingleEntity(sessionId);
+        if(event.type==='checkout.session.async_payment_failed'&&metadata.source==='mcp_guest'){
+          await pool.query(`UPDATE dot_acp_orders o SET state='canceled',updated_at=now() FROM stripe.checkout_sessions s
+            WHERE o.id=$1 AND o.session_id=$2 AND o.live=$3 AND o.guest_attempt IS NOT NULL AND o.state='open'
+            AND s.id=o.session_id AND s.livemode=o.live AND s.payment_status='unpaid' AND s.status='complete'`,[metadata.acp_session_id,sessionId,live]);
+        }
         await reconcile();
         res.json({status:'queued',event_id:event.id,acp_session_id:metadata.acp_session_id});
       }catch{res.status(500).json({status:'error',error:'failed to enqueue activation'})}
@@ -161,7 +170,7 @@ export function acpCheckout(app:Express){
   };
   const withOrder=(run:(order:Order,req:Request,res:Response)=>Promise<unknown>)=>handle(async(req,res)=>{
     const order=await load(req.params.id);
-    return order?run(order,req,res):problem(res,404,'not_found','Session not found');
+    return order&&!order.guest_attempt?run(order,req,res):problem(res,404,'not_found','Session not found');
   });
   router.get('/catalog/products',handle(async(_req,res)=>res.json({products:[await product()],count:1})));
   router.use(authenticate);

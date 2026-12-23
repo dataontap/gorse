@@ -1,3 +1,4 @@
+import {Claim} from "./Claim";
 import {useEffect,useRef,useState} from 'react';
 import {ClerkProvider,useAuth} from '@clerk/react';
 import {useSignIn,useSignUp} from '@clerk/react/legacy';
@@ -166,4 +167,4 @@ function Entry(){
        <button type="button" className="btn btn-link signin-link" disabled={working} onClick={()=>setStep(null)}>Back</button></div>
    </div></form></div></div>}</>;
 }
-export default function Public(){return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} signInUrl="/login" signUpUrl="/signup"><Entry/></ClerkProvider>}
+export default function Public(){return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} signInUrl="/login" signUpUrl="/signup">{joining&&/^acp_cs_[a-f0-9]{24}$/.test(query.get("claim")??"")?<Claim order={query.get("claim")!}/>:<Entry/>}</ClerkProvider>}

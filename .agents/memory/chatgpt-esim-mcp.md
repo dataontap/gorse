@@ -11,3 +11,7 @@ ChatGPT cannot send custom API keys, and OpenAI's plugin rules (checked December
 **How to apply:** Keep OAuth, use it privately, and recheck the rules before a public submission.
 
 Activation codes are delivered only by a single-use link; never put them in emails, tool answers or logs. Refund status is asked from Stripe at the time of use, because the live webhook does not subscribe to refunds.
+
+“Do not treat a Stripe payment as proof of email ownership.”
+**Why:** Anyone can pay using a returning customer's address. A guest purchase must not affect that customer's existing lines, account or wallet.
+**How to apply:** Keep delivery independent of sign-in. Require an explicit order-specific claim with the verified delivery address before linking purchases or assigning rewards. Do not collapse + aliases.

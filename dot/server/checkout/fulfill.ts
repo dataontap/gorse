@@ -1,3 +1,5 @@
+import {randomUUID} from 'node:crypto';
+import {acceptGuestPayments} from './guest';
 import { sessionPool as pool } from '@shared/db';
 import { live } from './stripe';
 import { paymentReversed, sandboxLine, sendAccessEmails } from './access';
@@ -5,12 +7,12 @@ import { rewardPass } from './rewards';
 import { acceptPaygPayments, deliverPayg } from './payg';
 import { clerkIssuer } from '../clerk-auth';
 import { getStripeSync } from '../stripeClient';
-import {getEndUser, getEndUserByEmail, getOxioConfig, provisionEndUser, resolveOxioBrandId} from '../oxio-client';
+import {createLine,getEndUser, getEndUserByEmail, getOxioConfig, provisionEndUser, resolveOxioBrandId} from '../oxio-client';
 import {provisionOxioLine} from '../oxio-line-provisioning';
 
 // Only synced Stripe data can move an order across the payment boundary. A
 // CA$1 order opened before the switch to the US$1 product is still honoured.
-const paidSession=(order:string)=>`FROM stripe.checkout_sessions s JOIN stripe.checkout_session_line_items l
+const paidSession=(order:string,guest=false)=>`FROM ${guest?"dot_acp_orders o,":""} stripe.checkout_sessions s JOIN stripe.checkout_session_line_items l
       ON l.checkout_session=s.id AND l._account_id=s._account_id
     JOIN stripe.prices p ON p.id=l.price AND p._account_id=l._account_id
     WHERE o.session_id=s.id AND ${order} AND o.live=$1 AND s.livemode=o.live AND p.livemode=o.live AND s.mode='payment'
@@ -26,7 +28,10 @@ export async function acceptPayments(){
 export async function acceptAcpPayments(){
   await pool.query(`UPDATE dot_acp_orders o SET state='paid',paid_at=now(),updated_at=now(),
       email=lower(coalesce(o.email,s.customer_email,s.customer_details->>'email'))
-    ${paidSession(`o.state='open' AND s.metadata->>'acp_session_id'=o.id AND s.metadata->>'source'='acp_chatgpt'`)}`,[live]);
+    ${paidSession(`o.guest_attempt IS NULL AND o.state='open' AND s.metadata->>'acp_session_id'=o.id AND s.metadata->>'source'='acp_chatgpt'`)}`,[live]);
+  await acceptGuestPayments(paidSession(`o.guest_attempt IS NOT NULL AND o.state='open' AND s.client_reference_id=o.id
+    AND s.metadata->>'acp_session_id'=o.id AND s.metadata->>'source'='mcp_guest' AND s.metadata->>'product'='esim_beta'
+    AND p.product='esim_beta' AND p.currency='usd'`,true));
 }
 export function carrierReady(){
   const c=getOxioConfig();
@@ -39,7 +44,7 @@ export class NotStarted extends Error {}
 export class Reversed extends Error {}
 // Replaceable in tests, so no test can reach the carrier.
 const carrier={
-  findByEmail:getEndUserByEmail, get:getEndUser, provision:provisionEndUser, line:provisionOxioLine,
+  guestLine:createLine, findByEmail:getEndUserByEmail, get:getEndUser, provision:provisionEndUser, line:provisionOxioLine,
   brand:async()=>(await resolveOxioBrandId()).brandId, baseUrl:()=>getOxioConfig().baseUrl,
 };
 export type Carrier=typeof carrier;
@@ -52,7 +57,7 @@ export async function findIdentity(userId:string,email:string,api:Carrier=carrie
   const found=await api.findByEmail(email);
   if(!found?.endUserId)return {status:'new'};
   const [customer,brandId]=await Promise.all([api.get(found.endUserId),api.brand()]);
-  const {rowCount:taken}=await pool.query('SELECT 1 FROM users WHERE oxio_end_user_id=$1 AND id<>$2',[found.endUserId,userId]);
+  const {rowCount:taken}=await pool.query('SELECT 1 FROM users WHERE oxio_end_user_id=$1 AND id<>$2 UNION ALL SELECT 1 FROM dot_acp_orders WHERE guest_carrier_id=$1',[found.endUserId,userId]);
   if(taken || !brandId || customer.brandId!==brandId || customer.endUserId!==found.endUserId ||
     customer.email?.toLowerCase()!==email.toLowerCase())return {status:'conflict'};
   return {status:'known',endUserId:found.endUserId};
@@ -119,12 +124,31 @@ async function acpBuyer(order:{email:string;first_name:string|null;last_name:str
     return rows;
   }catch(error){await client.query('ROLLBACK');throw error}finally{client.release()}
 }
+// The carrier requires an email. Use an opaque, order-specific Dot address,
+// never the unverified delivery address or an existing subscriber's identity.
+async function issueGuestLine(orderId:string,api:Carrier){
+  let brand;
+  try{brand=await api.brand()}catch{throw new NotStarted()}
+  if(!brand)throw new NotStarted();
+  const email=`guest-${randomUUID()}@guest.dotmobile.app`;
+  const created=await api.provision({email,firstName:'Dot',lastName:'Guest'});
+  if(created.recovered||!created.endUserId)throw Error('Review identity');
+  const {rowCount}=await pool.query(`UPDATE dot_acp_orders SET guest_carrier_id=$2 WHERE id=$1 AND state='activating'
+    AND guest_carrier_id IS NULL AND guest_id IS NOT NULL AND revoked_at IS NULL`,[orderId,created.endUserId]);
+  if(!rowCount)throw Error('Review identity');
+  const verified=await api.get(created.endUserId);
+  if(verified.brandId!==brand||verified.endUserId!==created.endUserId||verified.email?.toLowerCase()!==email)throw Error('Review identity');
+  const line=await api.guestLine({endUserId:created.endUserId,countryCode:'CA'});
+  if(!line.lineId||line.planId)throw Error('Review line');
+  return line.lineId;
+}
 export async function issueAcpLine(orderId:string,api:Carrier=carrier,reversed=paymentReversed):Promise<string>{
-  const {rows:[order]}=await pool.query('SELECT email,first_name,last_name,session_id FROM dot_acp_orders WHERE id=$1',[orderId]);
-  if(!order?.email)throw Error('Order needs review');
+  const {rows:[order]}=await pool.query('SELECT guest_attempt,guest_id,email,first_name,last_name,session_id FROM dot_acp_orders WHERE id=$1',[orderId]);
+  if(!order||!(order.guest_attempt?order.guest_id:order.email))throw Error('Order needs review');
   let refunded;
   try{refunded=await reversed(order.session_id)}catch{throw new NotStarted('Payment check unavailable')}
   if(refunded)throw new Reversed('Payment was refunded or disputed');
+  if(order.guest_attempt)return issueGuestLine(orderId,api);
   let buyers;
   try{buyers=await acpBuyer(order)}catch{throw new NotStarted('Account lookup unavailable')}
   const [buyer]=buyers;
@@ -146,11 +170,17 @@ export const issueAcpPaid=(issuer=issueAcpLine)=>issueOrders('dot_acp_orders',or
 async function issueOrders(table:'dot_esim_orders'|'dot_acp_orders',issuer:(order:{id:string;user_id:string})=>Promise<string>){
   await pool.query(`UPDATE ${table} SET state='review' WHERE state='activating' AND updated_at<now()-interval '15 minutes' AND live=$1`,[live]);
   const {rows}=await pool.query(`UPDATE ${table} SET state='activating',updated_at=now() WHERE id IN
-   (SELECT id FROM ${table} WHERE state='paid' AND live=$1 AND paid_at IS NOT NULL ORDER BY paid_at LIMIT 3 FOR UPDATE SKIP LOCKED)
-   RETURNING id,user_id`,[live]);
+   (SELECT id FROM ${table} WHERE state='paid' AND live=$1 AND paid_at IS NOT NULL ${table==='dot_acp_orders'?'AND revoked_at IS NULL AND (retry_after IS NULL OR retry_after<=now())':''} ORDER BY paid_at LIMIT 3 FOR UPDATE SKIP LOCKED)
+   RETURNING id,user_id${table==='dot_acp_orders'?',guest_attempt':''}`,[live]);
   for(const order of rows){
     let line:string|null=null;
     try{ line=await issuer(order) }catch(error){
+      if(error instanceof NotStarted&&order.guest_attempt){
+        await pool.query(`UPDATE dot_acp_orders SET guest_retries=guest_retries+1,updated_at=now(),
+          state=CASE WHEN guest_retries>=5 THEN 'review' ELSE 'paid' END,
+          retry_after=now()+power(2,guest_retries)*interval '1 minute' WHERE id=$1 AND state='activating'`,[order.id]);
+        continue;
+      }
       if(error instanceof NotStarted){
         console.warn('[checkout] Carrier unavailable; paid eSIM will be retried');
         await pool.query(`UPDATE ${table} SET state='paid',updated_at=now() WHERE id=$1 AND state='activating'`,[order.id]);
@@ -160,7 +190,7 @@ async function issueOrders(table:'dot_esim_orders'|'dot_acp_orders',issuer:(orde
         await pool.query(`UPDATE dot_acp_orders SET state='canceled',revoked_at=now(),updated_at=now() WHERE id=$1 AND state='activating'`,[order.id]);
         continue;
       }
-      console.warn('[checkout] Paid eSIM requires carrier review:',error instanceof Error?error.message:'unknown');
+      console.warn('[checkout] Paid eSIM requires carrier review');
     }
     await pool.query(`UPDATE ${table} SET state=$2,line_id=$3,updated_at=now() WHERE id=$1 AND state='activating'`,[order.id,line?'issued':'review',line]);
   }

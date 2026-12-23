@@ -43,9 +43,9 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
     assert.equal(calls,1);assert.equal(await state(),'review');
 
     // Emails the carrier already knows are linked and served, not held for review.
-    await sql(`alter table users add email text,add first_name text,add last_name text,add enabled boolean default true,add role text default 'user',
+    await sql(`alter table users add created_at timestamp default now(),add email text,add first_name text,add last_name text,add enabled boolean default true,add role text default 'user',
       add oxio_end_user_id text,add oxio_line_id text,add oxio_sync_status text,add oxio_last_sync_env text,add oxio_last_sync_at timestamptz`);
-    await sql(`create table auth_identities(user_id varchar,verified_email text,revoked_at timestamptz)`);
+    await sql(`create table auth_identities(user_id varchar,verified_email text,revoked_at timestamptz,id serial,issuer text,provider text,subject text,linked_via text,linked_by_user_id varchar,unique(issuer,subject))`);
     await sql(`update users set email='known@example.test',enabled=true,role='user'`);
     await sql(`insert into auth_identities values($1,'known@example.test')`,[user]);
     const customer={endUserId:'eu1',brandId:'dot',email:'Known@example.test'};
@@ -239,5 +239,6 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
     // A used nonce without a receipt is never minted again by guesswork.
     await sql(`update dot_rewards set state='waiting' where order_key=$1`,['payg:'+third.id]);await mintRewards(chain,paidStill);seen.clear();mined=5;
     await mintRewards(chain,paidStill);assert.equal((await reward(third.id)).state,'review');await mintRewards(chain,paidStill);assert.equal(minted.length,2);
+    await (await import('./guest.fixtures')).guestFixtures();
   }finally{await pool.end()}
 });

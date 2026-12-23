@@ -77,3 +77,22 @@ CREATE TABLE IF NOT EXISTS dot_rewards (
   updated_at timestamptz NOT NULL DEFAULT now(), created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS dot_rewards_one_sending ON dot_rewards(live) WHERE state='sent';
+
+-- Guest MCP: keep even the address out of legacy email-based joins. One private
+-- purchase attempt per environment, one customer record per paid delivery address.
+CREATE TABLE IF NOT EXISTS dot_guest_customers (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), live boolean NOT NULL,
+  email text NOT NULL, UNIQUE(live,email)
+);
+ALTER TABLE dot_acp_orders
+  ADD COLUMN IF NOT EXISTS guest_attempt text,
+  ADD COLUMN IF NOT EXISTS confirmed_email text,
+  ADD COLUMN IF NOT EXISTS guest_id uuid REFERENCES dot_guest_customers(id),
+  ADD COLUMN IF NOT EXISTS guest_subject text,
+  ADD COLUMN IF NOT EXISTS guest_intent text,
+  ADD COLUMN IF NOT EXISTS guest_carrier_id text UNIQUE,
+  ADD COLUMN IF NOT EXISTS guest_retries integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS retry_after timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS dot_guest_attempt ON dot_acp_orders(live,guest_attempt) WHERE guest_attempt IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS dot_guest_payment ON dot_acp_orders(live,guest_intent) WHERE guest_intent IS NOT NULL;
+CREATE INDEX IF NOT EXISTS dot_guest_delivery ON dot_acp_orders(live,confirmed_email,created_at) WHERE guest_attempt IS NOT NULL;

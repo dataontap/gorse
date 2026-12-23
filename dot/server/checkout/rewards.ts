@@ -53,7 +53,7 @@ export type Chain=NonNullable<ReturnType<typeof ethereum>>;
 
 const orders=`SELECT 'esim:'||id AS key,user_id,live,state,paid_at,session_id,100 AS cents FROM dot_esim_orders
   UNION ALL SELECT 'payg:'||id,user_id,live,state,paid_at,session_id,2000 FROM dot_payg_orders
-  UNION ALL SELECT 'acp:'||o.id,coalesce(o.user_id,(SELECT u.id FROM users u WHERE lower(u.email)=lower(o.email) LIMIT 1)),o.live,o.state,o.paid_at,o.session_id,100 FROM dot_acp_orders o`;
+  UNION ALL SELECT 'acp:'||o.id,CASE WHEN o.guest_attempt IS NOT NULL THEN o.user_id ELSE coalesce(o.user_id,(SELECT u.id FROM users u WHERE lower(u.email)=lower(o.email) LIMIT 1)) END,o.live,o.state,o.paid_at,o.session_id,100 FROM dot_acp_orders o`;
 /** Give each paid order its reward, once. */
 export async function recordRewards(){
   await pool.query(`INSERT INTO dot_rewards(order_key,user_id,live,amount_cents,session_id)
@@ -93,7 +93,7 @@ export async function mintRewards(chain:Chain|null=ethereum(),reversed=paymentRe
     // Rewards wait until the purchase is delivered. The sandbox never delivers, so paid is enough there.
     const {rows}=await pool.query(`UPDATE dot_rewards r SET checked_at=now() FROM dot_wallets w WHERE w.user_id=r.user_id AND r.order_key IN
       (SELECT r2.order_key FROM dot_rewards r2 JOIN dot_wallets USING(user_id) JOIN (${orders}) o ON o.key=r2.order_key
-       WHERE r2.state='waiting' AND r2.live=$1 AND (o.state='issued' OR (NOT r2.live AND o.state='paid')) ORDER BY r2.checked_at NULLS FIRST,r2.created_at LIMIT 5)
+       WHERE o.user_id=r2.user_id AND r2.state='waiting' AND r2.live=$1 AND (o.state='issued' OR (NOT r2.live AND o.state='paid')) ORDER BY r2.checked_at NULLS FIRST,r2.created_at LIMIT 5)
       RETURNING r.*,w.address`,[live]);
     for(const reward of rows){
       try{
