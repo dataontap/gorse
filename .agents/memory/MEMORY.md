@@ -2,3 +2,4 @@
 - [Autoscale startup probe](autoscale-startup-probe.md) — "build failed" with no install error usually means the container never passed the Cloud Run startup health check; keep import-time work fast.
 - [ChatGPT eSIM tools](chatgpt-esim-mcp.md) — Clerk OAuth, no API keys, no claim step (email owns the order), apply checkout.sql to live before publishing.
 - [DOTM rewards](dotm-rewards.md) — a wallet per account with its key kept, plain mint, shared owner key, Infura secret.
+- [Clerk custom sign-up forms](clerk-custom-forms.md) — never the legacy sign-up hook (bot check gets stuck); how to test with Clerk testing tokens.

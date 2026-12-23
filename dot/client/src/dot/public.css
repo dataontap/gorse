@@ -16,3 +16,5 @@ body.landing-page {background:#222;color:white;font-family:Roboto,Arial,sans-ser
 .landing-page .signup-card {color:white}
 .landing-page .signup-card .form-text,.landing-page .signup-card .signin-link {color:white!important}
 .landing-page .signup-card .btn-outline-primary {color:white;border-color:#98c6ff}
+
+.landing-page .open-esim .form-control,.landing-page .open-esim .btn{max-width:none;margin-left:0;margin-right:0}

@@ -50,21 +50,22 @@ type Delivery={guestOrder?:string;key:string;email:string;link:string;expiresAt:
 export async function sendAccessEmail({guestOrder,key,email,link,expiresAt,test}:Delivery){
   const site=origin(), expires=expiresAt.toLocaleString('en-US',{dateStyle:'long',timeStyle:'short',timeZone:'UTC'})+' UTC';
   const note=test?'TEST ONLY. No real payment was taken and this eSIM cannot be installed.':'';
-  const plans=`${site}/signup?next=/me/plans`;
-  const receipt=guestOrder?`Payment confirmed: US$1.00, one time. Reference: ${guestOrder}. iOS: Settings → Cellular → Add eSIM → Use QR Code. Android: Settings → Network & internet → SIMs → Add eSIM. Scan the QR code. Help: support@dotmobile.app.`:'';
+  // The app is the way in. After #, so the address never reaches server logs.
+  const app=`${site}/login?esim=1#email=${encodeURIComponent(email)}`;
+  const receipt=guestOrder?`Payment confirmed: US$1.00, one time. Order reference: ${guestOrder}`:'';
+  const steps='iPhone: Settings → Cellular → Add eSIM → Use QR Code. Android: Settings → Network & internet → SIMs → Add eSIM.';
+  const how='Sign in with this email address. We’ll send you a code, so you don’t need a password. Your QR code opens right away, and you can come back to it at any time.';
   const message={subject:`${test?'[TEST] ':''}Your Dot eSIM is ready`,
-    text:`${note?note+'\n\n':''}Your Dot eSIM is ready.\n${receipt}\nOpen this private link to see your QR code and activation code:\n${link}\n\nThe link works once and expires on ${expires}. Do not forward it. Open it on a different screen from the phone you are setting up, so you can scan the code.\n\nThis is an eSIM profile only. No data plan is included.\n\n${earns(100)} They go to your Dot wallet. ${guestOrder?`\n\nYOUR DOT ACCOUNT\nThis email address is your Dot account. Set a password or sign in to see your eSIM, QR code and DOTM at any time:\n${plans}`:`Sign in to see it at ${site}/me/billing`}\n\n${esimSetupText()}\n\nLink expired? Sign up or sign in with this email address at ${site}/signup and open Plans.`,
+    text:`${note?note+'\n\n':''}Your Dot eSIM is ready.\n\nOpen it in the Dot app:\n${app}\n\n${how}\n\n${steps}\n\n${receipt?receipt+'\n\n':''}This is an eSIM profile only. No data plan is included.\n\n${earns(100)} They go to your Dot wallet in the app.\n\n${esimSetupText()}\n\nCan't sign in? This backup link shows your QR code once. It expires on ${expires}. Do not forward it:\n${link}\n\nHelp: support@dotmobile.app`,
     html:`<div style="background:#222;color:#fff;font-family:Arial,sans-serif;padding:32px"><div style="max-width:480px;margin:auto">
 <img src="${site}/favicon.png" width="56" height="56" alt="Dot"><h1 style="color:#fff478;font-size:28px">Your Dot eSIM is ready</h1>${note?`<p><strong>${note}</strong></p>`:''}
-${receipt?`<p>${receipt}</p>`:''}<p>Open your private link to see your QR code and activation code.</p>
-<p style="margin:24px 0"><a href="${link}" style="display:inline-block;background:#509aff;color:#fff;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:600">Get my eSIM</a></p>
-<p>The link works once and expires on ${expires}. Do not forward it. Open it on a different screen from the phone you are setting up, so you can scan the code.</p>
-<p>This is an eSIM profile only. No data plan is included.</p>
-<p>${earns(100)} They go to your Dot wallet.${guestOrder?'':` <a style="color:#8fb2f2" href="${site}/me/billing">Sign in to see it</a>.`}</p>
-${guestOrder?`<h2 style="font-size:20px">Your Dot account</h2><p>This email address is your Dot account. Set a password or sign in to see your eSIM, QR code and DOTM at any time.</p>
-<p style="margin:24px 0"><a href="${plans}" style="display:inline-block;border:1px solid #509aff;color:#fff;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:600">Open my Dot account</a></p>`:''}
+<p>${how}</p>
+<p style="margin:24px 0"><a href="${app}" style="display:inline-block;background:#509aff;color:#fff;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:600">Open my eSIM in the app</a></p>
+<p>${steps}</p>
+${receipt?`<p>${receipt}</p>`:''}<p>This is an eSIM profile only. No data plan is included.</p>
+<p>${earns(100)} They go to your Dot wallet in the app.</p>
 ${esimSetupHtml()}
-<p>Link expired? <a style="color:#8fb2f2" href="${site}/signup">Sign up or sign in</a> with this email address and open Plans.</p></div></div>`};
+<p style="font-size:13px;color:#ccc">Can’t sign in? <a style="color:#8fb2f2" href="${link}">Use this backup link</a>. It shows your QR code once and expires on ${expires}. Do not forward it. Help: support@dotmobile.app</p></div></div>`};
   const apiKey=process.env.DOT_ESIM_EMAIL_KEY, from=process.env.DOT_ESIM_EMAIL_FROM;
   // Outside production, only the email provider's own test inbox gets real mail.
   if(!live&&!(apiKey&&email.endsWith('@resend.dev'))){
@@ -147,11 +148,10 @@ export async function redeem(token:unknown,reversed=paymentReversed){
 export function accessRoutes(app:Express){
   app.get('/esim/thanks',(_req,res)=>{
     const button='display:block;text-align:center;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:6px;margin:12px 0;';
-    res.set('Cache-Control','no-store').send(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Dot eSIM</title><body style="margin:0;background:#222"><main style="box-sizing:border-box;color:#fff;font:18px/1.6 Arial,sans-serif;max-width:480px;margin:auto;padding:10vh 24px"><img src="/logo.svg" width="72" alt="Dot"><h1 style="color:#fff478;line-height:1.2">Next: open your Dot account</h1>
-<p>The email you used at checkout is your Dot account. Use that exact address, including any + alias, to see your eSIM and QR code.</p>
-<a style="${button}background:#509aff;color:#111" href="/signup?next=/me/plans">First time? Set a password</a>
-<a style="${button}border:1px solid #509aff;color:#fff" href="/login?next=/me/plans">Sign in</a>
-<p>Once Stripe confirms payment, we’ll also email “Your Dot eSIM is ready” with a private link to your QR code. It is separate from the Stripe receipt. No data plan is included.</p>
+    res.set('Cache-Control','no-store').send(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Dot eSIM</title><body style="margin:0;background:#222"><main style="box-sizing:border-box;color:#fff;font:18px/1.6 Arial,sans-serif;max-width:480px;margin:auto;padding:10vh 24px"><img src="/logo.svg" width="72" alt="Dot"><h1 style="color:#fff478;line-height:1.2">Next: open your eSIM</h1>
+<p>Sign in to the Dot app with the exact email you used at checkout, including any + alias. We’ll email you a code, so you don’t need a password.</p>
+<a style="${button}background:#509aff;color:#111" href="/login?esim=1">Open my eSIM in the app</a>
+<p>Your eSIM is usually ready within a minute. We’ll also email you “Your Dot eSIM is ready”. It is separate from the Stripe receipt. No data plan is included.</p>
 <p>Nothing after a few minutes? Check spam, then contact support@dotmobile.app with your order reference. Do not pay again.</p></main></body></html>`);
   });
   app.get('/esim/access' ,(_req,res)=>{

@@ -2248,7 +2248,7 @@ async function buildEsimActivationPayload(
   // inside the shared refresh path. On failure/timeout the mirror is still
   // served but the payload says the details may be outdated.
   let liveSync: "refreshed" | "skipped" | "failed" | "timeout" = "skipped";
-  if (user?.oxioEndUserId && user.esimRequestedAt) {
+  if (user?.oxioEndUserId && (user.esimRequestedAt || user.oxioLineId)) {
     const { refreshUserLinesBounded } = await import("./oxio-line-refresh");
     liveSync = await refreshUserLinesBounded(userId, { force: !!opts.forceRefresh });
     if (liveSync === "refreshed") {
@@ -2279,8 +2279,8 @@ async function buildEsimActivationPayload(
   const curpOnFile = !!user?.curp;
 
   // Until the user requests an eSIM, the client shows a "Request eSIM" step
-  // instead of the activation details.
-  if (!user?.esimRequestedAt) {
+  // instead of the activation details. A purchased line needs no request.
+  if (!user?.esimRequestedAt && !user?.oxioLineId) {
     return { subscriptionId: sub?.id ?? null, requested: false, homeCountry, requiresCurp, curpOnFile };
   }
 

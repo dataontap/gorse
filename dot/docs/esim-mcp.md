@@ -51,6 +51,8 @@ Call get_products for each new purchase. Keep its random attempt_id private and 
 
 For Stripe collection, confirm “delivered to the email you enter on Stripe” and omit email. For signed-in checkout confirm delivery to the verified primary address. Never ask for a password, phone, device registration or payment details. A redirect does not prove payment. If delayed, do not pay again: contact support@dotmobile.app with the reference.
 
+The order email and `/esim/thanks` open `/login?esim=1`: one emailed code signs in, or creates the sign-in on the first visit, then the app opens on the QR code. The single-use link stays in the email only as a backup.
+
 There is nothing to claim. The delivery email, confirmed in chat or entered on Stripe, becomes the customer's Dot account after payment. To check an order or resend its email, they sign in with that same email (including any + alias). Before resend ask “Send a replacement to the original address and invalidate the previous link?” Send `confirm:true` only after yes. Two-minute cooldown, up to ten link versions. If unavailable, contact support.
 
 ## Processing and recovery

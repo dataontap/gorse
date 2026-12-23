@@ -487,7 +487,7 @@ function EsimDialog({ subscriptionId, open, onOpenChange }: { subscriptionId: nu
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto" data-testid="dialog-esim">
+      <DialogContent className="max-w-lg grid-cols-[minmax(0,1fr)] max-h-[90dvh] overflow-y-auto" data-testid="dialog-esim">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <QrCode className="h-5 w-5" />
@@ -607,7 +607,7 @@ function EsimDialog({ subscriptionId, open, onOpenChange }: { subscriptionId: nu
                   {data.activationCode}
                 </code>
               </div>
-              <div className="flex items-center gap-2 mt-3">
+              <div className="flex flex-wrap items-center justify-center gap-2 mt-3">
                 <Button
                   variant="outline"
                   size="sm"

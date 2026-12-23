@@ -101,7 +101,7 @@ export async function guestFixtures(){
   const realFetch=globalThis.fetch;let message:any;
   globalThis.fetch=async(_,opts)=>{message=JSON.parse(String(opts?.body));return new Response('{}')};
   try{await sendAccessEmail({...pair[0],email:'check@resend.dev'})}finally{globalThis.fetch=realFetch}
-  for(const body of [message.text,message.html])for(const word of [id,'Payment confirmed','iOS','Android','No data plan','support@dotmobile.app','/signup?next=/me/plans'])assert.ok(body.includes(word),word);
+  for(const body of [message.text,message.html])for(const word of [id,'Payment confirmed','iPhone','Android','No data plan','support@dotmobile.app','/login?esim=1#email=check%40resend.dev'])assert.ok(body.includes(word),word);
   assert.doesNotMatch(message.text+message.html,/claim/i);
   let clicks=0;
   runInNewContext(readFileSync('client/public/static/esim-access.js','utf8'),{location:{hash:'#'+token},document:{getElementById:()=>({addEventListener:()=>clicks++})},fetch:()=>assert.fail()});

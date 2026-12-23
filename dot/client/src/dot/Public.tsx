@@ -1,6 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
-import {ClerkProvider,useAuth} from '@clerk/react';
-import {useSignIn,useSignUp} from '@clerk/react/legacy';
+// Sign-up cannot use the legacy hook: only this one can show Clerk's check for suspicious sign-ups.
+import {ClerkProvider,useAuth,useSignUp} from '@clerk/react';
+import {useSignIn} from '@clerk/react/legacy';
+import {OpenEsim} from './OpenEsim';
 import {clerkPubKey,clerkProxyUrl} from '../lib/clerk';
 import {sanitizeReturnTo,stashReturnTo,stashInviteToken} from '../lib/auth-return';
 import {authMessage} from './auth-messages';
@@ -19,8 +21,9 @@ const firstVisit = !joining && !home;
 const content = {__html:home?landing:joining?signup:login};
 type Step={kind:'signup'|'first'|'second'|'reset'|'password';email:string};
 type SignIn=NonNullable<ReturnType<typeof useSignIn>['signIn']>;
-const failure=(e:unknown,fallback:string)=>(e as {errors?:{longMessage?:string}[]}).errors?.[0]?.longMessage||(e instanceof Problem?e.message:fallback);
+const failure=(e:unknown,fallback:string)=>(e as {errors?:{longMessage?:string}[]}).errors?.[0]?.longMessage||(e as {longMessage?:string}).longMessage||(e instanceof Problem?e.message:fallback);
 class Problem extends Error {}
+const must=async(step:Promise<{error:unknown}>)=>{const {error}=await step;if(error)throw error};
 /** Email a sign-in code. A forgotten password can be replaced with the same code. */
 async function emailCode(attempt:SignIn,forgot:boolean):Promise<Step['kind']>{
   const factors=attempt.supportedFirstFactors||[];
@@ -39,7 +42,8 @@ async function emailSecondCode(attempt:SignIn):Promise<Step['kind']>{
 }
 function Entry(){
  const {isSignedIn}=useAuth();
- const signin=useSignIn(), register=useSignUp();
+ const signin=useSignIn(), {signUp}=useSignUp();
+ const register=useRef(signUp);register.current=signUp;
  const root=useRef<HTMLDivElement>(null);
  const [step,setStep]=useState<Step|null>(null);
  const [note,setNote]=useState('');
@@ -93,19 +97,19 @@ function Entry(){
    let busy=false;
    async function run(action:()=>Promise<void>){
      if(busy)return;
-     if(!signin.isLoaded||!register.isLoaded){show('Sign-in is still loading. Please try again.');return}
+     if(!signin.isLoaded||!register.current){show('Sign-in is still loading. Please try again.');return}
      busy=true;get('auth-error').style.display='none';
      try {await action()}catch(e){
        show(failure(e,'Unable to sign in. Please try again.'));
      }finally{busy=false}
    }
    listen(form,'submit',e=>{e.preventDefault();void run(async()=>{
-      if(!register.isLoaded||!signin.isLoaded)return;
+      if(!signin.isLoaded)return;
       const email=value('email').trim(), password=value('password');
       if(joining){
-        const attempt=await register.signUp.create({emailAddress:email,password});
-        if(attempt.status==='complete')await register.setActive({session:attempt.createdSessionId});
-        else {await attempt.prepareEmailAddressVerification({strategy:'email_code'});setNote('');setStep({kind:'signup',email})}
+        await must(register.current.password({emailAddress:email,password}));
+        if(register.current.status==='complete')await must(register.current.finalize());
+        else {await must(register.current.verifications.sendEmailCode());setNote('');setStep({kind:'signup',email})}
       }else{
         await advance(await signin.signIn.create({identifier:email,password}),email);
       }
@@ -126,16 +130,16 @@ function Entry(){
      }catch{result.textContent='Unable to verify device compatibility. You can still proceed with signup.'}
    });
    return ()=>abort.abort();
- },[signin.isLoaded,register.isLoaded]);
+ },[signin.isLoaded]);
  async function confirm(form:HTMLFormElement){
    if(!step||working)return;
    const data=new FormData(form), code=String(data.get('code')||'').trim(), password=String(data.get('password')||'');
    setWorking(true);setNote('');
    try{
      if(step.kind==='signup'){
-       const attempt=await register.signUp!.attemptEmailAddressVerification({code});
-       if(attempt.status!=='complete')throw new Problem('Unable to finish signing up. Contact support@dotmobile.app.');
-       await register.setActive!({session:attempt.createdSessionId});return;
+       await must(register.current.verifications.verifyEmailCode({code}));
+       if(register.current.status!=='complete')throw new Problem('Unable to finish signing up. Contact support@dotmobile.app.');
+       await must(register.current.finalize());return;
      }
      const attempt=signin.signIn!;
      await advance(step.kind==='second'?await attempt.attemptSecondFactor({strategy:'email_code',code}):
@@ -148,7 +152,7 @@ function Entry(){
    if(!step||working)return;
    setWorking(true);setNote('');
    try{
-     if(step.kind==='signup')await register.signUp!.prepareEmailAddressVerification({strategy:'email_code'});
+     if(step.kind==='signup')await must(register.current.verifications.sendEmailCode());
      else if(step.kind==='second')await emailSecondCode(signin.signIn!);
      else await emailCode(signin.signIn!,step.kind==='reset');
      setNote('We sent a new code.');
@@ -166,4 +170,4 @@ function Entry(){
        <button type="button" className="btn btn-link signin-link" disabled={working} onClick={()=>setStep(null)}>Back</button></div>
    </div></form></div></div>}</>;
 }
-export default function Public(){return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} signInUrl="/login" signUpUrl="/signup"><Entry/></ClerkProvider>}
+export default function Public(){return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} signInUrl="/login" signUpUrl="/signup">{location.pathname==='/login'&&query.has('esim')?<OpenEsim/>:<Entry/>}</ClerkProvider>}
