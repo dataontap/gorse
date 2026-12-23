@@ -9,6 +9,7 @@ import {
   listThreads,
   lockConversation,
   messages,
+  noReplyNeeded,
   revision,
 } from "./store";
 import { configured, production, deliver, queueEmail } from "./mail";
@@ -155,6 +156,30 @@ inbox.post(
         rule.enabled ? `enable ${rule.scope}` : "save disabled",
         row.id,
       );
+    });
+    return { ok: true };
+  }),
+);
+inbox.post(
+  "/no-reply-needed",
+  route(async (req) => {
+    const input = z
+      .object({
+        thread: thread.refine((value) => value.startsWith("email:")),
+        id: z.string().uuid(),
+      })
+      .strict()
+      .parse(req.body);
+    const actor = req.user!.id;
+    await atomic(async (db) => {
+      await lockConversation(db, input.thread);
+      const claim = await db.query(
+        `DELETE FROM dot_inbox_claims WHERE thread=$1 AND actor=$2 AND expires_at>clock_timestamp()`,
+        [input.thread, actor],
+      );
+      if (!claim.rowCount)
+        throw new Conflict("Claim this conversation before closing it.");
+      await noReplyNeeded(db, input.thread, input.id, actor);
     });
     return { ok: true };
   }),

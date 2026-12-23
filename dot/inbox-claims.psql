@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS dot_inbox_claims (
+  thread text PRIMARY KEY,
+  actor varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL
+);

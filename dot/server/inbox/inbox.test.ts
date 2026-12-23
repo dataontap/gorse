@@ -247,6 +247,54 @@ test(
     assert.equal((await messages(thread)).length, 4);
     assert.equal((await listThreads()).length, 3);
     assert.equal(calls, 3);
+    const closePath = "/inbox/no-reply-needed";
+    const close = { thread, id: (await messages(thread)).at(-1).id };
+    const summary = async () =>
+      (await (await call()).json()).threads.find((x: any) => x.thread === thread);
+    assert.equal((await call(closePath, close, "user")).status, 403);
+    assert.equal((await call(closePath, close, "owner", "user")).status, 403);
+    assert.equal((await call(closePath, { ...close, thread: "app:40" })).status, 400);
+    assert.equal((await call(closePath, close)).status, 409);
+    assert.equal((await call("/inbox/claim", { thread })).status, 200);
+    assert.equal((await call(closePath, close, "admin", "", "other")).status, 409);
+    assert.equal((await call(closePath, { thread, id: mail[0].id })).status, 409);
+    assert.equal((await call(closePath, close)).status, 200);
+    assert.equal((await summary()).needs, false);
+    assert.equal((await summary()).status, "closed");
+    assert.equal((await summary()).expires_at, null);
+    assert.equal((await call("/inbox/claim", { thread })).status, 409);
+    assert.equal((await messages(thread)).length, 4);
+    assert.deepEqual(
+      (await db.query(
+        "SELECT actor FROM dot_inbox_actions WHERE action='no-reply-needed' AND target=$1",
+        [close.id],
+      )).rows,
+      [{ actor: "staff" }],
+    );
+    for (const automated of [true, false]) {
+      await receive(
+        { ...event, data: { ...event.data, email_id: randomUUID() } },
+        async (id) => ({
+          ...fixture,
+          id,
+          subject: automated ? "Out of Office" : "Follow up",
+          headers: { References: fixture.message_id },
+          message_id: `<${id}@example.com>`,
+        }),
+        fail,
+      );
+      assert.equal((await call(closePath, close)).status, 409);
+      assert.equal((await summary()).needs, true);
+      if (automated) {
+        assert.equal((await call("/inbox/claim", { thread })).status, 200);
+        const latest = (await messages(thread)).at(-1);
+        assert.equal(latest.automated, true);
+        assert.equal((await call(closePath, { thread, id: latest.id })).status, 200);
+        assert.equal((await summary()).needs, false);
+      }
+    }
+    assert.equal((await messages(thread)).length, 6);
+    assert.equal(calls, 3);
     const draft = {
       ...reply,
       thread,
@@ -260,13 +308,13 @@ test(
       [thread],
     );
     assert.equal((await call("/inbox/reply", draft)).status, 409);
-    assert.equal((await messages(thread)).length, 5);
+    assert.equal((await messages(thread)).length, 7);
     draft.revision = (await snapshot(thread)).revision;
     const sends = await Promise.all(
       [1, 2].map(() => call("/inbox/reply", { ...draft, id: randomUUID() })),
     );
     assert.deepEqual(sends.map((r) => r.status).sort(), [200, 409]);
-    assert.equal((await messages(thread)).length, 6);
+    assert.equal((await messages(thread)).length, 8);
     const { subscriberRouter } = await import("../routes-subscriber");
     app.use("/me-api", subscriberRouter);
     assert.equal(

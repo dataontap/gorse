@@ -198,11 +198,16 @@ function Conversation({
   });
   const retry = useAction(account, () => {});
   const claim = useAction(account, () => {});
-  const busy = reply.isPending || claim.isPending;
+  const close = useAction(account, () => {
+    set("");
+    setBase(null);
+  });
+  const busy = reply.isPending || claim.isPending || close.isPending;
   const email = t.thread.startsWith("email:");
   if (q.isError && !q.data) return <p role="alert">Could not load messages.</p>;
   if (!q.data) return <p>Loading messages…</p>;
   const { messages, revision } = q.data;
+  const inbound = messages.filter((m) => m.direction === "in").at(-1);
   const stale = base !== null && base !== revision;
   function edit(text: string) {
     set(text);
@@ -264,6 +269,9 @@ function Conversation({
               {m.automated && "· Automated"} · {date(m.created_at)}
             </div>
             <p className="whitespace-pre-wrap">{m.body}</p>
+            {email && m.state === "no-reply-needed" && (
+              <Badge variant="outline">No reply needed</Badge>
+            )}
             {m.direction === "out" && (
               <div className="text-xs mt-2 flex gap-2 flex-wrap items-center">
                 <Badge
@@ -368,6 +376,22 @@ function Conversation({
           >
             {email ? "Reply by email" : "Reply in app"}
           </Button>
+          {email && t.needs && inbound?.state === "received" && (
+            <Button
+              type="button"
+              className="ml-2"
+              disabled={stale || q.isError}
+              variant="outline"
+              onClick={() =>
+                close.mutate({
+                  path: "no-reply-needed",
+                  data: { thread: t.thread, id: inbound.id },
+                })
+              }
+            >
+              No reply needed
+            </Button>
+          )}
         </fieldset>
       )}
     </Card>
@@ -439,6 +463,9 @@ export function SharedInbox({ account }: { account: string }) {
                     <Badge variant="destructive">Acknowledgment failed</Badge>
                   )}
                   {x.needs && <Badge variant="secondary">Needs reply</Badge>}
+                  {x.category === "email" && x.status === "closed" && (
+                    <Badge variant="outline">No reply needed</Badge>
+                  )}
                 </button>
               ))}
             {!data.threads.some((x) => !needs || x.needs) && (

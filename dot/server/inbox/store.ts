@@ -139,6 +139,31 @@ export async function automatedIds(ticket: number) {
   );
   return new Set(rows.map((row) => row.comment_id));
 }
+// Automatic acknowledgments and unsuccessful sends don't answer a request.
+const relevantMail = `m.ticket_id IS NULL AND (m.direction='in' OR
+ (NOT m.automated AND m.state IN ('accepted','delivered')))`;
+const newestMail = "m.created_at DESC, m.direction DESC, m.id DESC";
+
+export async function noReplyNeeded(
+  db: PoolClient,
+  thread: string,
+  id: string,
+  actor: string,
+) {
+  // Close only the inbound message the operator saw, never a later arrival.
+  const { rowCount } = await db.query(
+    `UPDATE dot_inbox_mail SET state='no-reply-needed'
+     WHERE id=$2 AND thread=$1 AND ticket_id IS NULL AND direction='in'
+       AND state='received' AND id=(
+         SELECT m.id FROM dot_inbox_mail m WHERE m.thread=$1 AND ${relevantMail}
+         ORDER BY ${newestMail} LIMIT 1
+       )`,
+    [thread, id],
+  );
+  if (!rowCount) throw Error("missing");
+  await audit(db, actor, "no-reply-needed", id);
+}
+
 export async function listThreads(actor?: string) {
   const { rows } = await pool.query(
     `SELECT threads.*,
@@ -154,8 +179,10 @@ export async function listThreads(actor?: string) {
  SELECT c.id,c.created_at,CASE WHEN m.id IS NULL THEN c.author_id=t.user_id ELSE false END customer
  FROM ticket_comments c LEFT JOIN dot_inbox_mail m ON m.comment_id=c.id WHERE c.ticket_id=t.id AND NOT c.is_internal AND NOT coalesce(m.automated,false) ORDER BY c.id DESC LIMIT 1) c ON true
  UNION ALL
- (SELECT DISTINCT ON (m.thread) m.thread,m.subject,m.address,'email','email',m.created_at,m.direction='in'
- FROM dot_inbox_mail m WHERE m.ticket_id IS NULL AND (m.direction='in' OR (NOT m.automated AND m.state IN ('accepted','delivered'))) ORDER BY m.thread,m.created_at DESC)
+ (SELECT DISTINCT ON (m.thread) m.thread,m.subject,m.address,
+ CASE WHEN m.state='no-reply-needed' THEN 'closed' ELSE 'email' END,'email',
+ m.created_at,m.direction='in' AND m.state!='no-reply-needed'
+ FROM dot_inbox_mail m WHERE ${relevantMail} ORDER BY m.thread,${newestMail})
  ) threads
  LEFT JOIN dot_inbox_claims cl ON cl.thread=threads.thread AND cl.expires_at>now()
  LEFT JOIN users staff ON staff.id=cl.actor
@@ -171,7 +198,7 @@ export async function messages(
   if (thread.startsWith("email:"))
     return (
       await db.query(
-        `SELECT * FROM dot_inbox_mail WHERE thread=$1 AND ticket_id IS NULL ORDER BY created_at`,
+        `SELECT * FROM dot_inbox_mail WHERE thread=$1 AND ticket_id IS NULL ORDER BY created_at,direction,id`,
         [thread],
       )
     ).rows;
@@ -208,5 +235,11 @@ export async function lockConversation(db: PoolClient, thread: string) {
       [thread],
     );
     if (!mail.rowCount) throw Error("missing");
+    const latest = await db.query(
+      `SELECT m.state FROM dot_inbox_mail m WHERE m.thread=$1 AND ${relevantMail}
+       ORDER BY ${newestMail} LIMIT 1`,
+      [thread],
+    );
+    if (latest.rows[0]?.state === "no-reply-needed") throw Error("missing");
   }
 }
