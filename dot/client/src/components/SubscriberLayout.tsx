@@ -6,6 +6,7 @@ import {
   Bot,
   Home,
   Smartphone,
+  ShoppingBag,
   Activity,
   Receipt,
   LifeBuoy,
@@ -73,6 +74,7 @@ export function SubscriberLayout({ children }: SubscriberLayoutProps) {
   const navItems = [
     { href: "/me", label: t("subscriber.nav.home"), icon: Home, exact: true },
     { href: "/me/plans", label: t("subscriber.nav.plans"), icon: Smartphone },
+    { href: "/me/store", label: t("subscriber.nav.store"), icon: ShoppingBag },
     { href: "/me/usage", label: t("subscriber.nav.usage"), icon: Activity },
     ...(!preview || portal.data?.features?.user360 ? [{ href: "/me/user360", label: t("subscriber.nav.user360"), icon: CircleUserRound }] : []),
     ...(!preview || portal.data?.features?.network ? [{ href: "/me/network", label: t("subscriber.nav.network"), icon: Globe }] : []),

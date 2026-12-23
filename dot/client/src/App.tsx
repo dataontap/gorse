@@ -128,6 +128,7 @@ import MediaGallery from "@/pages/media-gallery";
 import AdminCodex from "@/pages/admin-codex";
 import AdminSalesKpis from "@/pages/admin-sales-kpis";
 import MeHome from "@/pages/me-home";
+import MeStore from "@/pages/me-store";
 import MePlans from "@/pages/me-plans";
 import BroadbandAvailability from "@/pages/broadband-availability";
 import BroadbandSubscriptionPage from "@/pages/broadband-subscription";
@@ -765,6 +766,11 @@ function Router() {
       <Route path="/me/plans">
         <SubscriberRoute>
           <MePlans />
+        </SubscriberRoute>
+      </Route>
+      <Route path="/me/store">
+        <SubscriberRoute>
+          <MeStore />
         </SubscriberRoute>
       </Route>
       <Route path="/me/esim-checkout/:sessionId">
