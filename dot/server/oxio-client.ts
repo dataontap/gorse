@@ -5,6 +5,7 @@
  */
 
 import crypto from "crypto";
+import { GLOBAL_PAYG_ID, GLOBAL_PAYG_SECONDS } from '@shared/global-templates';
 
 const STAGING_BASE_URL = "https://api-staging.brandvno.com";
 const PRODUCTION_BASE_URL = "https://api.brandvno.com";
@@ -1210,13 +1211,25 @@ export interface OxioUserPlan {
   [key: string]: unknown;
 }
 
+// A custom duration uses the same product ID in the parent slot, never both
+// selectors. Building this body does not authorize submitting a user-plan.
+export function userPlanBody(planId: string): {plan:{planId:string}};
+export function userPlanBody(planId: string, seconds: number): {plan:{parentPlanId:typeof GLOBAL_PAYG_ID; duration:typeof GLOBAL_PAYG_SECONDS}};
+export function userPlanBody(planId: string, seconds?: number) {
+  if (seconds === undefined) return {plan:{planId}};
+  if (planId !== GLOBAL_PAYG_ID || seconds !== GLOBAL_PAYG_SECONDS) {
+    throw new Error('Custom validity is restricted to the requested Global PAYG revision');
+  }
+  return {plan:{parentPlanId:planId, duration:seconds}} as const;
+}
+
 export async function attachPlanToLine(lineId: string, planId: string): Promise<OxioUserPlan> {
   const cfg = getOxioConfig();
   const res = await oxioFetch<{ userPlans?: OxioUserPlan[] }>(
     cfg,
     "POST",
     `/v3/lines/${encodeURIComponent(lineId)}/user-plans`,
-    { plan: { planId } },
+    userPlanBody(planId),
   );
   return res.userPlans?.[0] ?? {};
 }

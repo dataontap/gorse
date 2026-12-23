@@ -5,6 +5,7 @@ import { sessionPool } from "@shared/db";
 import crypto from "crypto";
 import {
   DEFAULT_TEMPLATE_UID,
+  GLOBAL_PAYG_SECONDS,
   NORTH_AMERICA_45_TEMPLATE_UID,
   UNLIMITED_30_TEMPLATE_UID,
 } from "@shared/global-templates";
@@ -248,12 +249,12 @@ const seedPlanData: SeedPlan[] = [
   {
     id: PAYG_PLAN_ID,
     name: "GLOBAL PAYG",
-    description: "Pay-as-you-go global data plan.",
+    description: "10 GB of global data, valid for 10 years from activation.",
     eligibility: "Individual",
     country: ["US", "CA", "MX"],
     plan_class: "Base",
     recurrence: "PayAsYouGo",
-    duration: "CalendarMonth",
+    duration: "Custom",
     enable_roaming: true,
     general_data_amount: 10,
     general_data_unit: "GB",
@@ -414,7 +415,7 @@ const seedTemplateData = [
   {
     templateUid: DEFAULT_TEMPLATE_UID,
     name: "GLOBAL PAYG",
-    description: "Pay-as-you-go global data template.",
+    description: "10 GB of global data, valid for 10 years from activation.",
     isGlobal: true,
     userId: SEED_USER_ID,
     planData: {
@@ -426,7 +427,8 @@ const seedTemplateData = [
       country: ["US", "CA", "MX"],
       planClass: "Base",
       recurrence: "PayAsYouGo",
-      duration: "CalendarMonth",
+      duration: "Custom",
+      customDuration: GLOBAL_PAYG_SECONDS,
       generalDataAmount: 10,
       generalDataUnit: "GB",
       voiceType: "NoVoice",
@@ -572,8 +574,8 @@ export async function seedPlansAndTemplates() {
              enable_roaming, general_data_amount, general_data_unit, voice_type, voice_minutes,
              sms_type, sms_count, enable_hotspot, enable_data_sharing, enable_idd, idd_minutes,
              roaming_type, roaming_countries, qci_priority, price, currency, status,
-             plan_identifier, version, is_global, user_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)`,
+             plan_identifier, version, is_global, user_id, custom_duration)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)`,
             [
               paygPlan.id, paygPlan.name, paygPlan.description, paygPlan.eligibility, paygPlan.country,
               paygPlan.plan_class, paygPlan.recurrence, paygPlan.duration, paygPlan.enable_roaming,
@@ -582,7 +584,7 @@ export async function seedPlansAndTemplates() {
               paygPlan.enable_idd, paygPlan.idd_minutes, paygPlan.roaming_type,
               paygPlan.roaming_countries ? JSON.stringify(paygPlan.roaming_countries) : null,
               paygPlan.qci_priority, paygPlan.price, paygPlan.currency, paygPlan.status,
-              paygPlan.plan_identifier, paygPlan.version, paygPlan.is_global, paygPlan.user_id,
+              paygPlan.plan_identifier, paygPlan.version, paygPlan.is_global, paygPlan.user_id, GLOBAL_PAYG_SECONDS,
             ]
           );
           console.log("[Plan Seed] Inserted GLOBAL PAYG plan.");
@@ -603,8 +605,8 @@ export async function seedPlansAndTemplates() {
              enable_roaming, general_data_amount, general_data_unit, voice_type, voice_minutes,
              sms_type, sms_count, enable_hotspot, enable_data_sharing, enable_idd, idd_minutes,
              roaming_type, roaming_countries, qci_priority, price, currency, status,
-             plan_identifier, version, is_global, user_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)`,
+             plan_identifier, version, is_global, user_id, custom_duration)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)`,
             [
               plan.id, plan.name, plan.description, plan.eligibility, plan.country,
               plan.plan_class, plan.recurrence, plan.duration, plan.enable_roaming,
@@ -613,7 +615,7 @@ export async function seedPlansAndTemplates() {
               plan.enable_idd, plan.idd_minutes, plan.roaming_type,
               plan.roaming_countries ? JSON.stringify(plan.roaming_countries) : null,
               plan.qci_priority, plan.price, plan.currency, plan.status,
-              plan.plan_identifier, plan.version, plan.is_global, plan.user_id,
+              plan.plan_identifier, plan.version, plan.is_global, plan.user_id, plan.id === PAYG_PLAN_ID ? GLOBAL_PAYG_SECONDS : null,
             ]
           );
         } catch (e: any) {

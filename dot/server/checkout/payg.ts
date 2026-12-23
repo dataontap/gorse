@@ -1,5 +1,6 @@
 // GLOBAL PAYG data through Stripe: pay, then add the carrier plan to the member's
 // own active line, with a normal subscription, order and payment record.
+import {GLOBAL_PAYG_ID, GLOBAL_PAYG_SECONDS} from '@shared/global-templates';
 import type {Express} from 'express';
 import {rateLimit} from 'express-rate-limit';
 import {sessionPool as pool} from '@shared/db';
@@ -9,7 +10,7 @@ import {refreshOxioLinesForUser} from '../oxio-line-refresh';
 import {earns,ensureStripe,live,origin} from './stripe';
 import {carrierReady,reconcile} from './fulfill';
 
-export const PAYG_PLAN='07e0b1a8-9958-4417-9571-b7d1c1bfa2c8';
+export const PAYG_PLAN=GLOBAL_PAYG_ID;
 const product='global_data_10gb', livePrice='price_1SegOhJnTfh0bNQQqXC0Ogd1';
 const page='/checkout?plan=global-payg';
 
@@ -23,7 +24,9 @@ export async function paygPrice():Promise<string>{
   if(!amounts.length||amounts.some(amount=>parseFloat(amount)!==10))throw Error('Stripe product does not describe 10 GB');
   return rows[0].id;
 }
-const current=async(userId:string)=>(await pool.query(`SELECT * FROM dot_payg_orders WHERE user_id=$1 AND live=$2 ORDER BY created_at DESC LIMIT 1`,[userId,live])).rows[0];
+const current=async(userId:string)=>(await pool.query(`SELECT o.*,s.expires_at FROM dot_payg_orders o
+  LEFT JOIN user_subscriptions s ON s.id=o.subscription_id AND s.user_id=o.user_id
+  WHERE o.user_id=$1 AND o.live=$2 ORDER BY o.created_at DESC LIMIT 1`,[userId,live])).rows[0];
 const activeLines=async(userId:string)=>(await pool.query(`SELECT line_id AS id,phone_number AS phone,right(iccid,4) AS iccid FROM oxio_lines
   WHERE user_id=$1 AND archived_at IS NULL AND oxio_environment='production' AND upper(status) IN ('ACTIVE','ACTIVATED') ORDER BY created_at`,[userId])).rows;
 
@@ -36,7 +39,7 @@ export async function startPayg(userId:string,email:string,lineId:string|null){
   const stripe=await getUncachableStripeClient();
   if(order.session_id){
     const old=await stripe.checkout.sessions.retrieve(order.session_id);
-    if(old.status==='open'&&old.url&&order.line_id===lineId&&order.price_id===price)return {url:old.url};
+    if(old.status==='open'&&old.url&&old.metadata?.validity_seconds===String(GLOBAL_PAYG_SECONDS)&&order.line_id===lineId&&order.price_id===price)return {url:old.url};
     if(old.status==='open')try{await stripe.checkout.sessions.expire(old.id)}catch{return {state:'confirming'}}
     else if(old.status!=='expired')return {state:'confirming'};
   }
@@ -49,7 +52,7 @@ export async function startPayg(userId:string,email:string,lineId:string|null){
     branding_settings:{icon:{type:'url',url:origin()+'/favicon.png'},display_name:'Dot',background_color:'#222222',button_color:'#509aff'},
     mode:'payment',payment_method_types:['card'],customer_email:email,customer_creation:'always',
     line_items:[{price,quantity:1}],adaptive_pricing:{enabled:false},custom_text:{submit:{message:earns(2000)}},
-    client_reference_id:order.id,metadata:{sku:'global_payg',order_id:order.id},
+    client_reference_id:order.id,metadata:{sku:'global_payg',order_id:order.id,validity_seconds:String(GLOBAL_PAYG_SECONDS)},
     success_url:`${origin()}${page}&result=success`,cancel_url:`${origin()}${page}&result=cancel`,
   },{idempotencyKey:`dot-payg-${order.id}-${order.attempt}`});
   if(!session.url||session.livemode!==live||session.currency!=='usd'||session.amount_total!==2000)throw Error('Checkout mismatch');
@@ -59,7 +62,7 @@ export async function startPayg(userId:string,email:string,lineId:string|null){
 
 /** Record each confirmed payment once, with its subscription, order and payment history. */
 export async function acceptPaygPayments(){
-  const {rows}=await pool.query(`SELECT o.id,s.payment_intent FROM dot_payg_orders o JOIN stripe.checkout_sessions s ON s.id=o.session_id
+  const {rows}=await pool.query(`SELECT o.id,o.session_id,s.payment_intent,s.metadata->>'validity_seconds' AS validity FROM dot_payg_orders o JOIN stripe.checkout_sessions s ON s.id=o.session_id
     JOIN stripe.checkout_session_line_items l ON l.checkout_session=s.id AND l._account_id=s._account_id
     JOIN stripe.prices p ON p.id=l.price AND p._account_id=l._account_id
     WHERE o.state='open' AND o.live=$1 AND s.livemode=o.live AND p.livemode=o.live AND s.mode='payment'
@@ -71,13 +74,20 @@ export async function acceptPaygPayments(){
       AND NOT EXISTS (SELECT 1 FROM stripe.checkout_session_line_items extra WHERE extra.checkout_session=s.id AND extra.id<>l.id)`,[live,product]);
   // Sandbox purchases are labelled as test payments in the member's history.
   const mode=live?'live':'test', settlement=live?'settled':'simulated';
-  for(const {id,payment_intent} of rows){
+  for(const {id,session_id,payment_intent,validity} of rows){
+    // Old sessions have no validity marker. Never silently change their terms.
+    if(validity != null && validity !== String(GLOBAL_PAYG_SECONDS)) {
+      await pool.query(`UPDATE dot_payg_orders SET state='review',problem='Unrecognized validity on paid checkout',paid_at=now(),updated_at=now()
+        WHERE id=$1 AND session_id=$2 AND state='open'`,[id,session_id]);
+      continue;
+    }
+    const validitySeconds=validity == null ? 30*86400 : GLOBAL_PAYG_SECONDS;
     const client=await pool.connect();
     try{
       await client.query('BEGIN');
-      const {rows:[order]}=await client.query(`UPDATE dot_payg_orders SET state='paid',paid_at=now(),updated_at=now() WHERE id=$1 AND state='open' RETURNING *`,[id]);
+      const {rows:[order]}=await client.query(`UPDATE dot_payg_orders SET state='paid',paid_at=now(),updated_at=now() WHERE id=$1 AND session_id=$2 AND state='open' RETURNING *`,[id,session_id]);
       if(order){
-        const meta=JSON.stringify({checkout:'stripe',checkoutOrderId:id,checkoutSessionId:order.session_id,lineId:order.line_id,paymentAmount:'20.00',paymentCurrency:'USD'});
+        const meta=JSON.stringify({validitySeconds,checkout:'stripe',checkoutOrderId:id,checkoutSessionId:order.session_id,lineId:order.line_id,paymentAmount:'20.00',paymentCurrency:'USD'});
         const {rows:[sub]}=await client.query(`INSERT INTO user_subscriptions(user_id,plan_id,status,activated_at,billing_cycle_start,auto_renew,metadata)
           VALUES($1,$2,'created',NULL,NULL,false,$3) RETURNING id`,[order.user_id,PAYG_PLAN,meta]);
         await client.query(`INSERT INTO orders(order_number,user_id,subscription_id,plan_id,order_type,status,source,actor_id,actor_role,payment_mode,settlement_status,new_state,metadata)
@@ -100,8 +110,13 @@ async function complete(order:Record<string,any>){
     const {rows:[earlier]}=await client.query(`SELECT id FROM user_subscriptions WHERE user_id=$1 AND plan_id=$2 AND status='active' AND id<>$3
       AND coalesce(metadata->>'topUp','')<>'true' ORDER BY id LIMIT 1`,[order.user_id,PAYG_PLAN,order.subscription_id]);
     const extra=JSON.stringify(earlier?{topUp:true,topUpOf:earlier.id}:{});
-    await client.query(`UPDATE user_subscriptions SET status='active',activated_at=now(),billing_cycle_start=now(),expires_at=now()+interval '30 days',
-      billing_cycle_end=now()+interval '30 days',metadata=metadata||$2::jsonb,updated_at=now() WHERE id=$1`,[order.subscription_id,extra]);
+    // The app validity belongs to this payment. Billing cadence is independent.
+    const activated=await client.query(`UPDATE user_subscriptions SET status='active',activated_at=now(),billing_cycle_start=now(),
+      expires_at=now()+CASE WHEN metadata->>'validitySeconds'=$3::text THEN $3::integer * interval '1 second' ELSE interval '30 days' END,
+      billing_cycle_end=now()+interval '30 days',metadata=metadata||$2::jsonb,updated_at=now() WHERE id=$1 AND status='created' AND activated_at IS NULL
+      AND plan_id=$4 AND user_id=$5 AND metadata->>'checkoutOrderId'=$6`,
+      [order.subscription_id,extra,GLOBAL_PAYG_SECONDS,PAYG_PLAN,order.user_id,order.id]);
+    if(activated.rowCount!==1)throw Error('PAYG activation does not match the purchased subscription');
     await client.query(`INSERT INTO subscription_events(subscription_id,user_id,event_type,from_state,to_state,actor_id,actor_role,metadata)
       VALUES($1,$2,$3,'created','active',$2,'user',$4)`,[order.subscription_id,order.user_id,earlier?'topup_activated':'activated',JSON.stringify({checkoutOrderId:order.id})]);
     await client.query(`UPDATE orders SET status='completed',new_state='active',previous_state='created',completed_at=now(),updated_at=now() WHERE order_number=$1`,[`PAYG-${order.id}`]);
@@ -151,7 +166,8 @@ export function paygRoutes(app:Express){
       const {rows:[member]}=await pool.query(`SELECT u.email FROM users u JOIN auth_identities a ON a.user_id=u.id
         WHERE u.id=$1 AND a.subject=$2 AND a.provider='clerk' AND a.revoked_at IS NULL AND u.enabled AND lower(u.email)=lower(a.verified_email)`,[user.id,subject]);
       if(!member)return res.sendStatus(403);
-      const answer=(order:any)=>({state:!order?'none':!live&&order.state==='paid'?'testPaid':order.state});
+      const answer=(order:any)=>({state:!order?'none':!live&&order.state==='paid'?'testPaid':order.state,
+        expiresAt:order?.state==='issued'?order.expires_at:null});
       const order=await current(user.id);
       if(action==='status')return res.json(answer(order));
       if(action==='confirm'){

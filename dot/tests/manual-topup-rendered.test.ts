@@ -179,3 +179,15 @@ describe("grouped local subscription history", () => {
     assert.equal(byTestId(view, `button-cancel-${base.id}`), undefined);
   });
 });
+it('Home and Plans show the ten-year term for the new PAYG purchase only', () => {
+  const planId='07e0b1a8-9958-4417-9571-b7d1c1bfa2c8';
+  const paid={...base,planId,generalDataAmount:10,metadata:{validitySeconds:315360000},autoRenew:false};
+  for(const page of ['Home','Plans'] as const){
+    const key=page==='Home'?'text-active-sub-validity':'payg-validity';
+    const view=renderer.render(page,queries([paid]));
+    assert.match(text(byTestId(view,key)!),/subscriber.plans.paygValidity/);
+    if(page==='Home') assert.equal(byTestId(view,'text-next-bill-amount'),undefined);
+    const legacy=renderer.render(page,queries([{...paid,metadata:{}}]));
+    assert.doesNotMatch(text(byTestId(legacy,key)??byTestId(legacy,'card-current-subs')!),/subscriber.plans.paygValidity/);
+  }
+});

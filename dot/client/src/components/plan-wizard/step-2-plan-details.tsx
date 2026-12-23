@@ -14,7 +14,9 @@ import { usePlanWizard } from "@/hooks/use-plan-wizard";
 import StepNavigationButtons from "./step-navigation-buttons";
 import { ReadOnlyFieldset } from "./wizard-readonly-context";
 
-export default function Step2PlanDetails() {
+import { PaygValidityPanel } from './payg-validity';
+
+export default function Step2PlanDetails({fixedPayg = false}: {fixedPayg?:boolean}) {
   const form = useFormContext();
   const { nextStep, prevStep } = usePlanWizard();
 
@@ -31,6 +33,7 @@ export default function Step2PlanDetails() {
         <h2 className="text-2xl font-semibold text-foreground mb-2">Step 2 of 6: Type & Lifecycle</h2>
         <p className="text-muted-foreground">Configure plan classification and lifecycle settings.</p>
       </div>
+      {fixedPayg && <PaygValidityPanel details />}
       <ReadOnlyFieldset className="space-y-8">
 
       <div className="bg-background rounded-xl border border-border p-6 space-y-6">
@@ -300,6 +303,7 @@ export default function Step2PlanDetails() {
           )}
         </div>
 
+        {!fixedPayg && <>
         <div>
           <FormLabel className="text-base font-medium mb-4 block">Duration</FormLabel>
           <FormField
@@ -348,6 +352,7 @@ export default function Step2PlanDetails() {
           />
         )}
 
+        </>}
         <Separator />
 
         <div>

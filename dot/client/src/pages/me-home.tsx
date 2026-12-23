@@ -1,3 +1,4 @@
+import { GLOBAL_PAYG_ID, hasLongPaygValidity } from '@shared/global-templates';
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
@@ -382,6 +383,7 @@ export default function MeHome() {
                         className={`text-xs mb-1 ${v.expired ? "text-destructive" : "text-muted-foreground"}`}
                         data-testid="text-active-sub-validity"
                       >
+                        {hasLongPaygValidity(activeSub) && <div>{t("subscriber.plans.paygValidity")}</div>}
                         {v.text}
                       </div>
                     ) : null;
@@ -400,7 +402,7 @@ export default function MeHome() {
                     <div className="text-2xl font-bold" data-testid="text-active-plan-price">
                       {formatCurrency(activeSub.planPrice, activeSub.planCurrency || "USD", language)}
                     </div>
-                    <div className="text-xs text-muted-foreground">{t("subscriber.home.perCycle")}</div>
+                    <div className="text-xs text-muted-foreground">{t(activeSub.planId === GLOBAL_PAYG_ID ? "paygOffer.payg" : "subscriber.home.perCycle")}</div>
                   </div>
                   <ManualTopUp
                     subscriptions={subs}
@@ -540,7 +542,7 @@ export default function MeHome() {
               </div>
             </CardHeader>
             <CardContent>
-              {activeSub ? (
+              {activeSub && !(activeSub.planId === GLOBAL_PAYG_ID && !activeSub.autoRenew) ? (
                 <>
                   <div className="text-2xl font-bold" data-testid="text-next-bill-amount">
                     {formatCurrency(activeSub.planPrice, activeSub.planCurrency || "USD", language)}

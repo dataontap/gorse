@@ -1,3 +1,4 @@
+import { GLOBAL_PAYG_ID, isDefaultTemplate } from '@shared/global-templates';
 import { portalRolloutReady } from './portal-rollout';
 import { API_ERROR_COUNT_SQL, API_SUCCESS_COUNT_SQL, API_REAL_ERROR_SQL, API_HANDLED_COUNT_SQL } from "./api-outcome";
 import { createHash } from "node:crypto";
@@ -496,6 +497,7 @@ export async function createPlan(planData: InsertPlan, userId: string) {
   };
 
   if (existingPlan) {
+    if (existingPlan.id === GLOBAL_PAYG_ID) throw new Error('Cannot overwrite Global PAYG via a draft session');
     // Update the existing plan instead of creating a new one
     const updatedPlan = await transactionDb.transaction(async (tx) => {
       const [updated] = await tx.update(plans)
@@ -624,6 +626,7 @@ export async function updatePlan(id: string, planData: Partial<InsertPlan>) {
     `);
     const [currentPlan] = await tx.select().from(plans)
       .where(eq(plans.id, id)).limit(1);
+    if (id === GLOBAL_PAYG_ID) throw new Error('Global PAYG requires a staged revision');
     if (!currentPlan) return undefined as unknown as typeof plans.$inferSelect;
     if (planData.status === "active") {
       throw new Error("Plan activation is available only through the catalog readiness deploy gate");
@@ -975,6 +978,7 @@ export async function updateTemplate(
     const [existing] = await tx.select().from(templates).where(identityWhere).limit(1);
     if (!existing) return undefined;
 
+    if (isDefaultTemplate(existing)) throw new Error('Global PAYG requires a staged revision');
     // Also take the canonical writer's numeric-id lock when callers addressed
     // this row by template UID. This makes both legacy API forms serialize on
     // the same database lock.

@@ -20,6 +20,7 @@ const messages:Record<string,string>={
 export default function PaygCheckout(){
   const result=new URLSearchParams(window.location.search).get('result');
   const [state,setState]=useState(result==='success'?'confirming':result==='cancel'?'cancel':'ready');
+  const [expiry,setExpiry]=useState<string|null>(null);
   const [lines,setLines]=useState<{id:string;label:string}[]>([]);
   async function call(path:string,body?:object,signal?:AbortSignal){
     const r=await fetch('/api/dot/payg/'+path,{method:'POST',credentials:'include',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body??{})});
@@ -43,6 +44,7 @@ export default function PaygCheckout(){
         // Asking Stripe again covers a late payment notification.
         const data=await call(polls%4?'status':'confirm',undefined,controller.signal);
         if(controller.signal.aborted)return;
+        if(data.state==='issued' && data.expiresAt) setExpiry(data.expiresAt);
         const next=['open','none'].includes(data.state)?'confirming':data.state;
         if(!['confirming','paid','activating'].includes(next)){setState(next);return}
         if(++polls>20){setState('delayed');return}
@@ -57,13 +59,15 @@ export default function PaygCheckout(){
     <section className="w-full max-w-sm space-y-6">
       <img src="/logo.svg" width="72" height="72" alt="Dot"/>
       <h1 className="text-4xl font-semibold tracking-tight text-[#fff478]">GLOBAL PAYG</h1>
-      <div className="flex flex-wrap justify-between gap-2 border-y border-white/20 py-4"><span>10 GB, valid for 30 days</span><strong>US$20.00</strong></div>
+      <div className="flex flex-wrap justify-between gap-2 border-y border-white/20 py-4"><span>10 GB · Data only</span><strong>US$20.00</strong></div>
       {['ready','cancel'].includes(state)&&<div className="space-y-3 leading-7">
-        <p>One-time payment. Data only, for use in the USA, Canada, Mexico, Australia and the UAE.</p>
+        <p><strong>Valid for 10 years</strong> (3,650 days) from activation or until you use all 10 GB, whichever comes first.</p>
+        <p>One-time payment. No monthly renewal. Use your data in the USA, Canada, Mexico, Australia and the UAE.</p>
         <p>You also earn {rewardAmount(2000)} DOTM tokens.</p>
         <p className="text-sm text-white/70">If you still have GLOBAL PAYG data, buying again may replace what’s left.</p>
       </div>}
       {messages[state]&&<p role="status" className="leading-7">{(waiting||state==='opening')&&<LoaderCircle className="mr-2 inline animate-spin" size={18}/>}{messages[state]}</p>}
+      {state==='issued' && expiry && <p>Valid until <strong>{new Date(expiry).toLocaleDateString('en-US',{dateStyle:'long'})}</strong> or until all data is used.</p>}
       {['ready','cancel'].includes(state)&&<button className={button} onClick={()=>void buy()}>Continue to payment</button>}
       {state==='chooseLine'&&lines.map(line=><button key={line.id} className={button} onClick={()=>void buy(line.id)}>{line.label}</button>)}
       {state==='noLine'&&<a className={button} href="/me/plans">Open My eSIM</a>}

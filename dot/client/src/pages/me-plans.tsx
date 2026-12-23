@@ -1,4 +1,4 @@
-import { isDefaultTemplate } from "@shared/global-templates";
+import { isDefaultTemplate, GLOBAL_PAYG_ID, hasLongPaygValidity } from "@shared/global-templates";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Smartphone, ArrowRight, PauseCircle, PlayCircle, XCircle, Repeat, QrCode, Loader2, Wifi, Download, Copy, Check, Sparkles, RefreshCw, History, ArrowLeftRight, SlidersHorizontal, AlertCircle, Phone, CreditCard, MapPin, Layers3, Clock3, ChevronDown } from "lucide-react";
@@ -144,7 +144,7 @@ function PlanCard({ plan, onSelect, currentPlanId, disabled, subscribed }: {
           <div>
             <CardTitle className="text-base">{plan.name}</CardTitle>
             {plan.description && (
-              <CardDescription className="line-clamp-2 mt-1">{plan.description}</CardDescription>
+              <CardDescription className="line-clamp-2 mt-1">{plan.id === GLOBAL_PAYG_ID && plan.generalDataAmount === 10 ? t("subscriber.plans.paygValidity") : plan.description}</CardDescription>
             )}
           </div>
           {isCurrent && <Badge data-testid={`badge-current-plan-${plan.id}`}>{t("subscriber.plans.current")}</Badge>}
@@ -1615,6 +1615,9 @@ export default function MePlans() {
                           <div className="text-xs text-muted-foreground mt-1">
                             {formatCurrency(lead.planPrice, lead.planCurrency || "USD", language)}
                           </div>
+                          {lead.status === "active" && hasLongPaygValidity(lead) && <div className="mt-1 text-sm" data-testid="payg-validity">
+                            {t("subscriber.plans.paygValidity")} {describeValidity(lead.expiresAt, language, t)?.text}
+                          </div>}
                           {lead.status === "active" && <ActiveAllocationUsage subscriptionId={lead.id} />}
                         </div>
                         <div className="flex items-center gap-2 flex-wrap">
@@ -1822,7 +1825,7 @@ export default function MePlans() {
                         {isDefaultTemplate(f) ? t("subscriber.plans.default") : t("subscriber.plans.featured")}
                       </Badge>
                     </div>
-                    <CardDescription>{f.description}</CardDescription>
+                    <CardDescription>{isDefaultTemplate(f) && f.checkoutUrl ? t("subscriber.plans.paygValidity") : f.description}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     {(f.generalDataAmount || (f.voiceType && f.voiceType !== "NoVoice")) && (

@@ -1,4 +1,4 @@
-import { isDefaultTemplate } from '@shared/global-templates';
+import { featuredCheckoutUrl } from '@shared/global-templates';
 import { subscriberUsageHandler } from './subscriber-usage-handler';
 import { portalRolloutReady } from './portal-rollout';
 import { Router } from "express";
@@ -201,11 +201,12 @@ subscriberRouter.get("/catalog/featured", async (req, res) => {
         smsType: pd.smsType ?? null,
         recurrence: pd.recurrence ?? null,
         duration: pd.duration ?? null,
+        customDuration: pd.customDuration ?? null,
         oxioPlanId,
         oxioPlanVerified: verified,
         subscribable: verified && !!catalogPlan,
         catalogPlanId: catalogPlan?.id ?? null,
-        checkoutUrl: isDefaultTemplate(tmpl) ? "/checkout?plan=global-payg" : null,
+        checkoutUrl: featuredCheckoutUrl(tmpl, pd),
       };
     });
     res.json(featured);

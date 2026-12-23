@@ -1,4 +1,4 @@
-import { defaultTemplateFirst, isDefaultTemplate } from "@shared/global-templates";
+import { defaultTemplateFirst, isDefaultTemplate, DEFAULT_TEMPLATE_UID, GLOBAL_PAYG_ID, GLOBAL_PAYG_SECONDS } from "@shared/global-templates";
 import { useState, useMemo, useEffect } from "react";
 import { useQuery, useQueries, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -872,7 +872,8 @@ export default function ProductCatalog() {
               <div className="flex items-center gap-1.5 text-muted-foreground">
                 <Clock className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="font-medium">Validity:</span>
-                <span className="truncate">{getValidityText(plan.duration, plan.recurrence)}</span>
+                <span className="truncate">{(plan.id === DEFAULT_TEMPLATE_UID || plan.id === GLOBAL_PAYG_ID) && plan.customDuration === GLOBAL_PAYG_SECONDS
+                  ? '10 years · Pay as you go' : getValidityText(plan.duration, plan.recurrence)}</span>
               </div>
               <div className="flex items-center gap-1.5 text-muted-foreground">
                 <Globe className="h-3.5 w-3.5 text-muted-foreground" />

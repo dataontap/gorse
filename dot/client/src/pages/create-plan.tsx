@@ -1,4 +1,5 @@
-import { isDefaultTemplate } from "@shared/global-templates";
+import { GLOBAL_PAYG_ID, isDefaultTemplate } from "@shared/global-templates";
+import { PaygValidityPanel } from "@/components/plan-wizard/payg-validity";
 import { SubscriberPlan, DraftBar, type SubscriberContext } from "@/components/plan-wizard/subscriber-draft";
 import { draftChanges } from "@/lib/subscriber-plan-draft";
 import StepNavigation from "@/components/plan-wizard/step-navigation";
@@ -359,12 +360,13 @@ function CreatePlanContent({subscriber}: {subscriber?: SubscriberContext}) {
     setPendingNavigation(null);
   }, []);
 
+  const fixedPayg = !subscriber && (existingPlan?.id === GLOBAL_PAYG_ID || !!(templateData && isDefaultTemplate(templateData)));
   const renderCurrentStep = () => {
     switch (wizard.currentStep) {
       case 1:
         return <Step1PlanInformation />;
       case 2:
-        return <Step2PlanDetails />;
+        return <Step2PlanDetails fixedPayg={fixedPayg} />;
       case 3:
         return <Step3Data />;
       case 4:
@@ -653,6 +655,9 @@ function CreatePlanContent({subscriber}: {subscriber?: SubscriberContext}) {
           <Form {...wizard.form}>
             <WizardReadOnlyProvider subscriberMode={isSubscriberMode} draftStep={subscriber ? wizard.goToStep : undefined}>
               <div className={cn("w-full max-w-4xl mx-auto", isMobile && "min-w-0")}>
+                {fixedPayg && wizard.currentStep === 6 && (
+                    <PaygValidityPanel details={false} openDetails={() => wizard.goToStep(2)} />
+                  )}
                 {renderCurrentStep()}
               </div>
             </WizardReadOnlyProvider>

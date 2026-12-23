@@ -6,3 +6,4 @@
 - [Customer AI agents page](agent-connect-page.md) — agents other than ChatGPT are guests only; instructions must say no sign-in.
 - [Customer check-ins](customer-checkins.md) — step scores stay separate from main NPS; prompts must be on Plans as well as Home.
 - [GitHub after each release](github-after-release.md) — owner approved pushing main and the tag once a release is live, not before.
+- [Global PAYG validity scope](payg-validity.md) — only the 10 GB global data-only plan; keep local API edits distinct from carrier enforcement.

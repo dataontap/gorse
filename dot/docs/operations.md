@@ -24,7 +24,7 @@ Stripe keys come from the Replit connection. The `OXIO_*` secrets belong to Gors
 ## Before you publish
 
 1. Run the checks in the README.
-2. Apply database changes first, as the database owner. The app's own role cannot change tables. For checkout, that is `checkout.sql` and `payg-plan.sql`.
+2. Apply database changes first, as the database owner. The app's own role cannot change tables. For checkout, that is `checkout.sql`, `payg-plan.sql` and `payg-validity.sql`.
 3. When `stripe-replit-sync` is upgraded, apply its new migrations as the database owner. The live app cannot run them.
 4. Run the security scans: packages, code and personal data. Check each serious result in the code before you dismiss it.
 5. After publishing, check sign-up, login, logout and one order. Watch for sign-in, payment, duplicate order, email and `[rewards]` failures.

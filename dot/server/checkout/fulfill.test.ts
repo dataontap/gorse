@@ -168,7 +168,7 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
     const count=async(table:string)=>Number((await sql(`select count(*) from ${table}`)).rows[0].count);
     const buy=async(n:number,change:object={})=>{
       const {rows:[o]}=await sql(`insert into dot_payg_orders(user_id,line_id,session_id,price_id,live) values($1,'payg-line',$2,'paygprice',false) returning id`,[user,'cs_payg'+n]);
-      const record={id:'cs_payg'+n,livemode:false,mode:'payment',client_reference_id:o.id,metadata:{order_id:o.id,sku:'global_payg'},currency:'usd',amount_total:2000,amount_subtotal:2000,status:'complete',payment_status:'paid',payment_intent:'pi_'+n};
+      const record={id:'cs_payg'+n,livemode:false,mode:'payment',client_reference_id:o.id,metadata:{order_id:o.id,sku:'global_payg',...(n===1?{}:{validity_seconds:'315360000'})},currency:'usd',amount_total:2000,amount_subtotal:2000,status:'complete',payment_status:'paid',payment_intent:'pi_'+n};
       await fixture('checkout_sessions',{...record,...change});
       await fixture('checkout_session_line_items',{id:'li_payg'+n,checkout_session:'cs_payg'+n,price:'paygprice',quantity:1,amount_total:2000,currency:'usd'});
       return {id:o.id as string,record,state:async()=>(await sql('select state from dot_payg_orders where id=$1',[o.id])).rows[0].state};
@@ -193,6 +193,9 @@ test('fulfillment requires matching confirmed payment and never submits twice',{
     assert.equal((await sql('select status from orders')).rows[0].status,'completed');
     const second=await buy(2);await acceptPaygPayments();await deliverPayg(attach('attached'));
     assert.equal(await second.state(),'issued');assert.equal((await sql(`select metadata->>'topUp' t from user_subscriptions order by id desc limit 1`)).rows[0].t,'true');
+    const durations=(await sql(`SELECT extract(epoch FROM expires_at-activated_at)::integer AS lifetime,
+      extract(epoch FROM billing_cycle_end-billing_cycle_start)::integer AS cycle,metadata FROM user_subscriptions ORDER BY id`)).rows;
+    assert.deepEqual(durations.map(r=>[r.lifetime,r.cycle,r.metadata.validitySeconds]),[[2592000,2592000,2592000],[315360000,2592000,315360000]]);
     const third=await buy(3);await acceptPaygPayments();sent=0;
     await deliverPayg(attach('unknown','uncertain'));await deliverPayg(attach('attached'));
     assert.equal(sent,1,'an uncertain result is never sent again');assert.equal(await third.state(),'review');

@@ -1,3 +1,5 @@
+import { GLOBAL_PAYG_ID, isDefaultTemplate } from '@shared/global-templates';
+import { registerPaygValidity, unrestrictedCatalog } from './payg-validity';
 import { portalRolloutReady } from './portal-rollout';
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
@@ -1513,8 +1515,17 @@ export async function registerRoutes(
     }
   });
 
+  registerPaygValidity(app);
+  // Generic writes (including simultaneous unpublish + edit) must never
+  // replace the fixed source of a validity revision.
+  function blockPaygWrite(req: Request, res: Response) {
+    if (!unrestrictedCatalog(req)) return res.status(403).json({error:'Unrestricted Owner or Admin required.'});
+    return res.status(409).json({error:'Use the Global PAYG validity revision in the plan wizard. The source is immutable.'});
+  }
+
   app.post("/api/plans", requireAuth, async (req, res) => {
     try {
+      if (req.body?.planIdentifier === "PLAN-PAYG-GLOBAL-001" || req.body?.id === GLOBAL_PAYG_ID) return blockPaygWrite(req,res);
       if (req.body?.status === "active") {
         return res.status(409).json({
           error: "Plans must be created as drafts and pass the catalog readiness deploy gate",
@@ -1580,6 +1591,7 @@ export async function registerRoutes(
 
   app.patch("/api/plans/:id", requireAdmin, async (req, res) => {
     try {
+      if (req.params.id === GLOBAL_PAYG_ID || req.body?.planIdentifier === "PLAN-PAYG-GLOBAL-001") return blockPaygWrite(req,res);
       if (req.body?.status === "active") {
         return res.status(409).json({
           error: "Plan activation is available only through the catalog readiness deploy gate",
@@ -1657,6 +1669,7 @@ export async function registerRoutes(
 
   app.post("/api/plans/:id/deploy", requireAdmin, async (req, res) => {
     try {
+      if (req.params.id === GLOBAL_PAYG_ID) return blockPaygWrite(req,res);
       const environment = storage.getRuntimeCatalogEnvironment();
       const plan = await storage.deployPlan(req.params.id, environment);
       if (!plan) {
@@ -2178,6 +2191,7 @@ export async function registerRoutes(
 
   app.delete("/api/plans/:id", requireAuth, async (req, res) => {
     try {
+      if (req.params.id === GLOBAL_PAYG_ID) return blockPaygWrite(req,res);
       const role = getEffectiveRole(req);
       const userId = (req.user as any)?.id;
       const before = await storage.getPlan(req.params.id);
@@ -2259,6 +2273,8 @@ export async function registerRoutes(
 
   app.post("/api/templates", requireAdmin, async (req, res) => {
     try {
+      if (isDefaultTemplate(req.body ?? {}) || req.body?.planData?.oxioPlanId === GLOBAL_PAYG_ID) return blockPaygWrite(req,res);
+      if (req.body?.isGlobal != null && typeof req.body.isGlobal !== 'boolean') return res.status(400).json({error:'Invalid publication state'});
       if (req.body?.isGlobal === true) {
         return res.status(409).json({
           error: "Create the commercial template as a draft, map validated technical intent, then publish it",
@@ -2289,6 +2305,8 @@ export async function registerRoutes(
     try {
       const existing = await storage.getTemplate(req.params.id);
       if (!existing) return res.status(404).json({ error: "Template not found" });
+      if (isDefaultTemplate(existing) || isDefaultTemplate(req.body ?? {}) || req.body?.planData?.oxioPlanId === GLOBAL_PAYG_ID) return blockPaygWrite(req,res);
+      if (req.body?.isGlobal != null && typeof req.body.isGlobal !== 'boolean') return res.status(400).json({error:'Invalid publication state'});
       const {
         readinessBrandId,
         readinessEnvironment: _readinessEnvironment,
@@ -2382,7 +2400,10 @@ export async function registerRoutes(
 
   app.delete("/api/templates/:id", requireAdmin, async (req, res) => {
     try {
-      const deleted = await storage.deleteTemplate(req.params.id);
+      const target = await storage.getTemplate(req.params.id);
+      if (!target) return res.status(404).json({error:'Template not found'});
+      if (isDefaultTemplate(target)) return blockPaygWrite(req,res);
+      const deleted = await storage.deleteTemplate(String(target.id));
       if (!deleted) {
         return res.status(404).json({ error: "Template not found" });
       }

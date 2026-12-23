@@ -1,3 +1,4 @@
+import { DEFAULT_TEMPLATE_UID } from '@shared/global-templates';
 export const PAYG_PLAN_IDENTIFIER = "PLAN-PAYG-GLOBAL-001";
 
 export const PAYG_CATALOG_CORRECTION_SQL = `
@@ -23,6 +24,7 @@ export const PAYG_TEMPLATE_CORRECTION_SQL = `
        'smsType', 'NoSMS'
      ))::json
    WHERE is_global = true
+     AND template_uid IS DISTINCT FROM '${DEFAULT_TEMPLATE_UID}'
      AND plan_data::jsonb->>'oxioPlanId' = $1
      AND plan_data::jsonb IS DISTINCT FROM
        ((plan_data::jsonb - 'voiceMinutes' - 'smsCount') || jsonb_build_object(

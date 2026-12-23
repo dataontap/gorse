@@ -1,3 +1,4 @@
+import { GLOBAL_PAYG_ID } from '@shared/global-templates';
 import { useQuery } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
 import type { Plan, UserSubscription } from "@shared/schema";
@@ -59,6 +60,9 @@ export function ManualTopUp({ subscriptions, hasLine }: {
             <Sparkles className="h-3.5 w-3.5 mr-1.5" />
             {t("subscriber.plans.topUp")}
           </Button>
+          {canTopUp && paygPlan?.id === GLOBAL_PAYG_ID && (
+            <p className="max-w-xs text-xs text-muted-foreground text-right">{t("subscriber.plans.paygValidity")}</p>
+          )}
           {!canTopUp && unavailableReason && (
             <p className="max-w-xs text-xs text-muted-foreground text-right" role="status" data-testid="manual-top-up-unavailable">
               {unavailableReason}
