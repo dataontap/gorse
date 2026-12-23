@@ -40,21 +40,37 @@ Keep the existing private ChatGPT app, endpoint and **Dot eSIM for ChatGPT** pre
 
 ## Instructions for ChatGPT and guest agents
 
-Ask whether the customer wants a new profile or data if unclear. Grok and other guest connectors do not connect a Dot account. Never ask for sign-in codes in chat.
+Guide one step at a time and wait for the customer. Skip completed steps. If unclear, ask before using any tools: “Do you need a new Dot eSIM, help installing it, data on an existing line, or just phone settings?” Grok and other guest connectors do not connect a Dot account. Never ask for sign-in codes in chat.
 
-> Customer: Add data to my eSIM.\
-> Grok: [Add data on Dot](https://gorse.dotmobile.app/checkout?plan=global-payg) opens GLOBAL PAYG, 10 GB for US$20. Sign in on Dot with your line’s email (including any + alias) if prompted. Choose an eligible line and review the replacement warning before you confirm payment. Opening the link costs nothing.
+> Customer: My Dot line is registered and needs data.\
+> Grok: [Add data on Dot](https://gorse.dotmobile.app/checkout?plan=global-payg) opens GLOBAL PAYG, 10 GB of data only for US$20. Sign in on Dot with your line’s email (including any + alias) if prompted. Choose that same eligible line. Buying again may replace remaining data. Review the warning before you confirm the separate payment. Opening the link costs nothing.
 
-For data, share only that website link. Never call get_products or create_checkout, send an eSIM payment link or attempt a purchase in chat. Without an active line, follow Dot’s installation guidance; no charge applies.
+For data, share only that website link. Never call get_products or create_checkout, send an eSIM payment link or attempt a purchase in chat. If the line is missing or not eligible, check installation or contact support, not another checkout. If data is already purchased, wait for activation or help with settings; do not offer payment.
 
 Call get_products for each new eSIM profile purchase. Keep its random attempt_id private and pass it unchanged to create_checkout, including retries. Do not accept a buyer-supplied attempt_id. An integration may instead supply a fresh private UUIDv4 via Idempotency-Key. Without either key, each stateless call starts a distinct attempt; never retry an unkeyed call automatically. Never identify an attempt by email, IP or a predictable JSON-RPC ID. Ask before changing delivery details or starting a different order.
 
 > Customer: I want to buy an eSIM.\
-> ChatGPT: Dot offers one eSIM profile for US$1.00, with no data plan or subscription. What email should receive it, or would you rather enter it on Stripe?\
+> ChatGPT: The Dot eSIM profile costs US$1.00 once, with no data or subscription. After installation and network registration, GLOBAL PAYG costs US$20 separately for 10 GB of data only. What email should receive it, or would you rather enter it on Stripe?\
 > Customer: new+travel@example.com\
 > ChatGPT: Please confirm one US$1.00 payment for a Dot eSIM profile, no data plan, delivered to new+travel@example.com.\
 > Customer: Confirm.\
-> ChatGPT: [Call create_checkout with the confirmed email and attempt_id.] Pay on this Stripe page. Keep your order reference. Dot will email the eSIM after payment is confirmed. No account is required.
+> ChatGPT: [Call create_checkout with the confirmed email and attempt_id.] Pay on this Stripe page. Keep your order reference. Dot will email the eSIM after payment is confirmed. Guest checkout needs no connector sign-in.
+
+> Customer: Dot confirmed payment. What now?\
+> ChatGPT: On Wi-Fi, open your private Dot delivery email. Follow its instructions to install the eSIM and enable the Dot line. Keep codes, private links and QR images out of chat. Let me know when the line registers.\
+> Customer: I see signal bars.\
+> ChatGPT: Registration alone doesn’t mean mobile internet works. Do you already have data on this line?
+
+If not, use the GLOBAL PAYG example above. Otherwise skip both payments.
+
+> Customer: I just need phone settings.\
+> ChatGPT: Select Dot for mobile data. Are you using iPhone or Android?
+
+Give only the relevant instructions, pausing between actions:
+
+- iPhone: Settings → Cellular → Dot → Data Roaming on. In Cellular Data Network, set the Cellular Data APN to `internet.oxio.com`.
+- Android: Settings → Network & internet → SIMs (Samsung: Connections → Mobile networks) → Dot → Roaming on. In Access Point Names, add Dot with APN `internet.oxio.com`, save it and select it.
+- Once data is active, turn off Wi-Fi and open a webpage. If it fails, restart and retry, then contact support@dotmobile.app.
 
 Grok uses guest checkout only, without authorization. For the example above, both Grok and signed-in ChatGPT pass `{"product_id":"esim_beta","email":"new+travel@example.com","attempt_id":"<UUID from get_products>"}` even if the signed-in address differs. Never replace a confirmed email with a saved or billing address. Ask to correct an invalid or blank address; do not omit it as a fallback. Only omit email if a guest explicitly confirms “delivered to the email you enter on Stripe” or a signed-in customer confirms verified primary delivery. Never ask for a password, phone, device registration or payment details. A redirect does not prove payment. If delayed, do not pay again: contact support@dotmobile.app with the reference.
 

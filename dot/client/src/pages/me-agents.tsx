@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { GLOBAL_PAYG_PATH, GLOBAL_PAYG_URL } from "@shared/agent-links";
+import { GLOBAL_PAYG_URL } from "@shared/agent-links";
+import { ESIM_APN } from "@shared/esim-setup";
+import { EsimPhoneSettings } from "@/components/EsimPhoneSettings";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { SubscriberLayout } from "@/components/SubscriberLayout";
 import { Button } from "@/components/ui/button";
@@ -50,7 +52,7 @@ function CopyButton({ text, label, testId, primary }: { text: string; label: str
   }
 
   return (
-    <Button type="button" variant={primary ? "default" : "outline"} onClick={() => void copy()} data-testid={testId}>
+    <Button type="button" className="max-w-full h-auto min-h-10 whitespace-normal" variant={primary ? "default" : "outline"} onClick={() => void copy()} data-testid={testId}>
       {copied ? <Check className="h-4 w-4 mr-2" /> : <Copy className="h-4 w-4 mr-2" />}
       <span aria-live="polite">{copied ? t("subscriber.agents.copied") : label}</span>
     </Button>
@@ -59,7 +61,20 @@ function CopyButton({ text, label, testId, primary }: { text: string; label: str
 
 export default function MeAgents() {
   const { t } = useLanguage();
-  const instructions = t("subscriber.agents.prompt", { address: DOT_MCP_ADDRESS, dataUrl: GLOBAL_PAYG_URL });
+  const steps = ["profile", "install", "register", "data", "settings", "test"].map(key => ({
+    key, text: t(`subscriber.agents.${key}`, { apn: ESIM_APN }),
+  }));
+  const instructions = [
+    t("subscriber.agents.prompt"),
+    t("subscriber.agents.intro"),
+    t("subscriber.agents.skip"),
+    steps.map(({ text }, i) => `${i + 1}. ${text}`).join("\n"),
+    `${t("subscriber.agents.dataRule")}\n${GLOBAL_PAYG_URL}`,
+    t("subscriber.agents.phoneRule"),
+    `iPhone: ${t("subscriber.esim.setupIphone", { apn: ESIM_APN })}`,
+    `Android: ${t("subscriber.esim.setupAndroid", { apn: ESIM_APN })}`,
+    t("subscriber.agents.connector", { address: DOT_MCP_ADDRESS }),
+  ].join("\n\n");
 
   return (
     <SubscriberLayout>
@@ -69,6 +84,35 @@ export default function MeAgents() {
           <p className="text-muted-foreground mt-1">{t("subscriber.agents.intro")}</p>
         </div>
 
+        <Card>
+          <CardContent className="p-4 md:p-6 space-y-3 text-sm [overflow-wrap:anywhere]">
+            <h2 className="text-lg font-semibold">{t("subscriber.agents.path")}</h2>
+            <p className="text-muted-foreground">{t("subscriber.agents.skip")}</p>
+            <ol className="list-decimal pl-5 space-y-3 marker:font-semibold" data-testid="setup-steps">
+              {steps.map(({ key, text }) => (
+                <li key={key}>
+                  <span>{text}</span>
+                  {key === "data" && (
+                    <a className="block mt-1 underline font-medium" href={GLOBAL_PAYG_URL} data-testid="link-add-data">
+                      {t("subscriber.agents.addData")} · GLOBAL PAYG
+                    </a>
+                  )}
+                  {key === "settings" && (
+                    <details className="mt-1">
+                      <summary className="cursor-pointer font-medium">{t("subscriber.agents.devices")}</summary>
+                      <EsimPhoneSettings className="mt-2" />
+                    </details>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </CardContent>
+        </Card>
+
+        <div>
+          <h2 className="text-lg font-semibold">{t("subscriber.agents.choose")}</h2>
+          <p className="text-sm text-muted-foreground">{t("subscriber.agents.guest")}</p>
+        </div>
         <Card>
           <CardContent className="p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
@@ -111,25 +155,11 @@ export default function MeAgents() {
                     )}
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-2 text-sm">
-                    {(["esim", "data"] as const).map(intent => (
-                      <section key={intent} className="rounded-md border p-4 space-y-2">
-                        <h2 className="font-semibold">{t(`subscriber.agents.${intent}Ask`)}</h2>
-                        <p className="text-muted-foreground">{t(`subscriber.agents.${intent}Reply`)}</p>
-                        {intent === "data" && (
-                          <Button variant="outline" asChild>
-                            <a href={GLOBAL_PAYG_PATH} data-testid={`link-add-data-${agent.id}`}>{t("subscriber.agents.addData")}</a>
-                          </Button>
-                        )}
-                      </section>
-                    ))}
-                  </div>
-
                   <div>
                     <h2 className="text-sm font-medium mb-2">
                       {t("subscriber.agents.message", { agent: agent.name ?? t("subscriber.agents.anyAgent") })}
                     </h2>
-                    <pre className="rounded-md bg-muted p-3 text-sm font-sans whitespace-pre-wrap break-words" data-testid={`text-instructions-${agent.id}`}>{instructions}</pre>
+                    <pre className="rounded-md bg-muted p-3 text-sm font-sans whitespace-pre-wrap [overflow-wrap:anywhere]" data-testid={`text-instructions-${agent.id}`}>{instructions}</pre>
                   </div>
                 </CardContent>
               </Card>

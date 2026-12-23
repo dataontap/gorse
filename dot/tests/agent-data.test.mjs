@@ -43,19 +43,34 @@ async function load(entry,browser=window){
   return mod.exports.default;
 }
 
-test('all 21 tab/language combinations copy both paths and offer local data navigation',async()=>{
+test('mobile and desktop: every tab copies the displayed guide and only the published data link',async()=>{
   const Guide=await load(`import Guide from '@/pages/me-agents';import {LanguageProvider} from '@/components/LanguageProvider';export default ()=> <LanguageProvider><Guide/></LanguageProvider>`);
-  for(const lang of ['en','fr','es']){
+  const rules={
+    en:['ask where to start','Never start another eSIM checkout','don’t offer payment','may replace','Never call get_products or create_checkout','turn off Wi-Fi','restart'],
+    fr:['demande-moi par où commencer','Ne lance jamais un nouvel achat','ne propose aucun paiement','peut remplacer','N’appelle ni get_products ni create_checkout','désactivez le Wi-Fi','redémarrez'],
+    es:['pregúntame por dónde empezar','Nunca inicies otra compra','no propongas ningún pago','puede sustituir','No llames a get_products ni a create_checkout','desactiva el Wi-Fi','reinicia'],
+  };
+  for(const width of [375,1280])for(const lang of ['en','fr','es']){
+    window.innerWidth=width;
     localStorage.setItem('portalLanguage',lang);
-    await render(Guide,{key:lang});
+    await render(Guide,{key:lang+width});
+    const steps=[...find('setup-steps').querySelectorAll('li > span')];
+    assert.equal(steps.length,6);
+    await click(document.querySelector('summary'));
+    assert.equal(document.querySelector('details').open,true);
+    await click(find('button-copy-apn'));
+    assert.equal(copied,'internet.oxio.com');
     for(const id of ['muse','claude','grok','gemini','perplexity','instinct','other']){
       await act(async()=>find('tab-agent-'+id).dispatchEvent(new window.MouseEvent('mousedown',{bubbles:true})));
       copied='';await click(find('button-copy-instructions-'+id));
       assert.equal(copied,find('text-instructions-'+id).textContent);
       for(const term of ['https://gorse.dotmobile.app'+path,'https://gorse.dotmobile.app/mcp/esim','get_products','create_checkout','attempt_id','alias','Stripe','GLOBAL PAYG',lang==='fr'?'10 Go':'10 GB',lang==='fr'?'1 $ US':'US$1',lang==='fr'?'20 $ US':'US$20'])assert.ok(copied.includes(term),term);
       assert.doesNotMatch(copied,/\{\w+\}/);
-      assert.equal(find('link-add-data-'+id).getAttribute('href'),path);
-      assert.equal(document.querySelectorAll('section h2').length,2);
+      assert.equal(find('link-add-data').getAttribute('href'),'https://gorse.dotmobile.app'+path);
+      assert.equal(copied.split(path).length,2);
+      assert.ok(copied.includes(steps.map((step,i)=>`${i+1}. ${step.textContent}`).join('\n')));
+      assert.ok(copied.includes(find('text-agents-title').nextElementSibling.textContent));
+      for(const term of [...rules[lang],'QR','internet.oxio.com','iPhone:', 'Android:', 'support@dotmobile.app'])assert.ok(copied.includes(term),term);
     }
   }
 });
@@ -64,6 +79,7 @@ test('signed-out email return and signed-in offer; no payment until explicit act
   const requests=[];
   let count=0;
   globalThis.fetch=async(url,options)=>{
+    if(url==="/api/dot/payg/status")return {ok:true,json:async()=>({offer:null})};
     const {lineId}=JSON.parse(options.body);requests.push([url,lineId]);
     return {ok:true,json:async()=>!count?{state:'noLine'}:count===2&&!lineId?{state:'chooseLine',lines:[{id:'a',label:'First'},{id:'b',label:'Second'}]}:{state:'testPaid'}};
   };
