@@ -49,6 +49,7 @@ import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useTicketWebSocket } from "@/lib/useTicketWebSocket";
 import { US_STATE_ABBREVIATIONS } from "@shared/tax-data";
+import { CheckinSummary } from "@/components/CheckinSummary";
 import { BusinessKpisSection, type BusinessKpiPeriod } from "@/components/BusinessKpisSection";
 import { SubscriberRevenueSection } from "@/components/SubscriberRevenueSection";
 import NetworkOverview from "@/components/network-overview";
@@ -1483,6 +1484,7 @@ export default function AdminDashboard() {
             brandId={kpiBrandId}
             onBrandChange={setKpiBrandId}
           />
+          <CheckinSummary />
           <SubscriberRevenueSection
             period={kpiPeriod}
             brandId={subRevBrandId}

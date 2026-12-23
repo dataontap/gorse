@@ -96,3 +96,12 @@ ALTER TABLE dot_acp_orders
 CREATE UNIQUE INDEX IF NOT EXISTS dot_guest_attempt ON dot_acp_orders(live,guest_attempt) WHERE guest_attempt IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS dot_guest_payment ON dot_acp_orders(live,guest_intent) WHERE guest_intent IS NOT NULL;
 CREATE INDEX IF NOT EXISTS dot_guest_delivery ON dot_acp_orders(live,confirmed_email,created_at) WHERE guest_attempt IS NOT NULL;
+-- Short check-ins with new customers: one row per step.
+CREATE TABLE IF NOT EXISTS dot_checkins (
+  user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  step text NOT NULL CHECK(step IN ('purchase','install','plan','data')),
+  ok boolean NOT NULL, needed_help boolean NOT NULL DEFAULT false,
+  score integer CHECK(score BETWEEN 0 AND 10), data_seen boolean NOT NULL DEFAULT false,
+  updated_at timestamptz NOT NULL DEFAULT now(), created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(user_id, step)
+);

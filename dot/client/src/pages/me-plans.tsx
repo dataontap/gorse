@@ -27,6 +27,8 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { MetricInfo } from "@/components/metric-info";
 import { PaygOfferBanner } from "@/components/PaygOfferBanner";
+import { CheckinCard } from "@/components/CheckinCard";
+import { NpsPrompt } from "@/components/FeedbackPrompts";
 import { EsimPhoneSettings } from "@/components/EsimPhoneSettings";
 import { ManualTopUp } from "@/components/ManualTopUp";
 import { PortalCheckoutButton } from "@/components/PortalCheckoutButton";
@@ -1425,6 +1427,7 @@ export default function MePlans() {
 
   return (
     <SubscriberLayout>
+      <NpsPrompt />
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight" data-testid="heading-me-plans">
@@ -1432,6 +1435,8 @@ export default function MePlans() {
           </h1>
           <p className="text-muted-foreground mt-1">{t("subscriber.plans.subtitle")}</p>
         </div>
+
+        <CheckinCard />
 
         {/* Task #731: flagship new-number + GLOBAL PAYG offer — renders only
             when the server positively confirms the user has no line. */}

@@ -48,6 +48,7 @@ const stubs: Record<string, string> = {
   `,
   "@/components/metric-info": "export const MetricInfo = () => null;",
   "@/components/FeedbackPrompts": "export const NpsPrompt = () => null;",
+  "@/components/CheckinCard": "export const CheckinCard = () => null;",
   "@/components/PaygOfferBanner": "export const PaygOfferBanner = () => null;",
   "@/components/connectivity-event-tiles": "export const ConnectivityEventTiles = () => null;",
   "@/hooks/use-toast": "export const useToast = () => ({toast: () => { throw new Error('Unexpected toast'); }});",

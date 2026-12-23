@@ -28,7 +28,7 @@ Stripe keys come from the Replit connection. The `OXIO_*` secrets belong to Gors
 3. When `stripe-replit-sync` is upgraded, apply its new migrations as the database owner. The live app cannot run them.
 4. Run the security scans: packages, code and personal data. Check each serious result in the code before you dismiss it.
 5. After publishing, check sign-up, login, logout and one order. Watch for sign-in, payment, duplicate order, email and `[rewards]` failures.
-6. Add the release to [Releases](releases.md) and tag the published commit `dot-live-YYYYMMDD`.
+6. Add the release to [Releases](releases.md) and tag the published commit `dot-live-YYYYMMDD`. Then push `main` and the tag to GitHub.
 
 If something goes wrong, stop new orders and background jobs first. Keep new orders and compare them with Stripe and carrier records before you resume. Undo code with a new pull request, never a force-push.
 

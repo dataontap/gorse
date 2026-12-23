@@ -18,6 +18,7 @@ import {
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
 import multer from "multer";
+import { scoredCheckinRecently } from "./checkins";
 import { broadbandRouter } from "./routes-broadband";
 import { notifyUser } from "./notification-targeting";
 import { attachPlanForUserLines, getUserLinePlanStatus } from "./oxio-plan-attach";
@@ -1946,6 +1947,7 @@ subscriberRouter.post("/me/tickets/:ticketId/comments", async (req, res) => {
 // ======================================
 const CSAT_THROTTLE_MS = 60 * 60 * 1000; // 1 hour between CSAT submissions
 const NPS_THROTTLE_MS = 90 * 24 * 60 * 60 * 1000; // 90 days between NPS
+const NPS_WAIT_MS = 7 * 24 * 60 * 60 * 1000; // A new customer needs a week with their eSIM first
 
 const feedbackIpLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
@@ -1958,36 +1960,19 @@ const feedbackIpLimiter = rateLimit({
 subscriberRouter.get("/me/feedback/eligibility", async (req, res) => {
   try {
     const userId = getUserId(req);
-    const [lastCsat, lastNps, lineActivatedAt] = await Promise.all([
+    const [lastCsat, lastNps, lineActivatedAt, justScored] = await Promise.all([
       storage.getLastCsatResponseAt(userId),
       storage.getLastNpsResponseAt(userId),
-      // Task #673: eSIM activation is the highest-signal NPS moment. Expose
-      // the newest active line's creation time so the client can surface the
-      // prompt right after activation (overriding a local snooze once), while
-      // the 90-day throttle below still gates actual eligibility.
       storage.getLatestActiveOxioLineCreatedAt(userId),
+      scoredCheckinRecently(userId),
     ]);
     const now = Date.now();
     const csatEligible = !lastCsat || now - new Date(lastCsat).getTime() >= CSAT_THROTTLE_MS;
-    const npsEligible = !lastNps || now - new Date(lastNps).getTime() >= NPS_THROTTLE_MS;
-    // Only report an activation trigger when it is both recent (14 days) and
-    // newer than the user's last NPS response — never re-trigger for an old
-    // line or when the user already responded after activating.
-    const ACTIVATION_TRIGGER_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
-    let activationTrigger: string | null = null;
-    if (lineActivatedAt) {
-      const activatedMs = new Date(lineActivatedAt).getTime();
-      if (
-        Number.isFinite(activatedMs) &&
-        now - activatedMs <= ACTIVATION_TRIGGER_WINDOW_MS &&
-        (!lastNps || activatedMs > new Date(lastNps).getTime())
-      ) {
-        activationTrigger = new Date(activatedMs).toISOString();
-      }
-    }
+    const npsEligible = !!lineActivatedAt && now - new Date(lineActivatedAt).getTime() >= NPS_WAIT_MS && !justScored &&
+      (!lastNps || now - new Date(lastNps).getTime() >= NPS_THROTTLE_MS);
     res.json({
       csat: { eligible: csatEligible, lastSubmittedAt: lastCsat },
-      nps: { eligible: npsEligible, lastSubmittedAt: lastNps, activationTrigger },
+      nps: { eligible: npsEligible, lastSubmittedAt: lastNps },
     });
   } catch (error: any) {
     res.status(500).json({ message: error.message });

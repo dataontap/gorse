@@ -20,10 +20,6 @@ interface FeedbackEligibility {
   nps: {
     eligible: boolean;
     lastSubmittedAt: string | null;
-    // Task #673: ISO timestamp of a recent eSIM activation (newest active
-    // line, newer than the last NPS response). Overrides a local snooze once
-    // so the survey shows on the first visit after activation.
-    activationTrigger?: string | null;
   };
 }
 
@@ -169,24 +165,10 @@ export function NpsPrompt() {
       toast({ title: "Couldn't submit feedback", description: err.message, variant: "destructive" }),
   });
 
-  // Auto-open the survey once when eligible and not snoozed. A recent eSIM
-  // activation (Task #673) overrides an earlier snooze once — the moment of
-  // highest signal — but never overrides the server-side 90-day throttle,
-  // and never re-fires for the same activation after the user snoozes again.
-  const activationTrigger = eligibility.data?.nps.activationTrigger ?? null;
+  // The server decides when to ask: after a week with the eSIM, then every 90 days.
   useEffect(() => {
-    if (!eligibility.data?.nps.eligible) return;
-    let seenTrigger: string | null = null;
-    try {
-      seenTrigger = window.localStorage.getItem("nps-activation-prompted");
-    } catch {}
-    const freshActivation = !!activationTrigger && activationTrigger !== seenTrigger;
-    if (Date.now() < snoozedUntil && !freshActivation) return;
-    if (freshActivation) {
-      try { window.localStorage.setItem("nps-activation-prompted", activationTrigger!); } catch {}
-    }
-    setOpen(true);
-  }, [eligibility.data?.nps.eligible, snoozedUntil, activationTrigger]);
+    if (eligibility.data?.nps.eligible && Date.now() >= snoozedUntil) setOpen(true);
+  }, [eligibility.data?.nps.eligible, snoozedUntil]);
 
   if (!eligibility.data?.nps.eligible) return null;
 

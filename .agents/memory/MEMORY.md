@@ -3,3 +3,6 @@
 - [ChatGPT eSIM tools](chatgpt-esim-mcp.md) — Clerk OAuth, no API keys, no claim step (email owns the order), apply checkout.sql to live before publishing.
 - [DOTM rewards](dotm-rewards.md) — a wallet per account with its key kept, plain mint, shared owner key, Infura secret.
 - [Clerk custom sign-up forms](clerk-custom-forms.md) — never the legacy sign-up hook (bot check gets stuck); how to test with Clerk testing tokens.
+- [Customer AI agents page](agent-connect-page.md) — agents other than ChatGPT are guests only; instructions must say no sign-in.
+- [Customer check-ins](customer-checkins.md) — step scores stay separate from main NPS; prompts must be on Plans as well as Home.
+- [GitHub after each release](github-after-release.md) — owner approved pushing main and the tag once a release is live, not before.

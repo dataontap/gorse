@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Bot,
   Home,
   Smartphone,
   Activity,
@@ -77,6 +78,7 @@ export function SubscriberLayout({ children }: SubscriberLayoutProps) {
     ...(!preview || portal.data?.features?.network ? [{ href: "/me/network", label: t("subscriber.nav.network"), icon: Globe }] : []),
     ...(isTester ? [{ href: "/me/service-tests", label: t("subscriber.nav.serviceTests"), icon: ClipboardCheck }] : []),
     { href: "/me/billing", label: t("subscriber.nav.billing"), icon: Receipt },
+    ...(!preview ? [{ href: "/me/agents", label: t("subscriber.nav.agents"), icon: Bot }] : []),
     { href: "/me/support", label: t("subscriber.nav.support"), icon: LifeBuoy },
     { href: "/me/settings", label: t("subscriber.nav.settings"), icon: Settings },
     ...(!preview ? [{ href: "/communications-review", label: "Advanced Core Settings", icon: ClipboardCheck }] : []),

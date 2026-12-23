@@ -139,6 +139,7 @@ import MeAdvancedRouting from "@/pages/me-advanced-routing";
 import CommunicationsReviewPage from "@/pages/communications-review";
 import MeBilling from "@/pages/me-billing";
 import MeSupport from "@/pages/me-support";
+import MeAgents from "@/pages/me-agents";
 import AgentQueue from "@/pages/agent/agent-queue";
 import AgentMyTickets from "@/pages/agent/agent-my-tickets";
 import AgentsOnline from "@/pages/agent/agents-online";
@@ -814,6 +815,11 @@ function Router() {
       <Route path="/me/billing">
         <SubscriberRoute>
           <MeBilling />
+        </SubscriberRoute>
+      </Route>
+      <Route path="/me/agents">
+        <SubscriberRoute>
+          <MeAgents />
         </SubscriberRoute>
       </Route>
       <Route path="/me/support">

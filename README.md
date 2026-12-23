@@ -1,20 +1,113 @@
 # Dot
 
-Dot sells a mobile eSIM online for US$1. Customers sign up with their email, pay with Stripe, and get a private link to install the eSIM. They can then buy data and manage their lines on the website or through ChatGPT.
+Dot sells a mobile eSIM online for US$1. Customers sign up with their email, pay with Stripe, and get a private link to install the eSIM. After that they can buy data, manage their line, earn rewards and get help from one account.
+
+The same app also runs the business. Support agents, admins and one Owner each have their own screens and limits.
 
 Live site: [gorse.dotmobile.app](https://gorse.dotmobile.app)
 
-## What it does
+## What it sells
 
 | Product | Price | What the customer gets |
 |---|---|---|
 | Dot eSIM | US$1, once | One eSIM profile. No data plan is included. |
 | GLOBAL PAYG | US$20 | 10 GB for 30 days, added to an active Dot line |
 
-- **Customer area:** eSIM setup, plans, usage, payments, wallet and invitations.
-- **Staff areas:** separate screens for the Owner, admins, agents and partners.
-- **DOTM rewards:** every purchase earns 10.33% of its price in DOTM tokens, sent to an Ethereum wallet created for each customer.
-- **ChatGPT:** customers can buy an eSIM, check an order and resend its email. See [ChatGPT eSIM tools](dot/docs/esim-mcp.md).
+Every purchase also earns 10.33% of its price in DOTM tokens.
+
+## What customers can do
+
+| Area | What they can do |
+|---|---|
+| **Get connected** | Buy an eSIM and install it from a private link or QR code. Follow the phone settings for iPhone or Android. |
+| **Plans** | Add 10 GB of data, see their line and subscriptions, activate a new number, or ask to bring their number from another carrier. |
+| **Usage** | See data, voice and text use. Set usage alerts and automatic reloads. |
+| **Network** | Check coverage, satellites, the services on their plan and past changes. |
+| **My 360** | See their account, line and service together on one page. |
+| **Billing** | See payments, invoices, payment methods and rewards. |
+| **Wallet** | Get an Ethereum wallet for DOTM rewards automatically, view its key, or use their own wallet. |
+| **AI agents** | Buy an eSIM through ChatGPT, check the order and resend its email. Other AI agents can help someone start a purchase as a guest. |
+| **Support** | Open a ticket, follow replies and rate the help they got. |
+| **Settings** | Update their profile, addresses and notifications, and invite friends. |
+
+Some options depend on the customer's line and plan.
+
+New customers get short check-ins as they buy, install, add a plan and start using data. They can ask for help at any step and rate Dot from 0 to 10. The main recommendation survey waits until their eSIM is a week old.
+
+The main customer pages work in English, Spanish and French. See [ChatGPT eSIM tools](dot/docs/esim-mcp.md) for how the ChatGPT connection works.
+
+## Roles
+
+Every account has one role, saved in the database. The server checks it on each protected request, so hiding a button is never the only protection. New sign-ups are customers.
+
+| Role | Who it is for | Main screens |
+|---|---|---|
+| **Owner** | The one person in charge of Dot. There is only one seat. | Everything, including Owner-only pages |
+| **Admin** | People who run the business day to day | `/admin`, plus the agent screens |
+| **Agent** | Support staff who help customers | `/agent`, `/wnoc`, `/commons` |
+| **User** | Customers | `/me` |
+
+There are four smaller roles. A **Tester** is a customer who can also run service tests. A **Partner** sees only their own organization's wholesale records. A **BrandAdmin** manages only the brands assigned to them. **CURP** is for Mexico's ID lookup.
+
+### Who can do what
+
+| Action | Agent | Admin | Owner |
+|---|:---:|:---:|:---:|
+| Work support tickets and look up customers | Yes | Yes | Yes |
+| See network health | Yes | Yes | Yes |
+| Manage the support team, skills and shared saved answers | No | Yes | Yes |
+| Manage users, orders, products, eSIM stock and campaigns | No | Yes | Yes |
+| See business results | No | Yes | Yes |
+| Invite customers and agents | No | Yes | Yes |
+| Make someone an Admin or BrandAdmin | No | No | Yes |
+| Change company sign-in (SSO), system settings, branding and release checks | No | No | Yes |
+| Make someone the Owner | No | No | No |
+
+### Agents
+
+Agents are people on the support team. They are different from the AI agents described below.
+
+- **Tickets:** claim a ticket in their skill area, reply, use saved answers, pass it to a qualified colleague, or escalate it to an admin.
+- **Customer Lookup:** search for a customer and activate a line for them. Before private details open, the agent must confirm why they need them. That confirmation is logged and lasts 30 minutes.
+- **Their own work:** set their status, see who is online and check their own results.
+- **Limits:** agents cannot open the admin dashboard, change roles, or reply to a ticket assigned to someone else.
+
+### Admins
+
+- **Customers:** manage accounts, groups, invitations, orders and top-ups.
+- **Products and network:** manage the catalog, prices, taxes, eSIM stock, phone numbers, carriers and coverage.
+- **Support team:** manage agents, assign tickets and follow response times.
+- **Business:** follow sales, revenue, churn, customer ratings and where new customers get stuck.
+- **Partners:** manage brands, wholesale contracts and partner billing.
+- **Limits:** admins cannot open Owner-only pages, make another Admin, or change the Owner.
+
+Admins and the Owner can preview the app as a lower role to see what that person sees. A preview can only reduce access. It never changes the role saved on the account.
+
+### The Owner seat
+
+Dot has exactly one Owner. Both the app and the database enforce this:
+
+- The database allows one Owner account and one Owner invitation.
+- Only the reserved email address can claim the seat, after verifying it.
+- Once claimed, nobody can delete, disable, demote or transfer the Owner in the app. The Owner's email and sign-in are locked too.
+- The app's own database account cannot remove these rules.
+
+`bash test-owner-lock.sh` checks the database rules.
+
+### AI agents for staff
+
+Staff can also ask built-in AI agents about support, network health, maintenance, brands and business results. Each one is open only to certain roles: Agents can use the support and network ones, while the others need an Admin or the Owner. In Commons, the shared staff chat, they can suggest work. A person decides whether to turn a suggestion into a task.
+
+### Where roles are defined
+
+| Rule | File |
+|---|---|
+| Role saved on each account | `dot/shared/schema.ts` |
+| Server checks for each role | `dot/server/middleware/auth.ts` |
+| Page access | `dot/client/src/components/*Route.tsx` |
+| Changing roles and sending invitations | `dot/server/routes.ts` |
+| Single Owner rules | `dot/owner-lock.sql` |
+| AI agent access | `dot/server/commons-actors.ts` |
 
 ## Run it
 

@@ -24,6 +24,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { MetricInfo } from "@/components/metric-info";
 import type { UserSubscription } from "@shared/schema";
 import { NpsPrompt } from "@/components/FeedbackPrompts";
+import { CheckinCard } from "@/components/CheckinCard";
 import { PaygOfferBanner } from "@/components/PaygOfferBanner";
 import { ConnectivityEventTiles } from "@/components/connectivity-event-tiles";
 import { SubscriberPlanBalances } from "@/components/plan-balances";
@@ -278,6 +279,8 @@ export default function MeHome() {
           </h1>
           <p className="text-muted-foreground mt-1">{t("subscriber.home.subtitle")}</p>
         </div>
+
+        <CheckinCard />
 
         {confirmedNoLine && <a href="/checkout" className="block rounded-lg border bg-card p-4 text-primary font-semibold">Dot no-expiry eSIM · US$1.00 — Checkout or check order status</a>}
         {/* Contextual connectivity is additive and compact; the event list

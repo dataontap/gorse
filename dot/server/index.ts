@@ -1,4 +1,5 @@
 import {checkoutRoutes} from "./checkout/routes";
+import {checkinRoutes} from "./checkins";
 import {stripeWebhook} from "./checkout/stripe";
 import {acpCheckout} from "./checkout/acp";
 import {accessRoutes} from "./checkout/access";
@@ -233,6 +234,7 @@ app.use(clerkIdentityBridge);
 app.use(cookieWriteOriginGuard);
 dotRoutes(app);
 checkoutRoutes(app);
+checkinRoutes(app);
 paygRoutes(app);
 rewardRoutes(app);
 app.use(brandWorkspaceBoundary);
