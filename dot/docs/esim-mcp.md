@@ -40,7 +40,14 @@ Keep the existing private ChatGPT app, endpoint and **Dot eSIM for ChatGPT** pre
 
 ## Instructions for ChatGPT and guest agents
 
-Call get_products for each new purchase. Keep its random attempt_id private and pass it unchanged to create_checkout, including retries. Do not accept a buyer-supplied attempt_id. An integration may instead supply a fresh private UUIDv4 via Idempotency-Key. Without either key, each stateless call starts a distinct attempt; never retry an unkeyed call automatically. Never identify an attempt by email, IP or a predictable JSON-RPC ID. Ask before changing delivery details or starting a different order.
+Ask whether the customer wants a new profile or data if unclear. Grok and other guest connectors do not connect a Dot account. Never ask for sign-in codes in chat.
+
+> Customer: Add data to my eSIM.\
+> Grok: [Add data on Dot](https://gorse.dotmobile.app/checkout?plan=global-payg) opens GLOBAL PAYG, 10 GB for US$20. Sign in on Dot with your line’s email (including any + alias) if prompted. Choose an eligible line and review the replacement warning before you confirm payment. Opening the link costs nothing.
+
+For data, share only that website link. Never call get_products or create_checkout, send an eSIM payment link or attempt a purchase in chat. Without an active line, follow Dot’s installation guidance; no charge applies.
+
+Call get_products for each new eSIM profile purchase. Keep its random attempt_id private and pass it unchanged to create_checkout, including retries. Do not accept a buyer-supplied attempt_id. An integration may instead supply a fresh private UUIDv4 via Idempotency-Key. Without either key, each stateless call starts a distinct attempt; never retry an unkeyed call automatically. Never identify an attempt by email, IP or a predictable JSON-RPC ID. Ask before changing delivery details or starting a different order.
 
 > Customer: I want to buy an eSIM.\
 > ChatGPT: Dot offers one eSIM profile for US$1.00, with no data plan or subscription. What email should receive it, or would you rather enter it on Stripe?\

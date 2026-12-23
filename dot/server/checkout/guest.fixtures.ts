@@ -125,6 +125,10 @@ export async function guestFixtures(){
     });
     await tools.connect(serverTransport);
     const client=new Client({name:'fixture',version:'1'});await client.connect(clientTransport);
+    assert.ok(client.getInstructions()?.includes('https://gorse.dotmobile.app/checkout?plan=global-payg'));
+    const before=(await sql('select count(*) from dot_acp_orders')).rows[0].count;
+    assert.ok((await client.callTool({name:'create_checkout',arguments:{product_id:'global-payg'}})).isError);
+    assert.equal((await sql('select count(*) from dot_acp_orders')).rows[0].count,before);
     const offer=await client.callTool({name:'get_products',arguments:{}});
     assert.equal((offer.structuredContent as any).products[0].amount,100);
     const buy=(delivery?:string)=>client.callTool({name:'create_checkout',arguments:{email:delivery,product_id:'esim_beta',attempt_id:(offer.structuredContent as any).attempt_id}});

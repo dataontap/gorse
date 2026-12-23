@@ -2,7 +2,8 @@ import {useEffect,useState} from 'react';
 import {LoaderCircle} from 'lucide-react';
 import {rewardAmount} from '@shared/rewards';
 
-const page='/checkout?plan=global-payg';
+import {GLOBAL_PAYG_PATH as page} from '@shared/agent-links';
+import {consumeStashedReturnTo,readStashedReturnTo} from '../lib/auth-return';
 const messages:Record<string,string>={
   opening:'Opening secure checkout with Stripe…',
   cancel:'Checkout cancelled. You have not been charged.',
@@ -18,6 +19,10 @@ const messages:Record<string,string>={
   error:'We couldn’t reach checkout. If you already paid, check your order status before trying again.',
 };
 export default function PaygCheckout(){
+  useEffect(()=>{
+    // The email form returned directly; don't replay this link on a later Home visit.
+    if(readStashedReturnTo()===page)consumeStashedReturnTo();
+  },[]);
   const result=new URLSearchParams(window.location.search).get('result');
   const [state,setState]=useState(result==='success'?'confirming':result==='cancel'?'cancel':'ready');
   const [expiry,setExpiry]=useState<string|null>(null);

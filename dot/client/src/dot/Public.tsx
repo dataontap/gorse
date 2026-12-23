@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 // Sign-up cannot use the legacy hook: only this one can show Clerk's check for suspicious sign-ups.
 import {ClerkProvider,useAuth,useSignUp} from '@clerk/react';
 import {useSignIn} from '@clerk/react/legacy';
+import {GLOBAL_PAYG_PATH} from '@shared/agent-links';
 import {OpenEsim} from './OpenEsim';
 import {clerkPubKey,clerkProxyUrl} from '../lib/clerk';
 import {sanitizeReturnTo,stashReturnTo,stashInviteToken} from '../lib/auth-return';
@@ -170,4 +171,4 @@ function Entry(){
        <button type="button" className="btn btn-link signin-link" disabled={working} onClick={()=>setStep(null)}>Back</button></div>
    </div></form></div></div>}</>;
 }
-export default function Public(){return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} signInUrl="/login" signUpUrl="/signup">{location.pathname==='/login'&&query.has('esim')?<OpenEsim/>:<Entry/>}</ClerkProvider>}
+export default function Public(){return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} signInUrl="/login" signUpUrl="/signup">{location.pathname==='/login'&&(query.has('esim')||target===GLOBAL_PAYG_PATH)?<OpenEsim addData={target===GLOBAL_PAYG_PATH&&!query.has('esim')}/>:<Entry/>}</ClerkProvider>}

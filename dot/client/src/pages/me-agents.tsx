@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { GLOBAL_PAYG_PATH, GLOBAL_PAYG_URL } from "@shared/agent-links";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { SubscriberLayout } from "@/components/SubscriberLayout";
 import { Button } from "@/components/ui/button";
@@ -58,7 +59,7 @@ function CopyButton({ text, label, testId, primary }: { text: string; label: str
 
 export default function MeAgents() {
   const { t } = useLanguage();
-  const instructions = t("subscriber.agents.prompt", { address: DOT_MCP_ADDRESS });
+  const instructions = t("subscriber.agents.prompt", { address: DOT_MCP_ADDRESS, dataUrl: GLOBAL_PAYG_URL });
 
   return (
     <SubscriberLayout>
@@ -108,6 +109,20 @@ export default function MeAgents() {
                         </a>
                       </Button>
                     )}
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2 text-sm">
+                    {(["esim", "data"] as const).map(intent => (
+                      <section key={intent} className="rounded-md border p-4 space-y-2">
+                        <h2 className="font-semibold">{t(`subscriber.agents.${intent}Ask`)}</h2>
+                        <p className="text-muted-foreground">{t(`subscriber.agents.${intent}Reply`)}</p>
+                        {intent === "data" && (
+                          <Button variant="outline" asChild>
+                            <a href={GLOBAL_PAYG_PATH} data-testid={`link-add-data-${agent.id}`}>{t("subscriber.agents.addData")}</a>
+                          </Button>
+                        )}
+                      </section>
+                    ))}
                   </div>
 
                   <div>
