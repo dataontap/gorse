@@ -168,6 +168,7 @@ static/audio/*.wav
 static/audio/*.m4a
 welcome_*.mp3
 *.mp3
+!/dot/client/public/lantern-bay-demo.mp3
 
 # Screenshots and attached assets - development only
 attached_assets/
