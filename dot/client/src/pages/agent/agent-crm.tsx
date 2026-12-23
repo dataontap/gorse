@@ -357,8 +357,8 @@ function CrmDetailView({ detail, onReAck }: { detail: CrmDetail; onReAck: () => 
           <Field label="Last seen" value={u.lastSeenAt ? new Date(u.lastSeenAt).toLocaleString() : null} />
         </CardContent>
       </Card>
-      <StaffLineActivation userId={u.id} base="/api/agent-crm/users" />
       <StaffPlanBalances userId={u.id} cpniExpiresAt={detail.ackExpiresAt} onAcknowledge={onReAck} />
+      <StaffLineActivation userId={u.id} base="/api/agent-crm/users" />
 
       <Tabs defaultValue="tickets">
         <TabsList>

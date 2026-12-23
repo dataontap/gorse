@@ -66,6 +66,13 @@ function renderCard(options: {
 }
 
 describe("rendered carrier plan balance component", () => {
+  it("shows staff one data-left figure per line, and leaves the subscriber card unchanged", () => {
+    const staff = renderCard({ staff: true, cpniExpiresAt: future() });
+    assert.match(staff, /data-testid="plan-balance-total-0"[^>]*>Unlimited \+ 1 GB/);
+    assert.match(staff, /data-testid="plan-balance-total-1"[^>]*>Unknown/);
+    assert.doesNotMatch(renderCard(), /plan-balance-total-/);
+  });
+
   it("groups each line, plan instance and data label without merging base plans or boosters", () => {
     const html = renderCard();
     for (const value of ["owned-line-one", "owned-line-two", "base-instance", "booster-instance", "base-template", "booster-template", "separate-label"]) {

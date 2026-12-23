@@ -29,7 +29,8 @@ type StaffProps = {
   onAcknowledge?: () => void;
 };
 
-export function PlanBalanceLines({ data, requestFailed = false }: { data: PlanBalancesResponse; requestFailed?: boolean }) {
+/** `showTotal` puts one "data left" figure above each line's plans, for staff answering a customer. */
+export function PlanBalanceLines({ data, requestFailed = false, showTotal = false }: { data: PlanBalancesResponse; requestFailed?: boolean; showTotal?: boolean }) {
   if (data.lines.length === 0) {
     return <p className="text-sm text-muted-foreground">No carrier lines available for this account.</p>;
   }
@@ -75,6 +76,12 @@ export function PlanBalanceLines({ data, requestFailed = false }: { data: PlanBa
               <p className="text-xs text-amber-700 dark:text-amber-400" role={line.error ? "alert" : "status"}>
                 {unavailable ? "Remaining data balance unavailable." : stale ? "Showing last known balance; it may be out of date." : ""}
                 {line.error ? ` ${line.error}` : ""}
+              </p>
+            )}
+            {showTotal && current.length > 0 && (
+              <p className="text-2xl font-semibold tabular-nums" data-testid={`plan-balance-total-${lineIndex}`}>
+                {formatBucketSummary(summarizePlanBucket(current.map(({ plan }) => plan)), unavailable)}
+                <span className="text-sm font-normal text-muted-foreground"> left{queued.length > 0 ? ", including plans waiting to start" : ""}</span>
               </p>
             )}
             {line.plans.length === 0 ? (
@@ -301,7 +308,7 @@ function PlanBalancesCard({ userId, cpniExpiresAt, acknowledgement }: { userId?:
                 {balances.error.message}{showData ? " Showing last known balances; they may be out of date." : ""}
               </p>
             )}
-            {showData && <PlanBalanceLines data={balances.data!} requestFailed={balances.isError} />}
+            {showData && <PlanBalanceLines data={balances.data!} requestFailed={balances.isError} showTotal={!!userId} />}
             {!balances.isError && !showData && <p className="text-sm text-muted-foreground">Data balances are unknown.</p>}
           </>
         )}
