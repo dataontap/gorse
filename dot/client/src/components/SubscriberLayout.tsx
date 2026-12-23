@@ -4,6 +4,7 @@ import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bot,
+  MessagesSquare,
   Home,
   Smartphone,
   ShoppingBag,
@@ -83,6 +84,7 @@ export function SubscriberLayout({ children }: SubscriberLayoutProps) {
     { href: "/me/billing", label: t("subscriber.nav.billing"), icon: Receipt },
     ...(!preview ? [{ href: "/me/wallet", label: t("subscriber.nav.wallet"), icon: Wallet }] : []),
     ...(!preview ? [{ href: "/me/agents", label: t("subscriber.nav.agents"), icon: Bot }] : []),
+    ...(!preview ? [{ href: "/me/bitchat", label: t("subscriber.nav.bitchat"), icon: MessagesSquare }] : []),
     ...(!preview ? [{href:"/me/notifications",label:"Notifications",icon:Bell}] : []),
     { href: "/me/support", label: t("subscriber.nav.support"), icon: LifeBuoy },
     { href: "/me/settings", label: t("subscriber.nav.settings"), icon: Settings },

@@ -143,6 +143,7 @@ import MeWallet from "@/pages/me-wallet";
 import { CustomerInbox } from "./pages/customer-inbox";
 import MeSupport from "@/pages/me-support";
 import MeAgents from "@/pages/me-agents";
+import MeBitchat from "@/pages/me-bitchat";
 import AgentQueue from "@/pages/agent/agent-queue";
 import AgentMyTickets from "@/pages/agent/agent-my-tickets";
 import AgentsOnline from "@/pages/agent/agents-online";
@@ -833,6 +834,11 @@ function Router() {
       <Route path="/me/agents">
         <SubscriberRoute>
           <MeAgents />
+        </SubscriberRoute>
+      </Route>
+      <Route path="/me/bitchat">
+        <SubscriberRoute>
+          <MeBitchat />
         </SubscriberRoute>
       </Route>
       <Route path="/me/notifications"><SubscriberRoute><CustomerInbox /></SubscriberRoute></Route>
