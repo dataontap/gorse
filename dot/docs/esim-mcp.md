@@ -85,6 +85,8 @@ There is nothing to claim. The delivery email, confirmed in chat or entered on S
 | Branded receipt, email retry, scanner script visit, expiry, concurrent redemption/replay, resend invalidation, refund | Pass |
 | Automatic new account and wallet, existing member, second eSIM on the same account, carrier conflict, other addresses refused, one reward per order | Pass |
 
+**Live check, 2026-12-22 (Toronto):** one real US$1.00 guest order to a new `+` alias, bought by the owner through ChatGPT, was paid, issued, emailed and rewarded once. Paid to emailed took 5 seconds. Inbox arrival, link opening, installation, later sign-in and resend were not checked. The rest of this section describes the isolated tests only.
+
 No real ChatGPT connector, Clerk OTP exchange, external Stripe checkout or successful provider webhook, carrier, email inbox or blockchain integration was exercised. Those are release gates, not passing end-to-end results. Confirm private mixed-auth client behavior, retry key propagation, consent and digital-goods policy before broader distribution. An unkeyed retry cannot safely recover a prior guest checkout by address. Support must investigate unresolved delivery/address conflicts without disclosing account membership.
 
 Local `npm run check` and `npm run build` in `dot` passed. `python scripts/pii_audit.py` passed with 0 errors and 154 non-blocking warnings (including the simulated mail provider test address). This is a build result, not a production release.
