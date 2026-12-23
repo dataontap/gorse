@@ -2281,7 +2281,7 @@ const TOOLS: AssistantTool[] = [
         return {
           success: true,
           message:
-            "This subscriber has NOT granted the network-diagnostics data-sharing consent, so richer diagnostics are not shared. You can let them know that granting 'Network diagnostics for troubleshooting' in their Data & Value Exchange settings (My 360 page) enables faster support.",
+            "This subscriber has NOT granted the network-diagnostics data-sharing consent, so richer diagnostics are not shared. You can let them know that granting 'Network diagnostics for troubleshooting' in their Network 360 → Overview → Data & Value Exchange settings enables faster support.",
           data: { shared: false },
         };
       }

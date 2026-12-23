@@ -18,7 +18,6 @@ import {
   X,
   Headset,
   Globe,
-  CircleUserRound,
   ClipboardCheck,
   Shield,
 } from "lucide-react";
@@ -30,7 +29,7 @@ import { LanguageSelector } from "@/components/LanguageSelector";
 import { useLanguage } from "@/components/LanguageProvider";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { usePortalContext, isPortalPreviewSession } from "@/hooks/use-portal";
+import { useNetworkSections } from "@/hooks/use-portal";
 import { safeWorkspaceColor, contrastInk, WORKSPACE_FONTS } from "@/hooks/use-brand-workspace";
 import "@/styles/subscriber-portal.css";
 import { useAppSignOut } from "@/hooks/use-app-sign-out";
@@ -51,8 +50,8 @@ export function SubscriberLayout({ children }: SubscriberLayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const { data: user } = useQuery<User>({ queryKey: ["/api/auth/user"] });
-  const portal = usePortalContext(!!user);
-  const preview = portal.data?.preview === true || isPortalPreviewSession();
+  const { portal, preview, pending, available } = useNetworkSections(!!user);
+  const networkPage = /^\/me\/(network|user360)\/?$/.test(location);
   // The normal /me keeps the classic Dot look; brand identity and feature
   // gating apply only to an Owner's read-only portal preview from Brand Management.
   const brand = preview ? portal.data?.brand : undefined;
@@ -78,8 +77,7 @@ export function SubscriberLayout({ children }: SubscriberLayoutProps) {
     { href: "/me/plans", label: t("subscriber.nav.plans"), icon: Smartphone },
     { href: "/me/store", label: t("subscriber.nav.store"), icon: ShoppingBag },
     { href: "/me/usage", label: t("subscriber.nav.usage"), icon: Activity },
-    ...(!preview || portal.data?.features?.user360 ? [{ href: "/me/user360", label: t("subscriber.nav.user360"), icon: CircleUserRound }] : []),
-    ...(!preview || portal.data?.features?.network ? [{ href: "/me/network", label: t("subscriber.nav.network"), icon: Globe }] : []),
+    ...(available ? [{ href: "/me/network", label: t("subscriber.nav.network"), icon: Globe }] : []),
     ...(isTester ? [{ href: "/me/service-tests", label: t("subscriber.nav.serviceTests"), icon: ClipboardCheck }] : []),
     { href: "/me/billing", label: t("subscriber.nav.billing"), icon: Receipt },
     ...(!preview ? [{ href: "/me/wallet", label: t("subscriber.nav.wallet"), icon: Wallet }] : []),
@@ -94,6 +92,7 @@ export function SubscriberLayout({ children }: SubscriberLayoutProps) {
   ];
 
   const isActive = (href: string, exact?: boolean) => {
+    if (href === "/me/network") return networkPage;
     if (exact) return location === href;
     return location === href || location.startsWith(href + "/");
   };
@@ -233,8 +232,8 @@ export function SubscriberLayout({ children }: SubscriberLayoutProps) {
           <div className="container max-w-6xl mx-auto px-4 sm:px-6 py-6 md:py-8">
             {preview && <div className="portal-readonly rounded-md border px-4 py-3 mb-5 text-sm" role="status"><strong>Read-only subscriber preview.</strong> You are viewing your own account. Purchases and service changes are unavailable.</div>}
             {preview && portal.isError && <div className="rounded-md border p-3 mb-5 text-sm text-muted-foreground" role="status">Brand details are temporarily unavailable. Your personal account is unchanged. <button className="underline underline-offset-2" onClick={() => portal.refetch()}>Retry</button></div>}
-            {preview && (location.startsWith("/me/network") || location.startsWith("/me/user360")) && portal.isLoading ? <div className="space-y-4"><Skeleton className="h-12 w-64" /><Skeleton className="h-64 w-full" /></div>
-              : preview && ((location.startsWith("/me/network") && !portal.data?.features?.network) || (location.startsWith("/me/user360") && !portal.data?.features?.user360)) ? <section className="border rounded-xl p-8 space-y-3"><Globe className="h-8 w-8 text-muted-foreground" /><h1 className="text-xl font-semibold">This feature is not available</h1><p className="text-sm text-muted-foreground">This portal does not currently include this feature. Your account and services are unchanged.</p><Link to="/me" className="text-sm underline underline-offset-4">Back to my account</Link></section> : children}
+            {networkPage && pending ? <div className="space-y-4"><Skeleton className="h-12 w-64" /><Skeleton className="h-64 w-full" /></div>
+              : networkPage && !available ? <section className="border rounded-xl p-8 space-y-3"><Globe className="h-8 w-8 text-muted-foreground" /><h1 className="text-xl font-semibold">This feature is not available</h1><p className="text-sm text-muted-foreground">This portal does not currently include this feature. Your account and services are unchanged.</p><Link to="/me" className="text-sm underline underline-offset-4">Back to my account</Link></section> : children}
           </div>
         </main>
       </div>

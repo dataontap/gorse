@@ -2,7 +2,7 @@
 //
 // One page, three entry points: WNOC drill-down and agent-CRM drill-down
 // (staff mode, /staff/user360/:userId, CPNI-gated identifiers) and the
-// subscriber's own portal self-view (/me/user360). The payload comes from
+// subscriber's own portal self-view (/me/network). The payload comes from
 // /api/user360/* and both modes render the same sections: identity/plan,
 // roaming vs non-roaming usage with country breakdown, data labels, real-time
 // cost & tax, and a role-scoped settings section.
@@ -41,7 +41,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CONSENT_CATEGORIES } from "@shared/consent-categories";
-import { SubscriberLayout } from "@/components/SubscriberLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,7 +63,6 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Network360ObservabilityCard } from "@/components/my-network360";
-import { MyNetworkAgentChat } from "@/components/scoped-agents";
 
 interface CountryBucket {
   country: string;
@@ -1052,7 +1050,7 @@ function StaffDiagnosticsCard({ userId }: { userId: string }) {
             <Lock className="h-4 w-4 mt-0.5 shrink-0" />
             <p>
               Not shared — this subscriber has not granted the network-diagnostics consent. You can let them
-              know that enabling it on their My 360 page unlocks faster troubleshooting.
+              know that enabling it in Network 360 → Overview → Data & Value Exchange unlocks faster troubleshooting.
             </p>
           </div>
         ) : (
@@ -1131,28 +1129,17 @@ function LoadingBody() {
   );
 }
 
-// Subscriber self-view — inside the portal layout.
-export function MeUser360() {
+// Subscriber self-view — the Overview panel in Network 360.
+export function SubscriberOverview() {
   const { t } = useLanguage();
   const q = useQuery<User360>({ queryKey: ["/api/user360/me"] });
-  return (
-    <SubscriberLayout>
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight" data-testid="heading-me-user360">
-            {t("u360.title")}
-          </h1>
-          <p className="text-muted-foreground mt-1">{t("u360.subtitleSelf")}</p>
-        </div>
-        <MyNetworkAgentChat />
-        {q.isLoading ? <LoadingBody /> : q.data ? <User360Body data={q.data} /> : (
-          <Card><CardContent className="py-10 text-center text-muted-foreground">{t("common.error")}</CardContent></Card>
-        )}
-        {/* Task #548: D2C observability + user-scoped Network 360 agent */}
-        <Network360ObservabilityCard />
-      </div>
-    </SubscriberLayout>
+  if (q.isLoading) return <LoadingBody />;
+  if (q.data) return (
+    <div className="[overflow-wrap:anywhere] [&_[role=tablist]]:max-w-full [&_[role=tablist]]:h-auto [&_[role=tab]]:whitespace-normal">
+      <User360Body data={q.data} />
+    </div>
   );
+  return <Card><CardContent className="py-10 text-center text-muted-foreground">{t("common.error")}</CardContent></Card>;
 }
 
 // Staff view — reached from WNOC and the agent CRM.

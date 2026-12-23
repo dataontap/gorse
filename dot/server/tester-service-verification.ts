@@ -210,7 +210,7 @@ testerServiceVerificationRouter.get("/", async (req, res) => {
       catalog: TEST_CATALOG,
       currentRun: serialized.find((run) => run.status === "in_progress") ?? null,
       history: serialized,
-      networkBeta: { href: "/me/network", label: "View staging network beta status" },
+      networkBeta: { href: "/me/network?tab=settings", label: "View staging network beta status" },
     });
   } catch {
     return res.status(503).json({ message: "Service verification data is unavailable" });

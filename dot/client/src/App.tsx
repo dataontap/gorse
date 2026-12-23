@@ -134,7 +134,7 @@ import BroadbandAvailability from "@/pages/broadband-availability";
 import BroadbandSubscriptionPage from "@/pages/broadband-subscription";
 import BroadbandDeviceConfig from "@/pages/broadband-device-config";
 import MeUsage from "@/pages/me-usage";
-import MeNetwork from "@/pages/me-network";
+import MeNetwork, { LegacyOverviewRedirect } from "@/pages/me-network";
 import MeServiceTests from "@/pages/me-service-tests";
 import MeAdvancedRouting from "@/pages/me-advanced-routing";
 import CommunicationsReviewPage from "@/pages/communications-review";
@@ -153,7 +153,7 @@ import AgentCrm from "@/pages/agent/agent-crm";
 import AdminAgentConsole from "@/pages/admin/admin-agent-console";
 import AdminSupportOps from "@/pages/admin/admin-support-ops";
 import MeSettings from "@/pages/me-settings";
-import { MeUser360, StaffUser360 } from "@/pages/user360";
+import { StaffUser360 } from "@/pages/user360";
 import PartnerPortal from "@/pages/partner-portal";
 import HelpCenterPage from "@/pages/help-center";
 import ReferralPage from "@/pages/referral";
@@ -854,7 +854,7 @@ function Router() {
       </Route>
       <Route path="/me/user360">
         <SubscriberRoute>
-          <MeUser360 />
+          <LegacyOverviewRedirect />
         </SubscriberRoute>
       </Route>
       <Route path="/staff/user360/:userId">

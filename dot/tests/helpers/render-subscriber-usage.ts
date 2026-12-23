@@ -53,6 +53,10 @@ const stubs: Record<string, string> = {
   "@/components/connectivity-event-tiles": "export const ConnectivityEventTiles = () => null;",
   "@/hooks/use-toast": "export const useToast = () => ({toast: () => { throw new Error('Unexpected toast'); }});",
   wouter: `
+    export const useLocation = () => ["/me/network", () => {}];
+    export const useSearch = () => "tab=settings";
+    export const Redirect = () => null;
+    export const useRoute = () => [false, null];
     import {createElement} from "react";
     export const Link = ({to, href, children, ...props}) =>
       createElement("a", {...props, href: to ?? href}, children);
@@ -132,6 +136,7 @@ export async function createUsageRenderer() {
           },
         });
         try {
+          client.setQueryData(["/api/portal/context"], { preview: false });
           for (const { queryKey, data, error } of responses) {
             if (data !== undefined) client.setQueryData(queryKey, data);
             if (error) {

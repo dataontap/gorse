@@ -332,7 +332,7 @@ export default function AdminValueExchange() {
           <CardHeader>
             <CardTitle className="text-lg">Offers catalog</CardTitle>
             <CardDescription>
-              Offers appear on a subscriber's My 360 page only when they match the brand, plan, and consent requirements.
+              Offers appear in Network 360 → Overview only when they match the brand, plan, and consent requirements.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -394,7 +394,7 @@ export default function AdminValueExchange() {
           <DialogHeader>
             <DialogTitle>{editing ? "Edit offer" : "New offer"}</DialogTitle>
             <DialogDescription>
-              Offers are shown to eligible subscribers on their My 360 page.
+              Offers are shown to eligible subscribers in Network 360 → Overview.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">

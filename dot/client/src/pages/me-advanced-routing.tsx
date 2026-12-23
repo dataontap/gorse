@@ -414,7 +414,7 @@ export default function MeAdvancedRouting() {
               </p>
             )}
           </div>
-          <Link href="/me/network">
+          <Link href="/me/network?tab=settings">
             <Button variant="outline" size="sm" data-testid="button-back-to-network">
               <ArrowLeft className="h-4 w-4 mr-1.5" />
               {t("subscriber.advRouting.backToNetwork")}
@@ -499,7 +499,7 @@ export default function MeAdvancedRouting() {
                           Scheduled from your contextual connectivity events.
                         </div>
                       </div>
-                      <Link to="/me/network">
+                      <Link to="/me/network?tab=settings">
                         <Button size="sm" variant="outline">Manage</Button>
                       </Link>
                     </div>
@@ -1097,7 +1097,7 @@ export default function MeAdvancedRouting() {
 
             <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
               Legacy voice routing, hunt-group, and AI routing edits are not saved here. Use the Communications settings panel above for scope-aware policy requests. Voice preview, voice-clone management, and scheduled calls remain available.
-              {" "}<Link href="/me/network" className="underline font-medium">Open integrated communications settings</Link>
+              {" "}<Link href="/me/network?tab=settings" className="underline font-medium">Open integrated communications settings</Link>
             </div>
 
             {/* 5 — Outbound Call Scheduling */}

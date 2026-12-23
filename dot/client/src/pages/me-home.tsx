@@ -16,6 +16,7 @@ import {
   ArrowLeftRight,
   SlidersHorizontal,
 } from "lucide-react";
+import { useNetworkSections } from "@/hooks/use-portal";
 import { SubscriberLayout } from "@/components/SubscriberLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -223,6 +224,7 @@ function LineActivitySummary() {
 export default function MeHome() {
   const { t, language } = useLanguage();
 
+  const { available, settings } = useNetworkSections();
   const subsQuery = useQuery<EnrichedSub[]>({ queryKey: ["/api/v1/me/subscriptions"] });
   const invoicesQuery = useQuery<any[]>({ queryKey: ["/api/v1/me/invoices"] });
 
@@ -287,7 +289,7 @@ export default function MeHome() {
         {/* Contextual connectivity is additive and compact; the event list
             stays hidden when empty while this entry card invites the user to
             open the prominent My Network agent. */}
-        <Card data-testid="card-my-network-agent-entry">
+        {available && <Card data-testid="card-my-network-agent-entry">
           <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <div className="rounded-lg bg-primary/10 p-2 text-primary"><Wifi className="h-5 w-5" /></div>
@@ -300,7 +302,7 @@ export default function MeHome() {
               <Button variant="outline" size="sm" data-testid="button-open-my-network-agent">Open agent <ArrowRight className="ml-1.5 h-3.5 w-3.5" /></Button>
             </Link>
           </CardContent>
-        </Card>
+        </Card>}
 
         {/* Task #731: flagship new-number + GLOBAL PAYG offer — renders only
             when the server positively confirms the user has no line. */}
@@ -340,7 +342,7 @@ export default function MeHome() {
           </Card>
         )}
 
-        <ConnectivityEventTiles />
+        {settings && <ConnectivityEventTiles />}
 
         {/* Active line summary */}
         <Card data-testid="card-active-line">

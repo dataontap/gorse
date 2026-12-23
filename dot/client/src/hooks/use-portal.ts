@@ -79,6 +79,16 @@ export function usePortalContext(enabled = true) {
   }, [enabled, query.data?.preview]);
   return query;
 }
+// Wait for the server context even in a fresh tab without a preview marker.
+export function useNetworkSections(enabled = true) {
+  const portal = usePortalContext(enabled);
+  const preview = portal.data?.preview ?? isPortalPreviewSession();
+  const pending = portal.isPending;
+  const overview = !pending && (!preview || portal.data?.features?.user360 === true);
+  const settings = !pending && (!preview || portal.data?.features?.network === true);
+  return { portal, preview, pending, overview, settings, available: overview || settings };
+}
+
 export function usePortalSettings(brandId: string) {
   const queryKey = [`/api/portal/settings/${encodeURIComponent(brandId)}`];
   const query = useQuery<PortalSettings>({ queryKey, enabled: !!brandId });

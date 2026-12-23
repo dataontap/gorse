@@ -6,6 +6,7 @@ import {
   ExternalLink, PhoneCall, Play, ShieldCheck, Voicemail, XCircle,
 } from "lucide-react";
 import { SubscriberLayout } from "@/components/SubscriberLayout";
+import { useNetworkSections } from "@/hooks/use-portal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -101,6 +102,7 @@ function configurationLines(service: Service) {
 }
 
 export default function MeServiceTests() {
+  const { settings } = useNetworkSections();
   const { toast } = useToast();
   const [selectedCase, setSelectedCase] = useState<TestCase["key"]>("voicemail");
   const [status, setStatus] = useState<ResultStatus>("not_started");
@@ -271,7 +273,7 @@ export default function MeServiceTests() {
                     </CardContent>
                   </Card>
                 )}
-                {query.data.networkBeta && <Card><CardContent className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center sm:justify-between"><div><div className="font-medium">Staging network evidence</div><p className="text-sm text-muted-foreground">Review the existing beta status without duplicating or changing its controls here.</p></div><Link href={query.data.networkBeta.href}><Button variant="outline">{query.data.networkBeta.label}<ExternalLink className="ml-2 h-4 w-4" /></Button></Link></CardContent></Card>}
+                {settings && query.data.networkBeta && <Card><CardContent className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center sm:justify-between"><div><div className="font-medium">Staging network evidence</div><p className="text-sm text-muted-foreground">Review the existing beta status without duplicating or changing its controls here.</p></div><Link href={query.data.networkBeta.href}><Button variant="outline">{query.data.networkBeta.label}<ExternalLink className="ml-2 h-4 w-4" /></Button></Link></CardContent></Card>}
               </TabsContent>
               <TabsContent value="history" className="mt-4 space-y-3">
                 {query.data.history.length === 0 ? <p className="text-sm text-muted-foreground">No verification runs yet.</p> : query.data.history.map((run) => (

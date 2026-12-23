@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Globe,
@@ -19,7 +19,10 @@ import {
   GitBranch,
   Settings2,
 } from "lucide-react";
-import { Link } from "wouter";
+import { Link, Redirect, useLocation, useSearch } from "wouter";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useNetworkSections } from "@/hooks/use-portal";
+import { SubscriberOverview } from "./user360";
 import { SubscriberLayout } from "@/components/SubscriberLayout";
 import { NetworkCoverageOverview } from "@/components/coverage/NetworkCoverageOverview";
 import { SatelliteOrbitMap } from "@/components/wnoc/satellite-orbit-map";
@@ -114,7 +117,76 @@ function prettyValue(v: unknown): string {
   return String(v);
 }
 
+function networkPath(tab: string) {
+  const params = new URLSearchParams(window.location.search);
+  params.set("tab", tab);
+  return `/me/network?${params}`;
+}
+
+export function LegacyOverviewRedirect() {
+  return <Redirect replace to={networkPath("overview") + window.location.hash} />;
+}
+
 export default function MeNetwork() {
+  return <SubscriberLayout><Network360 /></SubscriberLayout>;
+}
+
+function Network360() {
+  const { t } = useLanguage();
+  const { overview, settings } = useNetworkSections();
+  const [, navigate] = useLocation();
+  const requested = new URLSearchParams(useSearch()).get("tab");
+  const active = settings && (!overview || requested === "settings") ? "settings" : "overview";
+  const both = overview && settings;
+  const agentLink = typeof window !== "undefined" && window.location.hash === "#my-network-agent";
+
+  useEffect(() => {
+    if (agentLink) document.getElementById("my-network-agent")?.scrollIntoView({ block: "start" });
+  }, [agentLink]);
+
+  return (
+    <div className="space-y-5">
+      <h1 className="flex items-center gap-2 text-2xl md:text-3xl font-bold tracking-tight" data-testid="heading-me-network">
+        <Globe className="h-6 w-6 text-primary" />
+        {t("subscriber.network.title")}
+      </h1>
+      <Tabs value={active} onValueChange={tab => navigate(networkPath(tab))} className="space-y-5">
+        {both && (
+          <TabsList aria-label={t("subscriber.network.title")} className="grid grid-cols-2 w-full sm:max-w-md h-auto items-stretch">
+            <TabsTrigger value="overview" className="whitespace-normal px-2 min-h-10">{t("subscriber.network.overview")}</TabsTrigger>
+            <TabsTrigger value="settings" className="whitespace-normal px-2 min-h-10">{t("subscriber.network.settings")}</TabsTrigger>
+          </TabsList>
+        )}
+        <div id="my-network-agent" className="scroll-mt-24">
+          <MyNetworkAgentChat initiallyExpanded={agentLink} />
+        </div>
+        {both ? (
+          <>
+            <NetworkPanel value="overview" active={active}><SubscriberOverview /></NetworkPanel>
+            <NetworkPanel value="settings" active={active}><NetworkSettings /></NetworkPanel>
+          </>
+        ) : overview ? <SubscriberOverview /> : <NetworkSettings />}
+      </Tabs>
+      {/* The portal boundary gates the shared observability feed on network. */}
+      {settings && <Network360ObservabilityCard />}
+    </div>
+  );
+}
+
+// Load on first visit and preserve edits while moving between tabs.
+function NetworkPanel({ value, active, children }: { value: string; active: string; children: React.ReactNode }) {
+  const [visited, setVisited] = useState(value === active);
+  useEffect(() => {
+    if (value === active) setVisited(true);
+  }, [value, active]);
+  return (
+    <TabsContent value={value} forceMount className="data-[state=inactive]:hidden">
+      {(visited || value === active) && children}
+    </TabsContent>
+  );
+}
+
+function NetworkSettings() {
   const { t } = useLanguage();
   const { toast } = useToast();
 
@@ -194,24 +266,9 @@ export default function MeNetwork() {
   }
 
   return (
-    <SubscriberLayout>
+    <>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Globe className="h-6 w-6 text-primary" />
-            {t("subscriber.network.title")}
-          </h1>
-          <p className="text-muted-foreground">{t("subscriber.network.subtitle")}</p>
-        </div>
-
         <CommunicationsSettings />
-
-        {/* 1 — My Network Agent: the primary entry point for contextual actions. */}
-        <div id="my-network-agent">
-          <MyNetworkAgentChat initiallyExpanded />
-        </div>
-
-        {/* 2 — Contextual event tiles bridge agent actions to the traditional UI. */}
         <ConnectivityEventTiles alwaysShowEmpty />
 
         {/* Tester-only network beta. Its own role gate prevents ordinary users
@@ -402,9 +459,6 @@ export default function MeNetwork() {
         {/* 7 — Networks by country (steering config × live carrier status) */}
         <Network360CarriersCard />
 
-        {/* 8 — D2C observability: my own connection */}
-        <Network360ObservabilityCard />
-
         {/* 9 — Change history (compare + roll back) */}
         <Card>
           <CardHeader className="pb-3">
@@ -568,6 +622,6 @@ export default function MeNetwork() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </SubscriberLayout>
+    </>
   );
 }
