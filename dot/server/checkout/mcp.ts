@@ -20,7 +20,11 @@ const scopes=['openid','email','profile'];
 export const supportPath='/mcp/esim-support';
 const metadataFor=(path:string)=>'/.well-known/oauth-protected-resource'+path;
 const clientName='Dot eSIM for ChatGPT';
-const redirectUris=['https://chatgpt.com/connector_platform_oauth_redirect'];
+const redirectUris=[
+  'https://chatgpt.com/connector_platform_oauth_redirect',
+  'https://antigravity.google/oauth-callback',
+  'https://antigravity.google.com/oauth/callback',
+];
 // Published sites reach Clerk through their own address, and tokens name that address.
 const issuer=()=>live?origin()+'/api/__clerk':clerkIssuer();
 

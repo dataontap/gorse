@@ -1,0 +1,27 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "dot-esim",
+  "displayName": "Dot eSIM",
+  "version": "1.0.0",
+  "description": "Purchase a US$1.00 Dot eSIM profile, track order status, and manage eSIM delivery emails via Dot's Streamable HTTP MCP server.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Show me the Dot eSIM available for purchase and what is included",
+    "I want to buy a Dot eSIM",
+    "Check the status of my latest Dot eSIM order"
+  ],
+  "author": {
+    "name": "Data on Tap",
+    "url": "https://gorse.dotmobile.app"
+  },
+  "homepage": "https://gorse.dotmobile.app",
+  "repository": "https://github.com/dataontap/gorse",
+  "license": "MIT",
+  "keywords": [
+    "dot",
+    "esim",
+    "connectivity",
+    "telecom",
+    "checkout"
+  ]
+}
