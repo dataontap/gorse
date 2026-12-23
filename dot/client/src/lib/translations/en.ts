@@ -675,6 +675,7 @@ export const en: Record<string, string> = {
   "subscriber.nav.network": "Network",
   "subscriber.nav.serviceTests": "Service Tests",
   "subscriber.nav.billing": "Billing",
+  "subscriber.nav.wallet": "Wallet",
   "subscriber.nav.support": "Support",
   "subscriber.nav.settings": "Settings",
   "subscriber.network.title": "Network",

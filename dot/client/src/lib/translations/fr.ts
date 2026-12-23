@@ -618,6 +618,7 @@ export const fr: Record<string, string> = {
   "subscriber.nav.network": "Réseau",
   "subscriber.nav.serviceTests": "Tests de service",
   "subscriber.nav.billing": "Facturation",
+  "subscriber.nav.wallet": "Portefeuille",
   "subscriber.nav.support": "Support",
   "subscriber.nav.settings": "Paramètres",
   "subscriber.network.title": "Réseau",

@@ -139,6 +139,7 @@ import MeServiceTests from "@/pages/me-service-tests";
 import MeAdvancedRouting from "@/pages/me-advanced-routing";
 import CommunicationsReviewPage from "@/pages/communications-review";
 import MeBilling from "@/pages/me-billing";
+import MeWallet from "@/pages/me-wallet";
 import { CustomerInbox } from "./pages/customer-inbox";
 import MeSupport from "@/pages/me-support";
 import MeAgents from "@/pages/me-agents";
@@ -822,6 +823,11 @@ function Router() {
       <Route path="/me/billing">
         <SubscriberRoute>
           <MeBilling />
+        </SubscriberRoute>
+      </Route>
+      <Route path="/me/wallet">
+        <SubscriberRoute>
+          <MeWallet />
         </SubscriberRoute>
       </Route>
       <Route path="/me/agents">

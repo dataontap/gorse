@@ -38,12 +38,24 @@ function WalletKey({address}:{address:string}){
   </div>;
 }
 
+function WalletActions({wallet,token}:{wallet:string;token:string}){
+  const [copied,setCopied]=useState('');
+  async function copy(){
+    try{await navigator.clipboard.writeText(wallet);setCopied('Copied')}
+    catch{setCopied('Select the address to copy it')}
+  }
+  return <div className="flex flex-wrap items-center gap-2">
+    <Button variant="outline" size="sm" onClick={copy}>Copy address</Button>
+    <Button asChild variant="outline" size="sm"><a href={`${token}?a=${wallet}`} target="_blank" rel="noreferrer">See balance on Etherscan</a></Button>
+    <span role="status" className="text-muted-foreground">{copied}</span>
+  </div>;
+}
+
 /** The customer's wallet on their account home page. Billing has the rewards list and wallet settings. */
 export function WalletCard(){
-  const {data}=useQuery({queryKey:key,queryFn:()=>call('status')}), [copied,setCopied]=useState('');
+  const {data}=useQuery({queryKey:key,queryFn:()=>call('status')});
   if(!data?.wallet)return null;
   const wallet=data.wallet;
-  const copy=()=>navigator.clipboard.writeText(wallet).then(()=>setCopied('Copied'),()=>setCopied('Select the address to copy it'));
   return <Card data-testid="card-wallet">
     <CardHeader><div className="flex items-center justify-between">
       <div className="flex items-center gap-2"><Wallet className="h-5 w-5 text-muted-foreground"/><CardTitle>My wallet</CardTitle></div>
@@ -51,15 +63,13 @@ export function WalletCard(){
     </div><CardDescription>Your DOTM rewards are sent to this Ethereum wallet.{data.test?' Test network only.':''}</CardDescription></CardHeader>
     <CardContent className="space-y-3 text-sm">
       <p className="break-all font-mono" data-testid="text-home-wallet">{wallet}</p>
-      <div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" onClick={copy}>Copy address</Button>
-        <Button asChild variant="outline" size="sm"><a href={`${data.token}?a=${wallet}`} target="_blank" rel="noreferrer">See balance on Etherscan</a></Button>
-        <span role="status" className="text-muted-foreground">{copied}</span></div>
+      <WalletActions key={wallet} wallet={wallet} token={data.token}/>
     </CardContent>
   </Card>;
 }
 
 /** DOTM earned from purchases, and the wallet it is sent to. */
-export function RewardsCard(){
+export function RewardsCard({showWalletActions=false}:{showWalletActions?:boolean}){
   const query=useQuery({queryKey:key,queryFn:()=>call('status'),refetchInterval:q=>q.state.data?.wallet&&q.state.data.rewards.some(r=>['waiting','sent'].includes(r.state))?15000:false});
   const [address,setAddress]=useState(''), [editing,setEditing]=useState(false), [saving,setSaving]=useState(false), [problem,setProblem]=useState('');
   const data=query.data;
@@ -83,6 +93,7 @@ export function RewardsCard(){
             {problem&&<p role="alert" className="text-destructive">{problem}</p>}
             <div className="flex gap-2"><Button type="submit" disabled={saving}>{saving?'Saving…':'Save wallet'}</Button>{editing&&<Button type="button" variant="ghost" onClick={()=>setEditing(false)}>Cancel</Button>}</div>
           </form>}
+        {showWalletActions&&data.wallet&&!editing&&<WalletActions key={data.wallet} wallet={data.wallet} token={data.token}/>}
         {data.dotWallet&&<WalletKey address={data.dotWallet}/>}
         {data.rewards.length?<ul className="divide-y">{data.rewards.map((reward,i)=><li key={i} className="flex flex-wrap justify-between gap-2 py-2">
             <span>{reward.product}<br/><span className="text-muted-foreground">{new Date(reward.date).toLocaleDateString()}</span></span>
