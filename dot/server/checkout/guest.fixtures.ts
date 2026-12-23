@@ -45,15 +45,15 @@ export async function guestFixtures(){
   const existing=(await start('known@example.test'))!.order_id;
   const collect=(await start())!.order_id;
   assert.equal(sessions.get('cs_'+collect).customer_email,undefined);
-  const mismatch=(await start(email))!.order_id;
+  const mismatch=(await start())!.order_id;
   const fixture=async(key:string,delivery:string,overrides={})=>{
     const session='cs_'+key;
     const data={...sessions.get(session),customer_details:{email:delivery},payment_status:'paid',status:'complete',payment_intent:'pi_'+key,...overrides};
     for(const [table,item] of [['checkout_sessions',data],['checkout_session_line_items',{id:'li_'+key,checkout_session:session,price:'testprice',quantity:1,amount_total:100,currency:'usd'}]])
       await sql(`insert into stripe.${table} (_account_id,_raw_data,_updated_at) values ('test',$1,now())`,[JSON.stringify(item)]);
   };
-  await fixture(id,email,{payment_status:'unpaid'});await fixture(abandoned,email,{payment_status:'unpaid',status:'expired'});
-  await fixture(mismatch,'different@example.test');await fixture(collect,email);await fixture(existing,'known@example.test');
+  await fixture(id,'payer@example.test',{payment_status:'unpaid',customer_email:'billing@example.test'});await fixture(abandoned,email,{payment_status:'unpaid',status:'expired'});
+  await fixture(mismatch,'invalid',{customer_email:'billing@example.test'});await fixture(collect,email,{customer_email:"other@example.test"});await fixture(existing,'known@example.test');
   await Promise.all([acceptAcpPayments(),acceptAcpPayments()]);
   assert.equal(status(await row(id)),'pending_payment');assert.equal(status(await row(abandoned)),'expired');
   assert.equal(status(await row(mismatch)),'needs_review');assert.equal((await row(mismatch)).guest_id,null);
@@ -120,19 +120,25 @@ export async function guestFixtures(){
     const [clientTransport,serverTransport]=InMemoryTransport.createLinkedPair();
     const tools=toolServer(signed,undefined,async()=>{},async order=>{
       if(signed){assert.equal(order.email,email);assert.equal(order.mcp_subject,me.subject)}
-      else assert.equal(order.confirmed_email,email);
+      else assert.ok(order.confirmed_email===email||order.confirmed_email===null);
       return 'https://checkout.example.test/'+order.id;
     });
     await tools.connect(serverTransport);
     const client=new Client({name:'fixture',version:'1'});await client.connect(clientTransport);
     const offer=await client.callTool({name:'get_products',arguments:{}});
     assert.equal((offer.structuredContent as any).products[0].amount,100);
-    const buy=(delivery:string)=>client.callTool({name:'create_checkout',arguments:{email:delivery,product_id:'esim_beta',attempt_id:(offer.structuredContent as any).attempt_id}});
-    if(signed)assert.ok((await buy('somebody@example.test')).isError);
+    const buy=(delivery?:string)=>client.callTool({name:'create_checkout',arguments:{email:delivery,product_id:'esim_beta',attempt_id:(offer.structuredContent as any).attempt_id}});
+    for(const bad of ['','   ','broken'])assert.ok((await buy(bad)).isError);
+    if(!signed){
+      const omitted=await client.callTool({name:'create_checkout',arguments:{product_id:'esim_beta',attempt_id:randomUUID()}});
+      assert.equal((await row((omitted.structuredContent as any).order_id)).confirmed_email,null);
+    }
     const checkout=await buy(email);
     assert.equal((checkout.structuredContent as any)?.status,signed?'awaiting_payment':'pending_payment');
     assert.deepEqual((await buy(email)).structuredContent,checkout.structuredContent);
+    assert.ok((await buy('somebody@example.test')).isError);
     if(signed){
+      assert.deepEqual((await buy()).structuredContent,checkout.structuredContent);
       // A late retry of the same attempt, after that order was finished, never opens a second payment.
       const first=(checkout.structuredContent as any).order_id;
       await sql(`update dot_acp_orders set state='issued',paid_at=now() where id=$1`,[first]);
@@ -144,6 +150,40 @@ export async function guestFixtures(){
     await client.close();await tools.close();
   }
   await support(me,collect,mail);
+  const recipient='known+travel@example.test';
+  const buyer={...me,firstName:'Buyer',lastName:'Only'};
+  const [a,b]=InMemoryTransport.createLinkedPair();
+  const tools=toolServer(buyer,undefined,async()=>{},order=>paymentPage(order,async()=>stripe));
+  await tools.connect(b);
+  const client=new Client({name:'signed',version:'1'});await client.connect(a);
+  const key=randomUUID();
+  const buy=(email?:string)=>client.callTool({name:'create_checkout',arguments:{product_id:'esim_beta',attempt_id:key,email}});
+  const gift=(await buy(recipient)).structuredContent as any;
+  assert.equal(gift.status,'pending_payment');
+  const order=gift.order_id,stored=await row(order),session=sessions.get('cs_'+order);
+  assert.equal(stored.confirmed_email,recipient);assert.equal(session.customer_email,recipient);
+  for(const field of ['mcp_subject','email','first_name','last_name','user_id'])assert.equal(stored[field],null);
+  assert.deepEqual((await buy(recipient)).structuredContent,gift);
+  for(const changed of [undefined,email,'other@example.test'])assert.ok((await buy(changed)).isError);
+  session.customer_email=email;assert.ok((await buy(recipient)).isError,'stale Stripe page');
+  await fixture(order,email);
+  await Promise.all([acceptAcpPayments(),acceptAcpPayments()]);
+  const before=calls;await issueAcpPaid(issue);await acceptAcpPayments();await issueAcpPaid(issue);
+  assert.equal(calls,before+1);assert.equal((await row(order)).state,'issued');
+  const target=(await sql('select * from users where email=$1',[recipient])).rows[0];
+  assert.equal(target.first_name,null);assert.equal(target.last_name,null);
+  assert.equal((await row(order)).user_id,target.id);assert.equal(issued.at(-1).userId,target.id);
+  assert.deepEqual((await reward(order)).map(r=>r.user_id),[target.id]);
+  assert.equal((await sql('select email from users where id=$1',[owner[0].id])).rows[0].email,email);
+  const deliver=()=>sendAccessEmails(async m=>{mail.push(m)},undefined,paid);
+  await deliver();assert.equal(mail.at(-1).email,recipient);assert.equal(mail.at(-1).guestOrder,order);
+  assert.equal(await orderStatus(buyer,order,paid),null);assert.equal(await resendEmail(buyer,order,paid,deliver),null);
+  const verified={...me,subject:'user_recipient',email:recipient};
+  assert.equal((await orderStatus(verified,order,paid))?.status,'access_email_sent');
+  await sql(`update dot_acp_orders set emailed_at=now()-interval '3 minutes' where id=$1`,[order]);
+  assert.ok((await resendEmail(verified,order,paid,deliver))?.sent);assert.equal(mail.at(-1).email,recipient);
+  assert.ok((await buy(recipient)).isError);assert.ok((await buy()).isError);
+  await client.close();await tools.close();
   console.log('Anonymous and signed-in tool calls, confirmed primary address and retries passed');
   await protocol();
 }

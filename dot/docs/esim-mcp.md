@@ -24,7 +24,7 @@ Keep the existing private ChatGPT app, endpoint and **Dot eSIM for ChatGPT** pre
 
 - `get_products {}` and `create_checkout {product_id:"esim_beta",email?:string,attempt_id?:UUIDv4}`: `[{"type":"noauth"},{"type":"oauth2","scopes":["openid","email","profile"]}]`.
 - `get_order_status {order_id?:string}` and `resend_access_email {order_id:string,confirm:true}`: `[{"type":"oauth2","scopes":["openid","email","profile"]}]`. Anonymous valid calls get a tool error with a Bearer challenge, not order data. A missing or foreign order gets the same normal answer: `{"order_found":false,"message":"..."}` with no error flag. A found order has `order_found:true` plus the order fields. An error means bad input or a temporary failure. A resend for an unknown order returns `sent:false`. Omit order_id for the latest linked purchase. Never request a code or access link in chat.
-- New guest result: `{"order_id":"acp_cs_<24 hex>","checkout_url":"<Stripe-hosted URL>","amount":100,"currency":"usd","status":"pending_payment"}`. Signed-in customers retain the extended response and verified primary delivery address. No redirection by email input.
+- New guest result: `{"order_id":"acp_cs_<24 hex>","checkout_url":"<Stripe-hosted URL>","amount":100,"currency":"usd","status":"pending_payment"}`. Signed-in checkout with a matching or omitted email keeps the extended response. A different confirmed address uses the guest result and belongs only to that recipient, not the signed-in buyer. Neither sign-in email changes.
 
 - Signed-in checkout also honours `attempt_id`: a late retry of a finished purchase returns that order and never opens a second payment page.
 - Website eSIM purchases are separate orders (`dot_esim_orders`). These tools do not list them, so a customer who only bought on the website gets `order_found:false`. They see that eSIM on the Plans page. Nothing is migrated.
@@ -38,7 +38,7 @@ Keep the existing private ChatGPT app, endpoint and **Dot eSIM for ChatGPT** pre
 - The replacement email itself is the normal order email. It still shows the US$1.00 receipt and the DOTM reward.
 - Turn it off by removing the setting and publishing. There is no database change.
 
-## Instructions for ChatGPT
+## Instructions for ChatGPT and guest agents
 
 Call get_products for each new purchase. Keep its random attempt_id private and pass it unchanged to create_checkout, including retries. Do not accept a buyer-supplied attempt_id. An integration may instead supply a fresh private UUIDv4 via Idempotency-Key. Without either key, each stateless call starts a distinct attempt; never retry an unkeyed call automatically. Never identify an attempt by email, IP or a predictable JSON-RPC ID. Ask before changing delivery details or starting a different order.
 
@@ -49,7 +49,7 @@ Call get_products for each new purchase. Keep its random attempt_id private and 
 > Customer: Confirm.\
 > ChatGPT: [Call create_checkout with the confirmed email and attempt_id.] Pay on this Stripe page. Keep your order reference. Dot will email the eSIM after payment is confirmed. No account is required.
 
-For Stripe collection, confirm “delivered to the email you enter on Stripe” and omit email. For signed-in checkout confirm delivery to the verified primary address. Never ask for a password, phone, device registration or payment details. A redirect does not prove payment. If delayed, do not pay again: contact support@dotmobile.app with the reference.
+Grok uses guest checkout only, without authorization. For the example above, both Grok and signed-in ChatGPT pass `{"product_id":"esim_beta","email":"new+travel@example.com","attempt_id":"<UUID from get_products>"}` even if the signed-in address differs. Never replace a confirmed email with a saved or billing address. Ask to correct an invalid or blank address; do not omit it as a fallback. Only omit email if a guest explicitly confirms “delivered to the email you enter on Stripe” or a signed-in customer confirms verified primary delivery. Never ask for a password, phone, device registration or payment details. A redirect does not prove payment. If delayed, do not pay again: contact support@dotmobile.app with the reference.
 
 The order email and `/esim/thanks` open `/login?esim=1`: one emailed code signs in, or creates the sign-in on the first visit, then the app opens on the QR code. The single-use link stays in the email only as a backup.
 
@@ -58,7 +58,7 @@ There is nothing to claim. The delivery email, confirmed in chat or entered on S
 ## Processing and recovery
 
 - Guest states: `pending_payment` → `paid` → `provisioning` → `access_email_sent`. Unpaid closed checkout: `expired`; a used or expired access link does **not** cancel delivery. Also `needs_review`, `refunded` (including disputes). Legacy `awaiting_payment`, `preparing_esim`, `sending_email`, `canceled` remain. Before a guest record exists, only the verified preconfirmed address with the exact reference can query; for Stripe collection wait for payment. After that, anyone who signs in with the verified delivery address can query its guest orders.
-- Existing Stripe Checkout, cards and eligible wallets, single pinned price, one item. Signed notifications and periodic StripeSync reconciliation, not browser input, determine payment. Check open paid-looking orders against session, payment intent, mode, item and final address. Missing/mismatched Stripe evidence never authorizes fulfillment. Final-address mismatch or excessive paid deliveries go to review. Anonymous limits are per IP plus five new attempts per confirmed address per hour; paid-address checks cover Stripe collection too.
+- Existing Stripe Checkout, cards and eligible wallets, single pinned price, one item. Signed notifications and periodic StripeSync reconciliation, not browser input, determine payment. Check open paid-looking orders against session, payment intent, mode and item. Missing/mismatched Stripe evidence never authorizes fulfillment. Use the saved confirmed address regardless of Stripe payer details. Only when omitted use the completed Stripe customer details email. Unresolved recipients or excessive paid deliveries go to review. Anonymous limits are per IP plus five new attempts per confirmed address per hour; paid-address checks cover Stripe collection too.
 - `guest_attempt` distinguishes guests. Legacy email and MCP subject stay empty. Customer rows are unique per mode and exact lowercased delivery address. Before any carrier POST the worker commits `activating`. After payment the worker finds or creates the Dot account with the delivery email, and gives it the order, the line and the reward (0.1033 DOTM). A new account can only be opened by someone who verifies that email with Clerk. If the account is disabled, or its email conflicts at the carrier, the eSIM is issued under a random `guest.dotmobile.app` contact instead, so the customer still receives it. The wallet worker checks the payment again and mints only once.
 - Pre-submission failures retry after 1, 2, 4, 8 and 16 minutes. Uncertain submissions or stale activations after 15 minutes need manual carrier reconciliation. Check the saved end-user and line IDs with the carrier, never submit a second line on uncertainty. For missing or multiple candidates escalate to support. Never ask for a second payment. Email retries use the same provider key and hash-backed 24-hour link; 14 unsuccessful attempts require review. A GET never redeems; only the deliberate button POST can. Resend invalidates immediately. Live charge checks before activation, delivery, status, resend, redemption and mint protect against refunds and disputes. Already installed profiles or minted tokens cannot be recalled by revoking the link.
 
@@ -80,9 +80,9 @@ There is nothing to claim. The delivery email, confirmed in chat or entered on S
 | Empty result, newest order, website-only customer, resend confirmation, 24-hour link expiry, late signed-in retry | Pass; expiry tested by moving the stored time |
 | Support-only address: off by default, sign-in required, two tools, no sales text in any tested response, private tools unchanged | Pass |
 | Anonymous initialize/list/browse/create, mixed descriptors, malformed credentials, protected OAuth challenges, missing resend confirmation | Pass |
-| New + alias, returning unsigned, Stripe-collected email, signed-in primary restriction, invalid email | Pass |
+| New + alias, returning unsigned, Stripe-collected email, signed-in primary and alternate recipients, invalid email | Pass |
 | Parallel retry vs separate same-address attempt, unpaid/decline fixture, abandonment, delayed success, duplicate reconciliation | Pass |
-| Invalid Stripe signature, wrong mode/amount/currency/order/price, mismatched delivery | Pass; no unauthorized issuance |
+| Invalid Stripe signature, wrong mode/amount/currency/order/price, unresolved delivery, different payer | Pass; no unauthorized issuance |
 | One profile, pre-submit failure recovery, ambiguous carrier response | Pass; ambiguous submission held |
 | Branded receipt, email retry, scanner script visit, expiry, concurrent redemption/replay, resend invalidation, refund | Pass |
 | Automatic new account and wallet, existing member, second eSIM on the same account, carrier conflict, other addresses refused, one reward per order | Pass |

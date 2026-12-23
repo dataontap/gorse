@@ -113,7 +113,7 @@
   {
     "name": "create_checkout",
     "title": "Create eSIM checkout",
-    "description": "Only after explicit confirmation: one US$1.00 Dot eSIM, no plan or subscription. Confirm delivery email or collection on Stripe. Signed-in delivery uses only the verified primary email. Reuse the private attempt_id from get_products on every retry; do not display it.",
+    "description": "Only after explicit confirmation: one US$1.00 Dot eSIM, no plan or subscription. Confirm the activation address and pass it in email exactly, including any + alias, even when signed in. Never substitute a saved or payer email. Ask for corrections to invalid addresses. Omit email only for confirmed verified-account delivery when signed in or explicit Stripe collection as a guest. Grok is guest-only. Reuse the private attempt_id from get_products on every retry; do not display it.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -124,7 +124,8 @@
         "email": {
           "type": "string",
           "maxLength": 254,
-          "format": "email"
+          "format": "email",
+          "description": "Confirmed activation email, including any + alias"
         },
         "attempt_id": {
           "type": "string",

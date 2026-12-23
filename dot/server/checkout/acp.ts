@@ -42,10 +42,13 @@ async function close(order:Order){
 }
 export async function paymentPage(order:Order,client=getUncachableStripeClient):Promise<string|null>{
   const stripe=await client();
+  const delivery=order.guest_attempt?order.confirmed_email:order.email;
   if(order.session_id){
     const existing=await stripe.checkout.sessions.retrieve(order.session_id);
     if(existing.status==='open'){
-      if(order.guest_attempt&&(existing.client_reference_id!==order.id||existing.livemode!==live||existing.metadata?.source!=='mcp_guest'||existing.currency!=='usd'||existing.amount_total!==100))throw Error('Checkout mismatch');
+      if((order.guest_attempt||order.mcp_subject)&&(existing.client_reference_id!==order.id||existing.livemode!==live||
+        existing.metadata?.source!==(order.guest_attempt?'mcp_guest':'acp_chatgpt')||existing.metadata?.acp_session_id!==order.id||
+        existing.metadata?.product!==productId||(existing.customer_email?.toLowerCase()??null)!==delivery||existing.currency!=='usd'||existing.amount_total!==100))throw Error('Checkout mismatch');
       return existing.url;
     }
     if(order.guest_attempt||existing.status!=='expired')return null;
@@ -54,7 +57,6 @@ export async function paymentPage(order:Order,client=getUncachableStripeClient):
     if(!next)return null;
     order=next;
   }
-  const delivery=order.guest_attempt?order.confirmed_email:order.email;
   const session=await stripe.checkout.sessions.create({
     branding_settings:{icon:{type:'url',url:origin()+'/favicon.png'},display_name:'Dot',background_color:'#222222',button_color:'#509aff'},
     mode:'payment',payment_method_types:['card'],line_items:[{price:order.price_id,quantity:1}],adaptive_pricing:{enabled:false},
@@ -170,7 +172,7 @@ export function acpCheckout(app:Express,webhookClient=getUncachableStripeClient)
   };
   const withOrder=(run:(order:Order,req:Request,res:Response)=>Promise<unknown>)=>handle(async(req,res)=>{
     const order=await load(req.params.id);
-    return order&&!order.guest_attempt?run(order,req,res):problem(res,404,'not_found','Session not found');
+    return order&&!order.guest_attempt&&!order.mcp_subject?run(order,req,res):problem(res,404,'not_found','Session not found');
   });
   router.get('/catalog/products',handle(async(_req,res)=>res.json({products:[await product()],count:1})));
   router.use(authenticate);
@@ -180,7 +182,7 @@ export function acpCheckout(app:Express,webhookClient=getUncachableStripeClient)
   router.post('/checkout_sessions',handle(async(req,res)=>{
     for(const name of ['Idempotency-Key','Request-Id']){const value=req.get(name);if(value)res.set(name,value)}
     const idempotency=text(req.get('Idempotency-Key'),128);
-    const previous=async()=>idempotency?(await pool.query('SELECT * FROM dot_acp_orders WHERE idempotency_key=$1 AND live=$2',[idempotency,live])).rows[0]:undefined;
+    const previous=async()=>idempotency?(await pool.query('SELECT * FROM dot_acp_orders WHERE idempotency_key=$1 AND live=$2 AND guest_attempt IS NULL AND mcp_subject IS NULL',[idempotency,live])).rows[0]:undefined;
     const repeated=await previous();
     if(repeated)return res.json(await present(await settle(repeated)));
     if(invalidItems(res,readItems(req.body)))return;

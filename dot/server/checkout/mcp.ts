@@ -1,4 +1,4 @@
-import {address,attemptId,guestCheckout} from './guest';
+import {address,attemptId,attemptHash,checkoutKey,guestCheckout} from './guest';
 import express,{type Express,type Request,type Response} from 'express';
 import {ipKeyGenerator,rateLimit} from 'express-rate-limit';
 import {randomUUID,createHash} from 'node:crypto';
@@ -93,30 +93,52 @@ const own=async(customer:Customer,orderId?:string):Promise<Order|undefined>=>(aw
     (guest_attempt IS NOT NULL AND $3 IS NOT NULL AND confirmed_email=$4 AND guest_id IS NULL))
     ORDER BY o.created_at DESC LIMIT 1`,[customer.subject,live,orderId??null,customer.email.toLowerCase()])).rows[0];
 
-export async function createCheckout(customer:Customer,pageFor=paymentPage,attempt?:string){
+export async function createCheckout(customer:Customer,pageFor=paymentPage,attempt?:string,email?:string){
   if(live&&!carrierReady())throw Error('Carrier unavailable');
-  const unfinished=async()=>(await pool.query(`SELECT * FROM dot_acp_orders WHERE mcp_subject=$1 AND live=$2 AND state NOT IN ('issued','canceled')`,[customer.subject,live])).rows[0];
-  // The same request twice returns the same order and payment page.
-  const key=attempt?'mcp:'+createHash('sha256').update(customer.subject+':'+attempt.toLowerCase()).digest('hex'):null;
-  let order=key?(await pool.query('SELECT * FROM dot_acp_orders WHERE idempotency_key=$1 AND mcp_subject=$2 AND live=$3',[key,customer.subject,live])).rows[0]:undefined;
-  if(order){
-    // A late retry of a finished purchase reports it and never opens another payment.
-    order=await settle(order);
-    if(order!.state!=='open')return describe(order!);
-  }else{
-    order=await unfinished();
-    if(order)order=await settle(order);
+  const requested=email===undefined?undefined:address.parse(email);
+  customer={...customer,email:customer.email.toLowerCase()};
+  const hash=attempt===undefined?null:attemptHash(attempt);
+  const key=hash?checkoutKey(hash):null;
+  if(key&&attempt){
+    // Include pre-existing subject-scoped keys and guest attempts without a shared key.
+    const legacy='mcp:'+createHash('sha256').update(customer.subject+':'+attempt.toLowerCase()).digest('hex');
+    const {rows}=await pool.query(`SELECT * FROM dot_acp_orders WHERE live=$1 AND
+      (idempotency_key=$2 OR guest_attempt=$3 OR (mcp_subject=$4 AND idempotency_key=$5))`,[live,key,hash,customer.subject,legacy]);
+    if(rows.length>1)return null;
+    const previous=rows[0];
+    if(previous&&!previous.guest_attempt){
+      if(previous.mcp_subject!==customer.subject||previous.email!==customer.email||requested&&requested!==previous.email)return null;
+      const current=await settle(previous);
+      return describe(current,current.state==='open'?await pageFor(current):null);
+    }
+    if(previous&&(!requested||requested===customer.email))return null;
   }
-  if(!order||['issued','canceled'].includes(order.state)){
-    // It was paid a moment ago. Report that instead of opening another payment.
-    if(order?.state==='issued')return describe(order);
+  if(requested&&requested!==customer.email)return guestCheckout(requested,attempt,pageFor);
+  const unfinished=async()=>(await pool.query(`SELECT * FROM dot_acp_orders WHERE mcp_subject=$1 AND live=$2 AND state NOT IN ('issued','canceled')`,[customer.subject,live])).rows[0];
+  let order=await unfinished();
+  if(order){
+    if(order.email!==customer.email)return null;
+    order=await settle(order);
+    if(key&&order.idempotency_key!==key){
+      // Never reuse an unrelated payment page. Only a confirmed unpaid expiry
+      // can free the subject's single unfinished slot for a new attempt.
+      const closed=await pool.query(`UPDATE dot_acp_orders o SET state='canceled',updated_at=now()
+        FROM stripe.checkout_sessions s WHERE o.id=$1 AND o.state='open' AND o.session_id=$2
+        AND s.id=o.session_id AND s.livemode=o.live AND s.status='expired' AND s.payment_status='unpaid'`,
+        [order.id,order.session_id]);
+      if(!closed.rowCount)return null;
+      order.state='canceled';
+    }
+    if(order.state==='issued')return describe(order);
+  }
+  if(!order||order.state==='canceled'){
     if(await emailBlocked(customer.email))return null;
     await pool.query(`INSERT INTO dot_acp_orders(id,item_id,order_id,price_id,live,email,first_name,last_name,mcp_subject,idempotency_key) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`,
       [id('acp_cs_',24),id('li_',16),id('acp_ord_',20),await currentPrice(),live,customer.email,customer.firstName,customer.lastName,customer.subject,key]);
     order=await unfinished();
-    if(!order)throw Error('Order changed');
+    if(!order)return null;
   }
-  if(order.state==='open'&&order.email!==customer.email)return null;
+  if(order.email!==customer.email||key&&order.idempotency_key!==key)return null;
   const page=order.state==='open'?await pageFor(order):null;
   return describe((await load(order.id))!,page);
 }
@@ -155,7 +177,8 @@ const supportShape={order_found:z.boolean(),message:z.string(),order_id:z.string
 type Options={support?:boolean;reversed?:typeof paymentReversed;send?:()=>Promise<unknown>};
 export function toolServer(customer:Customer|null,requestKey?:string,ready=ensureStripe,pageFor=paymentPage,{support=false,reversed=paymentReversed,send}:Options={}){
   const text=support?explainSupport:explain;
-  const server=new McpServer({name:'dot-esim',version:'1.1.0'},{instructions:support?'Help customers check an existing Dot eSIM order or request a replacement delivery email. Sign-in with the exact delivery email, including any + alias, is required. A sent email does not prove the eSIM is installed. Before a resend, ask: "Send a replacement to the original address and turn off the previous link?" Replacements go only to the original address. Never ask for credentials, codes, QR or private links, and never reveal whether an address has an account. If payment was submitted, never suggest paying again. For delays give the order reference and support@dotmobile.app.':`Offer one Dot eSIM profile for US$1.00 once, no plan or subscription. Call get_products first. Confirm price, no data and delivery choice explicitly before checkout. Guests need no login. Pay only on Stripe. Never ask for credentials, phone, device, QR or private links. A redirect is not payment proof. Never suggest paying again after payment. The exact delivery email from chat or Stripe automatically becomes the Dot account email. The order and eligible DOTM reward are added automatically. To check an order or resend its email, the customer signs in with that same address, including any + alias. Never reveal whether an address already has an account. Once paid, the customer opens the eSIM and QR code in the Dot app at ${origin()}/login?esim=1 with the delivery email and an emailed code; no password is needed. For delays contact support@dotmobile.app.`});
+  const delivery='Confirm the activation address and pass it in email exactly, including any + alias, even when signed in. Never substitute a saved or payer email. Ask for corrections to invalid addresses. Omit email only for confirmed verified-account delivery when signed in or explicit Stripe collection as a guest. Grok is guest-only.';
+  const server=new McpServer({name:'dot-esim',version:'1.1.0'},{instructions:support?'Help customers check an existing Dot eSIM order or request a replacement delivery email. Sign-in with the exact delivery email, including any + alias, is required. A sent email does not prove the eSIM is installed. Before a resend, ask: "Send a replacement to the original address and turn off the previous link?" Replacements go only to the original address. Never ask for credentials, codes, QR or private links, and never reveal whether an address has an account. If payment was submitted, never suggest paying again. For delays give the order reference and support@dotmobile.app.':`Offer one Dot eSIM profile for US$1.00 once, no plan or subscription. Call get_products first. Confirm price, no data and delivery choice explicitly before checkout. ${delivery} Guests need no login. Pay only on Stripe. Never ask for credentials, phone, device, QR or private links. A redirect is not payment proof. Never suggest paying again after payment. The delivery address owns the eSIM. No sign-in email changes. The order and eligible DOTM reward are added automatically. To check an order or resend its email, the customer signs in with that same address, including any + alias. Never reveal whether an address already has an account. Once paid, the customer opens the eSIM and QR code in the Dot app at ${origin()}/login?esim=1 with the delivery email and an emailed code; no password is needed. For delays contact support@dotmobile.app.`});
   const security={securitySchemes:[{type:'oauth2',scopes}]};
   const mixed={securitySchemes:[{type:'noauth'},...security.securitySchemes]};
   const challenge=()=>({isError:true,content:[{type:'text' as const,text:'Sign in to Dot to manage a verified order.'}],
@@ -170,13 +193,13 @@ export function toolServer(customer:Customer|null,requestKey?:string,ready=ensur
     outputSchema:{attempt_id:z.string(),products:z.array(z.object({id:z.string(),name:z.string(),description:z.string(),amount:z.number().int(),currency:z.string(),dotm_reward:z.string(),recurring:z.boolean(),includes_data_plan:z.boolean(),delivery:z.string()})),test_mode:z.boolean()},
     annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false},_meta:mixed},
     ()=>safely(async()=>{const item=await product();return answer({attempt_id:randomUUID(),products:[{id:item.id,name:'Dot eSIM profile',description:noPlan,amount:item.unit_amount,currency:item.currency,dotm_reward:rewardAmount(item.unit_amount),recurring:false,includes_data_plan:false,delivery:'In the Dot app after payment, opened from an email'}],test_mode:!live},'')}));
-  server.registerTool('create_checkout',{title:'Create eSIM checkout',description:'Only after explicit confirmation: one US$1.00 Dot eSIM, no plan or subscription. Confirm delivery email or collection on Stripe. Signed-in delivery uses only the verified primary email. Reuse the private attempt_id from get_products on every retry; do not display it.',
-    inputSchema:z.object({product_id:z.literal('esim_beta'),email:address.optional(),attempt_id:attemptId.optional()}).strict(),
+  server.registerTool('create_checkout',{title:'Create eSIM checkout',description:`Only after explicit confirmation: one US$1.00 Dot eSIM, no plan or subscription. ${delivery} Reuse the private attempt_id from get_products on every retry; do not display it.`,
+    inputSchema:z.object({product_id:z.literal('esim_beta'),email:address.describe('Confirmed activation email, including any + alias').optional(),attempt_id:attemptId.optional()}).strict(),
     outputSchema:{...z.object(orderShape).partial().shape,order_id:orderShape.order_id,status:orderShape.status,checkout_url:orderShape.checkout_url,amount:orderShape.amount,currency:orderShape.currency},
     annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true},_meta:mixed},
     ({email,attempt_id})=>safely(async()=>{
       const unavailable='Cannot open this checkout. If you submitted payment, do not pay again. Contact support@dotmobile.app.';
-      if(customer)return answer(email&&email!==customer.email?null:await createCheckout(customer,pageFor,attempt_id??(attemptId.safeParse(requestKey).success?requestKey:undefined)),unavailable);
+      if(customer)return answer(await createCheckout(customer,pageFor,attempt_id??requestKey,email),unavailable);
       return answer(await guestCheckout(email,attempt_id??requestKey,pageFor),unavailable);
     }));
   }

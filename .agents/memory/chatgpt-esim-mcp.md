@@ -14,7 +14,7 @@ Activation codes are delivered only by a single-use link; never put them in emai
 
 “Do not treat a Stripe payment as proof of email ownership.”
 **Why:** Anyone can pay using a returning customer's address. A guest purchase must not affect that customer's existing lines, account or wallet.
-**How to apply:** Keep delivery independent of sign-in. Require an explicit order-specific claim with the verified delivery address before linking purchases or assigning rewards. Do not collapse + aliases.
+**How to apply:** Keep delivery independent of sign-in. The confirmed activation address takes priority over both the signed-in account and Stripe payer. Do not collapse + aliases. Require verification of the delivery address for status and resends, not a separate claim.
 
 ## Guest orders belong to the delivery email automatically
 Rule: never add a "claim your order" step. The email given in chat or collected by Stripe finds or creates the Dot account, line and reward after payment.
