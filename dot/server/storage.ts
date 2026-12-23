@@ -6022,9 +6022,8 @@ async function deleteNotification(id: string, userId: string) {
 }
 
 async function ensureNotificationsForUser(userId: string) {
-  const activeNotifs = await db.select()
-    .from(notifications)
-    .where(and(eq(notifications.userId, userId), isNull(notifications.dismissedAt)));
+  const activeNotifs = await db.select({id:notifications.id}).from(notifications)
+    .where(eq(notifications.userId, userId)).limit(1);
 
   if (activeNotifs.length > 0) return;
 

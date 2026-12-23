@@ -66,7 +66,7 @@ const categoryColors: Record<string, string> = {
   account_line: "bg-teal-100 text-teal-700 border-teal-200",
 };
 
-const categoryLabels: Record<string, string> = {
+export const categoryLabels: Record<string, string> = {
   bill_reminder: "Bill Reminder",
   usage_alert: "Usage Alert",
   financial_tip: "Financial Tip",
@@ -262,7 +262,7 @@ export function NotificationCenter() {
       {isOpen && (
         <div
           ref={panelRef}
-          className="fixed inset-x-4 top-20 sm:absolute sm:inset-auto sm:right-0 sm:top-12 sm:w-[400px] max-h-[calc(100vh-120px)] sm:max-h-[500px] bg-background dark:bg-background rounded-lg shadow-2xl border z-[100] flex flex-col overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200"
+          className="fixed inset-x-4 top-20 sm:absolute sm:inset-auto sm:right-0 md:[aside_&]:left-0 md:[aside_&]:right-auto sm:top-12 sm:w-[400px] max-h-[calc(100vh-120px)] sm:max-h-[500px] bg-background dark:bg-background rounded-lg shadow-2xl border z-[100] flex flex-col overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200"
         >
           <div className="flex items-center justify-between px-4 py-3 border-b bg-muted dark:bg-muted">
             <div className="flex items-center gap-2">
@@ -298,6 +298,7 @@ export function NotificationCenter() {
             </div>
           </div>
 
+          <Button variant="ghost" onClick={()=>{setIsOpen(false);setLocation('/me/notifications')}}>View history & message Dot</Button>
           <div className="overflow-y-auto flex-1">
             {isLoading ? (
               <div className="flex items-center justify-center py-12">

@@ -1,6 +1,7 @@
 import { featuredCheckoutUrl } from '@shared/global-templates';
 import { subscriberUsageHandler } from './subscriber-usage-handler';
 import { portalRolloutReady } from './portal-rollout';
+import {notificationContext,acknowledgeTicket,automatedIds,recordAckFailure} from './inbox/store';
 import { Router } from "express";
 import { getEffectiveRole, requireAuth } from "./middleware/auth";
 import * as storage from "./storage";
@@ -1656,7 +1657,8 @@ subscriberRouter.post("/me/tickets", async (req, res) => {
   try {
     const userId = getUserId(req);
     const bodySchema = z.object({
-      subject: z.string().min(1, "Subject is required"),
+      notificationId: z.string().uuid().optional(),
+      subject: z.string().trim().min(1).max(250),
       description: z.string().min(1, "Description is required"),
       category: z
         .enum(["general", "billing", "technical", "account", "network", "device", "activation"])
@@ -1664,15 +1666,18 @@ subscriberRouter.post("/me/tickets", async (req, res) => {
       priority: z.enum(["low", "medium", "high", "urgent"]).optional(),
     });
     const parsed = bodySchema.parse(req.body);
+    const context=parsed.notificationId?await notificationContext(userId,parsed.notificationId):'';
+    if(context===null)return res.status(404).json({message:'Notification unavailable'});
     const data = insertSupportTicketSchema.parse({
       userId,
       subject: parsed.subject,
-      description: parsed.description,
+      description: context+parsed.description,
       category: parsed.category ?? "general",
       priority: parsed.priority ?? "medium",
       status: "open",
     });
     const ticket = await storage.createSupportTicket(data);
+    await acknowledgeTicket(ticket.id,ticket.category).catch(()=>recordAckFailure(ticket.id));
     await notifyUser(userId, {
       category: "account_support",
       title: "Support ticket created",
@@ -1874,7 +1879,8 @@ subscriberRouter.get("/me/tickets/:ticketId", async (req, res) => {
       const u = await storage.getUser(aid);
       if (u) authorMap.set(aid, { id: u.id, firstName: u.firstName, lastName: u.lastName, role: u.role ?? null });
     }
-    const commentsWithAuthor = comments.map((c) => ({ ...c, author: authorMap.get(c.authorId) ?? null }));
+    const automated=await automatedIds(ticket.id);
+    const commentsWithAuthor = comments.map((c) => ({ ...c, automated: automated.has(c.id), author: authorMap.get(c.authorId) ?? null }));
     const assignedAgent = ticket.assignedTo ? await storage.getUser(ticket.assignedTo) : null;
     res.json({
       ticket,
@@ -1901,7 +1907,8 @@ subscriberRouter.post("/me/tickets/:ticketId/comments", async (req, res) => {
     if (!ticket || ticket.userId !== userId) {
       return res.status(404).json({ message: "Ticket not found" });
     }
-    const bodySchema = z.object({ content: z.string().min(1, "Comment cannot be empty") });
+    if(ticket.status==='closed')return res.status(409).json({message:'Reopen this ticket first.'});
+    const bodySchema = z.object({ content: z.string().trim().min(1).max(8000) });
     const { content } = bodySchema.parse(req.body);
     const data = insertTicketCommentSchema.parse({
       ticketId: ticket.id,
@@ -1910,6 +1917,7 @@ subscriberRouter.post("/me/tickets/:ticketId/comments", async (req, res) => {
       isInternal: false,
     });
     const comment = await storage.createTicketComment(data);
+    if(['waiting_on_customer','resolved'].includes(ticket.status))await storage.updateSupportTicket(ticket.id,{status:'in_progress'});
     await storage.createTicketEvent({
       ticketId: ticket.id,
       actorId: userId,

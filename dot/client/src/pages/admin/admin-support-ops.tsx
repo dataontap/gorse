@@ -1,3 +1,4 @@
+import { SharedInbox } from "./SharedInbox";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -255,7 +256,8 @@ export default function AdminSupportOps() {
       <main className="max-w-7xl mx-auto px-4 py-6">
         <SupportAgentChat />
         <Tabs defaultValue="kpis">
-          <TabsList>
+          <TabsList className="flex flex-wrap w-fit h-auto">
+            {isAdmin && <TabsTrigger value="inbox">Shared inbox</TabsTrigger>}
             <TabsTrigger value="kpis" data-testid="tab-kpis">KPIs</TabsTrigger>
             <TabsTrigger value="sla" data-testid="tab-sla">
               SLA breaches
@@ -268,6 +270,7 @@ export default function AdminSupportOps() {
             <TabsTrigger value="workload" data-testid="tab-workload">Workload</TabsTrigger>
             <TabsTrigger value="canned" data-testid="tab-canned">Canned replies</TabsTrigger>
           </TabsList>
+          {isAdmin && <TabsContent value="inbox"><SharedInbox key={currentUserId} account={currentUserId}/></TabsContent>}
 
           {/* ============ KPIs ============ */}
           <TabsContent value="kpis" className="space-y-4 mt-4">

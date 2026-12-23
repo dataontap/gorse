@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { LifeBuoy, Plus, MessageSquare, Loader2, ArrowLeft, RotateCcw, Star } from "lucide-react";
 import { useTicketWebSocket } from "@/lib/useTicketWebSocket";
@@ -50,13 +50,17 @@ function statusVariant(s: string) {
   return "secondary" as const;
 }
 
-function TicketDetail({ ticketId, onBack }: { ticketId: number; onBack: () => void }) {
+export function refreshNotifications(){
+  queryClient.invalidateQueries({queryKey:['/api/notifications']});
+  queryClient.invalidateQueries({queryKey:['/api/notifications/unread-count']});
+}
+export function TicketDetail({ ticketId, onBack }: { ticketId: number; onBack: () => void }) {
   const { t, language } = useLanguage();
   const { toast } = useToast();
   const [reply, setReply] = useState("");
 
   type CommentAuthor = { id: string; firstName: string | null; lastName: string | null; role: string | null } | null;
-  const { data, isLoading } = useQuery<{
+  const { data, isLoading, isError } = useQuery<{
     ticket: SupportTicket & {
       reopenedAt?: string | null;
       closedAt?: string | Date | null;
@@ -65,11 +69,11 @@ function TicketDetail({ ticketId, onBack }: { ticketId: number; onBack: () => vo
       csatComment?: string | null;
       csatSubmittedAt?: string | null;
     };
-    comments: (TicketComment & { author: CommentAuthor })[];
+    comments: (TicketComment & { automated?: boolean; author: CommentAuthor })[];
     assignedAgent?: { id: string; firstName: string | null; lastName: string | null; email: string | null; role: string | null } | null;
   }>({
     queryKey: ["/api/v1/me/tickets", ticketId],
-    refetchInterval: 30_000,
+    staleTime:0, refetchInterval: 15000,
   });
 
   const formatAuthor = (author: CommentAuthor): string => {
@@ -117,6 +121,7 @@ function TicketDetail({ ticketId, onBack }: { ticketId: number; onBack: () => vo
       apiRequest("POST", `/api/v1/me/tickets/${ticketId}/comments`, { content }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["/api/v1/me/tickets", ticketId] });
+      queryClient.invalidateQueries({queryKey:["/api/v1/me/tickets"]});
       setReply("");
       toast({ title: t("subscriber.support.replySent") });
     },
@@ -124,6 +129,13 @@ function TicketDetail({ ticketId, onBack }: { ticketId: number; onBack: () => vo
       toast({ title: t("common.error"), description: err.message, variant: "destructive" }),
   });
 
+  const alerts=useQuery<{id:string,isRead:boolean,metadata?:{ticketId?:number,commentId?:number}}[]>({queryKey:['/api/notifications']});
+  useEffect(()=>{
+    if(!data||!alerts.data)return;
+    const unseen=alerts.data.filter(n=>!n.isRead&&n.metadata?.ticketId===ticketId&&(!n.metadata.commentId||data.comments.some(c=>c.id===n.metadata?.commentId)));
+    if(unseen.length)Promise.all(unseen.map(n=>apiRequest('PATCH',`/api/notifications/${n.id}/read`))).then(refreshNotifications).catch(()=>toast({title:'Could not mark replies read'}));
+  },[data,alerts.data,ticketId]);
+  if(isError)return <Card className="p-4">Conversation unavailable. <Button variant="ghost" onClick={onBack}>Back</Button></Card>;
   if (isLoading || !data) {
     return (
       <Card>
@@ -169,7 +181,7 @@ function TicketDetail({ ticketId, onBack }: { ticketId: number; onBack: () => vo
             <Badge variant="secondary" className="capitalize">{data.assignedAgent.role ?? "agent"}</Badge>
           </div>
         )}
-        <div className="p-3 rounded-md bg-muted/50 text-sm whitespace-pre-wrap" data-testid="text-ticket-description">
+        <div className="p-3 rounded-md bg-muted/50 text-sm whitespace-pre-wrap break-words" data-testid="text-ticket-description">
           {data.ticket.description}
         </div>
         {(data.ticket.status === "resolved" || data.ticket.status === "closed") && (
@@ -182,12 +194,12 @@ function TicketDetail({ ticketId, onBack }: { ticketId: number; onBack: () => vo
             data.comments.map((c) => (
               <div
                 key={c.id}
-                className="p-3 border rounded-md text-sm"
+                className="p-3 border rounded-md text-sm break-words"
                 data-testid={`comment-${c.id}`}
               >
                 <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
                   <span className="font-medium text-foreground" data-testid={`comment-author-${c.id}`}>
-                    {formatAuthor(c.author)}
+                    {c.automated?'Dot · Automated':formatAuthor(c.author)}
                   </span>
                   <Badge variant={isStaffRole(c.author?.role) ? "default" : "secondary"} className="capitalize">
                     {c.author?.role ?? (c.authorId === data.ticket.userId ? "you" : "agent")}
@@ -318,7 +330,8 @@ export default function MeSupport() {
   const [openTicketId, setOpenTicketId] = useState<number | null>(null);
   const [newOpen, setNewOpen] = useState(false);
 
-  const ticketsQuery = useQuery<SupportTicket[]>({ queryKey: ["/api/v1/me/tickets"] });
+  const alerts=useQuery<{isRead:boolean,metadata?:{ticketId?:number}}[]>({queryKey:['/api/notifications']});
+  const ticketsQuery = useQuery<SupportTicket[]>({ queryKey: ["/api/v1/me/tickets"],staleTime:0 });
 
   const form = useForm<NewTicketForm>({
     resolver: zodResolver(newTicketSchema),
@@ -329,6 +342,7 @@ export default function MeSupport() {
     mutationFn: async (data: NewTicketForm) => apiRequest("POST", "/api/v1/me/tickets", data),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["/api/v1/me/tickets"] });
+      refreshNotifications();
       setNewOpen(false);
       form.reset();
       toast({ title: t("subscriber.support.ticketCreated") });
@@ -385,7 +399,7 @@ export default function MeSupport() {
                     data-testid={`row-ticket-${t2.id}`}
                   >
                     <div className="min-w-0">
-                      <div className="font-medium truncate">{t2.subject}</div>
+                      <div className="font-medium truncate">{t2.subject} {alerts.data?.some(n=>!n.isRead&&n.metadata?.ticketId===t2.id)&&<Badge>Unread</Badge>}</div>
                       <div className="text-xs text-muted-foreground">
                         {t2.ticketNumber} ·{" "}
                         {t2.createdAt && new Date(t2.createdAt).toLocaleDateString(language)}

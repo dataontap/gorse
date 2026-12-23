@@ -304,6 +304,7 @@ import { setOpenApiSpecProvider } from "./openapi-spec-provider";
 import { subscriberRouter } from "./routes-subscriber";
 import { curpRouter, adminCurpRouter } from "./routes-curp";
 import { supportAgentRouter } from "./routes-support-agent";
+import { inbox } from "./inbox/routes";
 import { supportOpsRouter } from "./routes-support-ops";
 import { agentCrmRouter } from "./routes-agent-crm";
 import { user360Router } from "./routes-user360";
@@ -880,6 +881,7 @@ export async function registerRoutes(
   const { broadbandAdminRouter } = await import("./routes-broadband-admin");
   app.use("/api/v1/admin/broadband", requireAdmin, broadbandAdminRouter);
   app.use("/api/support-agent", supportAgentRouter);
+  app.use("/api/admin/inbox", inbox);
   app.use("/api/support-ops", supportOpsRouter);
   app.use("/api/agent-crm", agentCrmRouter);
   // Task #545: unified User 360 (self + staff variants).
@@ -6704,6 +6706,11 @@ export async function registerRoutes(
 
   // ===== Notifications =====
 
+  app.get("/api/notifications/history", requireAuth, async (req,res)=>{
+    res.set("Cache-Control","private, no-store");
+    try{const {getAllNotificationsForUser}=await import('./storage');res.json(await getAllNotificationsForUser(req.user!.id))}
+    catch{res.sendStatus(503)}
+  });
   app.get("/api/notifications", requireAuth, async (req, res) => {
     try {
       const userId = (req.user as any).id;

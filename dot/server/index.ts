@@ -183,6 +183,8 @@ app.use(databaseAvailability.middleware);
 stripeWebhook(app,reconcile);
 acpCheckout(app);
 accessRoutes(app);
+import {inbound} from './inbox/receive';
+inbound(app);
 esimMcp(app);
 // Machine protocol authenticates before parsing and never enters session or API logging middleware.
 app.use("/api/walkthrough-recorder", walkthroughRecorderRouter);
@@ -253,7 +255,7 @@ const SENSITIVE_LOG_PATH_RE =
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
-  const isSensitive = SENSITIVE_LOG_PATH_RE.test(path) || path.startsWith("/api/portal/") ||
+  const isSensitive = /^\/api\/(admin\/inbox|notifications|v1\/me\/tickets|crm\/tickets|support-agent\/tickets)(\/|$)/i.test(path) || SENSITIVE_LOG_PATH_RE.test(path) || path.startsWith("/api/portal/") ||
     /^\/api\/website(\/|$)/.test(path) ||
     /^\/api\/(?:brand-workspace|admin\/brandadmin)(\/|$)/.test(path) ||
     /^\/api\/(?:v1\/)?(?:me\/communications|me\/preferences|me\/plans|plans|admin\/plans|catalog\/plans|templates|subscribers)(\/|$)/.test(path) ||
