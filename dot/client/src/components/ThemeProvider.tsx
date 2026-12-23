@@ -14,8 +14,8 @@ interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType>({
-  theme: "system",
-  resolvedTheme: "light",
+  theme: "dark",
+  resolvedTheme: "dark",
   setTheme: () => {},
   brandTheme: "default",
   setBrandTheme: () => {},
@@ -26,6 +26,13 @@ function getSystemTheme(): "light" | "dark" {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+/** Dark until the person picks light, dark or system. */
+function readStoredTheme(): Theme {
+  if (typeof window === "undefined") return "dark";
+  const stored = localStorage.getItem("theme");
+  return stored === "light" || stored === "system" ? stored : "dark";
+}
+
 function readStoredBrandTheme(): BrandTheme {
   if (typeof window === "undefined") return "default";
   const stored = localStorage.getItem("brandTheme") as BrandTheme | null;
@@ -34,17 +41,11 @@ function readStoredBrandTheme(): BrandTheme {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window === "undefined") return "system";
-    return (localStorage.getItem("theme") as Theme) || "system";
-  });
+  const [theme, setThemeState] = useState<Theme>(readStoredTheme);
 
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">(() => {
-    if (typeof window === "undefined") return "light";
-    const stored = localStorage.getItem("theme") as Theme;
-    if (stored === "dark") return "dark";
-    if (stored === "light") return "light";
-    return getSystemTheme();
+    const stored = readStoredTheme();
+    return stored === "system" ? getSystemTheme() : stored;
   });
 
   const [brandTheme, setBrandThemeState] = useState<BrandTheme>(() => readStoredBrandTheme());

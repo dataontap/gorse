@@ -14,5 +14,8 @@ if (moved) {
   }
   import('./dot/Public').then(({default:Public})=>root.render(<Public/>));
 } else {
-  Promise.all([import('./App'),import('./index.css')]).then(([{default:App}])=>root.render(<App/>));
+  // Dark is the default, so avoid a white flash while the app loads.
+  const style=document.documentElement.style, theme=localStorage.getItem('theme');
+  style.colorScheme=theme==='light'?'light':theme==='system'?'light dark':'dark';
+  Promise.all([import('./App'),import('./index.css')]).then(([{default:App}])=>{style.colorScheme='';root.render(<App/>)});
 }

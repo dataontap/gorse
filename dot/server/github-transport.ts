@@ -2,9 +2,7 @@ import { ReplitConnectors } from "@replit/connectors-sdk";
 
 /** The repository shown in the app, and the branch Dot is developed on. */
 export const GITHUB_REPOSITORY = "dataontap/gorse";
-// GitHub's main still holds the old Gorse code. Change this to "main" once this
-// branch is merged there.
-export const GITHUB_BRANCH = process.env.GITHUB_ACTIVITY_BRANCH || "migration/dot-20261221";
+export const GITHUB_BRANCH = process.env.GITHUB_ACTIVITY_BRANCH || "main";
 
 export function githubTransportConfigured(): boolean {
   return Boolean(process.env.REPLIT_CONNECTORS_HOSTNAME);
@@ -84,6 +82,7 @@ export async function fetchGithubActivity(path: string, params: Record<string, s
     return Response.json(rows.map((row, i) => ({
       id: row.sha, short_id: row.sha.slice(0, 7), title: String(row.commit.message || "").split("\n")[0],
       author_name: row.commit.author?.name || "", author_email: row.commit.author?.email || "",
+      ...(row.author?.login ? { author_login: row.author.login } : {}),
       created_at: row.commit.committer?.date, parent_ids: (row.parents || []).map((parent: any) => parent.sha),
       ...(stats[i] ? { stats: stats[i] } : {}),
     })), { headers });

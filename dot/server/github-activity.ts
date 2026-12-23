@@ -55,10 +55,15 @@ interface CacheOptions<T> {
    */
   preserve?: (previous: T, attempted: T | undefined, error?: unknown) => T;
 }
+/** Saved copies belong to one branch, so a branch change never shows old data. */
+function snapshotKey(key: string): string {
+  return key.startsWith("gh:") ? `${GITHUB_BRANCH}:${key}` : key;
+}
+
 async function loadSnapshot(key: string): Promise<{ value: unknown } | null> {
   try {
     const res: any = await db.execute(
-      sql`SELECT payload FROM git_activity_snapshots WHERE cache_key = ${key}`,
+      sql`SELECT payload FROM git_activity_snapshots WHERE cache_key = ${snapshotKey(key)}`,
     );
     const row = (res?.rows ?? res)?.[0];
     if (!row?.payload) return null;
@@ -73,7 +78,7 @@ function saveSnapshot(key: string, value: unknown): void {
     try {
       await db.execute(sql`
         INSERT INTO git_activity_snapshots (cache_key, payload, generated_at)
-        VALUES (${key}, ${JSON.stringify(value)}, ${new Date().toISOString()})
+        VALUES (${snapshotKey(key)}, ${JSON.stringify(value)}, ${new Date().toISOString()})
         ON CONFLICT (cache_key)
         DO UPDATE SET payload = EXCLUDED.payload, generated_at = EXCLUDED.generated_at
       `);
@@ -208,9 +213,16 @@ interface GhCommit {
   title: string;
   author_name: string;
   author_email: string;
+  /** GitHub account, when GitHub can match the commit email to one. */
+  author_login?: string;
   created_at: string;
   parent_ids?: string[];
   stats?: { additions: number; deletions: number };
+}
+
+/** One person can commit with several emails; their GitHub account joins them. */
+function contributorKey(commit: GhCommit): string {
+  return commit.author_login ? `github:${commit.author_login.toLowerCase()}` : (commit.author_email || "").toLowerCase();
 }
 
 interface GhBranch {
@@ -566,8 +578,9 @@ async function computeContributors(days: number, limit: number): Promise<Contrib
     const when = new Date(c.created_at);
     if (when.getTime() < start.getTime()) continue;
     const email = (c.author_email || "").toLowerCase();
-    if (!map.has(email)) {
-      map.set(email, {
+    const key = contributorKey(c);
+    if (!map.has(key)) {
+      map.set(key, {
         authorName: c.author_name || email,
         authorEmail: email,
         commitCount: 0,
@@ -576,7 +589,7 @@ async function computeContributors(days: number, limit: number): Promise<Contrib
         daily: new Array(days).fill(0),
       });
     }
-    const entry = map.get(email)!;
+    const entry = map.get(key)!;
     entry.commitCount += 1;
     if (c.stats) {
       entry.linesAdded += c.stats.additions || 0;
@@ -1159,8 +1172,9 @@ function periodContributors(
   for (const commit of commits) {
     if (!isInPeriod(commit.created_at, period)) continue;
     const email = (commit.author_email || "").toLowerCase();
-    if (!map.has(email)) {
-      map.set(email, {
+    const key = contributorKey(commit);
+    if (!map.has(key)) {
+      map.set(key, {
         authorName: commit.author_name || email,
         authorEmail: email,
         commitCount: 0,
@@ -1169,7 +1183,7 @@ function periodContributors(
         daily: new Array(days.length).fill(0),
       });
     }
-    const contributor = map.get(email)!;
+    const contributor = map.get(key)!;
     contributor.commitCount += 1;
     contributor.linesAdded += commit.stats?.additions || 0;
     contributor.linesRemoved += commit.stats?.deletions || 0;
@@ -1193,7 +1207,7 @@ function periodWeekStats(
   });
   return {
     commitCount: recent.length,
-    contributorCount: new Set(recent.map((commit) => (commit.author_email || "").toLowerCase())).size,
+    contributorCount: new Set(recent.map(contributorKey)).size,
   };
 }
 
