@@ -1351,7 +1351,7 @@ export const en: Record<string, string> = {
   "subscriber.assistant.outText": "Calls with a goal you set, such as asking for an appointment.",
   "subscriber.assistant.live": "In the loop, live",
   "subscriber.assistant.liveText": "Writes down what is said, sums it up and spots follow-ups as you talk.",
-  "subscriber.assistant.status": "You can practise both here today. Real phone calls aren’t connected yet, so your assistant can’t call or answer anyone.",
+  "subscriber.assistant.status": "This is a demo. Dot doesn’t offer voice services yet, so your assistant can’t make or answer real phone calls. You can set it up and practise with it here.",
   "subscriber.assistant.voice": "Voice",
   "subscriber.assistant.voiceText": "Pick a voice or use your own.",
   "subscriber.assistant.mine": "Your own voice",

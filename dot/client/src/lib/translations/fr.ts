@@ -1666,7 +1666,7 @@ export const fr: Record<string, string> = {
   "subscriber.assistant.outText": "Appelle avec un objectif que vous fixez, comme demander un rendez-vous.",
   "subscriber.assistant.live": "À l’écoute, en direct",
   "subscriber.assistant.liveText": "Transcrit, résume et repère les suivis pendant que vous parlez.",
-  "subscriber.assistant.status": "Vous pouvez essayer les deux ici dès aujourd’hui. Les vrais appels ne sont pas encore connectés : votre assistant ne peut ni appeler ni répondre à qui que ce soit.",
+  "subscriber.assistant.status": "Ceci est une démo. Dot n’offre pas encore de services vocaux : votre assistant ne peut ni passer ni recevoir de vrais appels. Vous pouvez le configurer et vous exercer avec lui ici.",
   "subscriber.assistant.voice": "Voix",
   "subscriber.assistant.voiceText": "Choisissez une voix ou utilisez la vôtre.",
   "subscriber.assistant.mine": "Votre propre voix",

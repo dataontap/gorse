@@ -9,3 +9,4 @@
 - [Global PAYG validity scope](payg-validity.md) — only the 10 GB global data-only plan; keep local API edits distinct from carrier enforcement.
 - [Dot component checks](dot-component-checks.md) — running React interactions with jsdom under tsx outside Vite.
 - [Support 10 GB offers](support-data-offers.md) — customer always pays, Agents may discount; order amount is the truth; testing Stripe checkout.
+- [Voice assistant is a demo](voice-assistant-demo.md) — no voice services offered; never connect a phone provider or imply real calls.
