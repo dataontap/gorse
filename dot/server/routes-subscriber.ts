@@ -4,6 +4,7 @@ import { portalRolloutReady } from './portal-rollout';
 import {notificationContext,acknowledgeTicket,automatedIds,recordAckFailure} from './inbox/store';
 import { Router } from "express";
 import { getEffectiveRole, requireAuth } from "./middleware/auth";
+import { voiceAssistantRouter } from "./routes-voice-assistant";
 import * as storage from "./storage";
 import {
   insertUserSubscriptionSchema,
@@ -39,6 +40,7 @@ export const subscriberRouter = Router();
 
 subscriberRouter.use(requireAuth);
 subscriberRouter.use("/me/communications", communicationsRouter);
+subscriberRouter.use("/me/voice-assistant", voiceAssistantRouter);
 subscriberRouter.use("/me/auto-reload", autoReloadRouter);
 
 subscriberRouter.get("/me/plan-balances", selfPlanBalancesHandler(getUserPlanBalances));
@@ -1110,9 +1112,9 @@ subscriberRouter.post("/me/advanced-routing/scheduled-calls/:id/cancel", async (
 // The clone is USER-scoped (stored in userPreferences.customPreferences) so it
 // never leaks through shared plan rows or plan-version copies.
 
-type UserVoiceClone = { id: string; name: string; status: string; createdAt: string };
+export type UserVoiceClone = { id: string; name: string; status: string; createdAt: string };
 
-async function getUserVoiceClone(userId: string): Promise<UserVoiceClone | null> {
+export async function getUserVoiceClone(userId: string): Promise<UserVoiceClone | null> {
   const prefs = await storage.getUserPreferencesData(userId);
   const clone = (prefs?.customPreferences as any)?.voiceClone;
   return clone?.id ? (clone as UserVoiceClone) : null;
@@ -1193,13 +1195,6 @@ subscriberRouter.post(
         });
       }
 
-      // Entitlement: voice cloning is part of Advanced Routing — it requires
-      // an active subscription, same as the rest of this section.
-      const subs = await storage.getUserSubscriptionsWithPlans(userId);
-      if (!subs.some((s) => s.status === "active")) {
-        return res.status(403).json({ message: "Voice cloning requires an active subscription" });
-      }
-
       const existing = await getUserVoiceClone(userId);
       const { createVoiceClone, deleteVoice } = await import("./elevenlabs");
 
@@ -1221,10 +1216,17 @@ subscriberRouter.post(
         `Subscriber voice clone (user ${userId})`,
       );
 
+      // The provider holds back samples that match a protected or synthetic voice.
+      // Such a voice cannot speak, so keep the customer's current one instead.
+      if (created.requiresVerification) {
+        await deleteVoice(created.voiceId).catch(() => {});
+        return res.status(422).json({ code: "voice_not_verified", message: "We couldn't confirm this is your own voice. Record again in a quiet place, reading the passage yourself." });
+      }
+
       const clone: UserVoiceClone = {
         id: created.voiceId,
         name,
-        status: created.requiresVerification ? "pending_verification" : "ready",
+        status: "ready",
         createdAt: new Date().toISOString(),
       };
       try {
@@ -1240,7 +1242,8 @@ subscriberRouter.post(
       }
       res.status(201).json({ name: clone.name, status: clone.status, createdAt: clone.createdAt });
     } catch (error: any) {
-      res.status(502).json({ message: error?.message || "Voice clone creation failed" });
+      console.error("[voice-clone]", String(error?.message ?? error).slice(0, 200));
+      res.status(502).json({ message: "We couldn't create your voice right now. Please try again later." });
     }
   },
 );

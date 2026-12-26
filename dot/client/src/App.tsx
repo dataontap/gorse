@@ -1,6 +1,6 @@
 import DotCheckout from "./dot/Checkout";
 import { useEffect } from "react";
-import { Switch, Route, useLocation, Router as WouterRouter } from "wouter";
+import { Redirect, Switch, Route, useLocation, Router as WouterRouter } from "wouter";
 import { ClerkProvider, Show } from "@clerk/react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
@@ -136,8 +136,8 @@ import BroadbandDeviceConfig from "@/pages/broadband-device-config";
 import MeUsage from "@/pages/me-usage";
 import MeNetwork, { LegacyOverviewRedirect } from "@/pages/me-network";
 import MeServiceTests from "@/pages/me-service-tests";
-import MeAdvancedRouting from "@/pages/me-advanced-routing";
 import CommunicationsReviewPage from "@/pages/communications-review";
+import CallRulesPage from "@/pages/call-rules";
 import MeBilling from "@/pages/me-billing";
 import MeWallet from "@/pages/me-wallet";
 import { CustomerInbox } from "./pages/customer-inbox";
@@ -204,6 +204,11 @@ function Router() {
       <Route path="/home">
         <ProtectedRoute>
           <Home />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/communications-review/rules">
+        <ProtectedRoute>
+          <CallRulesPage />
         </ProtectedRoute>
       </Route>
       <Route path="/communications-review">
@@ -817,9 +822,7 @@ function Router() {
         </TesterRoute>
       </Route>
       <Route path="/me/advanced-routing">
-        <SubscriberRoute>
-          <MeAdvancedRouting />
-        </SubscriberRoute>
+        <Redirect to="/communications-review" replace />
       </Route>
       <Route path="/me/billing">
         <SubscriberRoute>

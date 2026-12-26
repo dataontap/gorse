@@ -112,6 +112,20 @@ export async function createVoiceClone(
   return { voiceId: data.voice_id, requiresVerification: !!data.requires_verification };
 }
 
+/** Speech to text. The language is detected automatically. */
+export async function transcribeSpeech(audio: Buffer, mimeType: string): Promise<string> {
+  const form = new FormData();
+  form.append("model_id", "scribe_v1");
+  form.append("tag_audio_events", "false");
+  form.append("file", new Blob([new Uint8Array(audio)], { type: mimeType || "audio/webm" }), "speech");
+  const res = await fetch(`${ELEVENLABS_BASE_URL}/v1/speech-to-text`, {
+    method: "POST", headers: { "xi-api-key": apiKey() }, body: form, signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw new Error(`Speech-to-text failed (${res.status})`);
+  const data: any = await res.json();
+  return String(data?.text ?? "").trim();
+}
+
 /** Delete a cloned voice. 404s are treated as already-deleted (no throw). */
 export async function deleteVoice(voiceId: string): Promise<void> {
   const res = await fetch(`${ELEVENLABS_BASE_URL}/v1/voices/${encodeURIComponent(voiceId)}`, {

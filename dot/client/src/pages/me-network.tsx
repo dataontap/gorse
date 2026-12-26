@@ -52,7 +52,6 @@ import { MyNetworkAgentChat } from "@/components/scoped-agents";
 import { ConnectivityEventTiles } from "@/components/connectivity-event-tiles";
 import { TesterNetworkBeta } from "@/components/tester-network-beta";
 import type { SubscriptionSnapshot } from "@shared/schema";
-import CommunicationsSettings from "@/components/communications/communications-settings";
 
 type ServiceItem = {
   key: string;
@@ -268,7 +267,6 @@ function NetworkSettings() {
   return (
     <>
       <div className="space-y-6">
-        <CommunicationsSettings />
         <ConnectivityEventTiles alwaysShowEmpty />
 
         {/* Tester-only network beta. Its own role gate prevents ordinary users
@@ -431,7 +429,7 @@ function NetworkSettings() {
                             </Badge>
                           )}
                           {s.key === "advancedRouting" && (
-                            <Link href="/me/advanced-routing">
+                            <Link href="/communications-review">
                               <Button
                                 variant="ghost"
                                 size="icon"

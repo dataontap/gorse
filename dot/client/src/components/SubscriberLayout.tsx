@@ -18,7 +18,7 @@ import {
   X,
   Headset,
   Globe,
-  ClipboardCheck,
+  ClipboardCheck, AudioLines,
   Shield,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -86,7 +86,7 @@ export function SubscriberLayout({ children }: SubscriberLayoutProps) {
     ...(!preview ? [{href:"/me/notifications",label:"Notifications",icon:Bell}] : []),
     { href: "/me/support", label: t("subscriber.nav.support"), icon: LifeBuoy },
     { href: "/me/settings", label: t("subscriber.nav.settings"), icon: Settings },
-    ...(!preview ? [{ href: "/communications-review", label: "Advanced Core Settings", icon: ClipboardCheck }] : []),
+    ...(!preview ? [{ href: "/communications-review", label: t("subscriber.assistant.title"), icon: AudioLines }] : []),
     ...(isStaff ? [{ href: "/agent", label: "Agent workspace", icon: Headset }] : []),
     ...(isStaff && (user?.role === "admin" || user?.role === "owner") ? [{ href: "/admin", label: "Admin", icon: Shield }] : []),
   ];

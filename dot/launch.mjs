@@ -48,6 +48,8 @@ if(prod?process.env.DOT_TOKEN_MINTING==='enabled':process.env.DOT_TEST_MINT==='1
 const gemini=['AI_INTEGRATIONS_GEMINI_API_KEY','AI_INTEGRATIONS_GEMINI_BASE_URL'];
 if(gemini.every(k=>process.env[k])) for(const k of gemini) env[k]=process.env[k];
 else console.warn('[ai] Built-in AI agents are off: Gemini access is not set up');
+// Customer voices, voice cloning and speech-to-text.
+if(process.env.ElevenLabs_Key) env.ELEVENLABS_API_KEY=process.env.ElevenLabs_Key.trim();
 env.APP_SKIP_AUTOMATIC_JOBS='1';
 const child=spawn(process.execPath,prod?['dist/index.js']:['--import','tsx','server/index.ts'],{env,stdio:'inherit'});
 for(const signal of ['SIGTERM','SIGINT']) process.on(signal,()=>child.kill(signal));

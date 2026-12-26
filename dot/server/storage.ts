@@ -6187,18 +6187,18 @@ export async function upsertUserPreferences(data: InsertUserPreferences): Promis
   if (existing) {
     const custom = data.customPreferences && typeof data.customPreferences === "object"
       ? { ...(data.customPreferences as Record<string, unknown>) } : undefined;
-    if (custom) for (const key of ["communications", "voiceClone", "acrCallHandlingRules"]) delete custom[key];
+    if (custom) for (const key of ["communications", "voiceClone", "voiceAssistant", "acrCallHandlingRules"]) delete custom[key];
     const [updated] = await db.update(userPreferences)
       .set({ ...data,
         ...(custom ? { customPreferences: sql`
           ${JSON.stringify(custom)}::jsonb ||
           (SELECT COALESCE(jsonb_object_agg(key,value),'{}'::jsonb)
             FROM jsonb_each(COALESCE(${userPreferences.customPreferences},'{}'::jsonb))
-            WHERE key IN ('communications','voiceClone','acrCallHandlingRules'))
+            WHERE key IN ('communications','voiceClone','voiceAssistant','acrCallHandlingRules'))
         ` } : data.customPreferences !== undefined ? { customPreferences: sql`
           (SELECT COALESCE(jsonb_object_agg(key,value),'{}'::jsonb)
             FROM jsonb_each(COALESCE(${userPreferences.customPreferences},'{}'::jsonb))
-            WHERE key IN ('communications','voiceClone','acrCallHandlingRules'))
+            WHERE key IN ('communications','voiceClone','voiceAssistant','acrCallHandlingRules'))
         ` } : {}),
         updatedAt: sql`CURRENT_TIMESTAMP` })
       .where(eq(userPreferences.userId, data.userId))
@@ -6207,7 +6207,7 @@ export async function upsertUserPreferences(data: InsertUserPreferences): Promis
   }
   const custom = data.customPreferences && typeof data.customPreferences === "object"
     ? { ...(data.customPreferences as Record<string, unknown>) } : undefined;
-  if (custom) for (const key of ["communications", "voiceClone", "acrCallHandlingRules"]) delete custom[key];
+  if (custom) for (const key of ["communications", "voiceClone", "voiceAssistant", "acrCallHandlingRules"]) delete custom[key];
   const [created] = await db.insert(userPreferences).values({ ...data, ...(custom ? { customPreferences: custom } : {}) }).returning();
   return created;
 }
