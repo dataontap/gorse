@@ -44,6 +44,10 @@ if(prod?process.env.DOT_TOKEN_MINTING==='enabled':process.env.DOT_TEST_MINT==='1
   // Rewards are still recorded without these, and are sent once they are set.
   if(!env.DOT_REWARD_KEY||!env.INFURA_API_KEY||!env.INFURA_API_KEY_SECRET)console.warn('[rewards] Minting is paused: ADMIN_PRIVATE_KEY, INFURA_API_KEY or INFURA_API_KEY_SECRET is missing');
 }
+// Built-in AI agents use Gemini through Replit's managed access, billed to Replit credits.
+const gemini=['AI_INTEGRATIONS_GEMINI_API_KEY','AI_INTEGRATIONS_GEMINI_BASE_URL'];
+if(gemini.every(k=>process.env[k])) for(const k of gemini) env[k]=process.env[k];
+else console.warn('[ai] Built-in AI agents are off: Gemini access is not set up');
 env.APP_SKIP_AUTOMATIC_JOBS='1';
 const child=spawn(process.execPath,prod?['dist/index.js']:['--import','tsx','server/index.ts'],{env,stdio:'inherit'});
 for(const signal of ['SIGTERM','SIGINT']) process.on(signal,()=>child.kill(signal));

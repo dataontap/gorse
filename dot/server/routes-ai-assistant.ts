@@ -2,7 +2,7 @@ import {optionalClient} from "./optional-client";
 import { Router, type Request } from "express";
 import { GoogleGenAI } from "@google/genai";
 import { requireAuth, getEffectiveRole } from "./middleware/auth";
-import { storage } from "./storage";
+import { storage, getRelatedRetrospectives, getRetrospectives } from "./storage";
 import { searchCodex } from "./codex-storage";
 import { CODEX_KINDS, type CodexKind } from "@shared/schema";
 import type { User, Plan } from "@shared/schema";
@@ -228,14 +228,14 @@ async function gatherContextData(role: UserRole, userId: string, userMessage?: s
 
         let retros: any[] = [];
         if (keywords.length > 0) {
-          retros = await (storage as any).getRelatedRetrospectives({
+          retros = await getRelatedRetrospectives({
             keywords,
             tags: keywords,
             limit: 5,
           });
         }
         if (retros.length === 0) {
-          retros = await (storage as any).getRetrospectives({ limit: 3 });
+          retros = await getRetrospectives({ limit: 3 });
         }
 
         if (Array.isArray(retros) && retros.length > 0) {

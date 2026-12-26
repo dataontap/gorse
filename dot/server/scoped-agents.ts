@@ -281,7 +281,7 @@ Stay on these topics: their plan's coverage (home countries, roaming, and the in
 
 You can take these actions with your own tools:
 - my_connectivity_state: their coverage, roaming state, and per-country network setup.
-- my_usage_summary: their data/voice/SMS usage vs plan allowances.
+- my_usage_summary: their data allowance and data left, from the carrier. Voice and SMS usage are not available.
 - my_carrier_options: networks available per country with live status, and which they prefer.
 - my_network_alerts: active network alerts affecting their coverage.
 - my_connection_quality: their live signal, sessions, and attach events.

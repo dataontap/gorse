@@ -17,6 +17,7 @@ Rules for publishing, data, payments and the carrier. Setup is in the main [READ
 | `STRIPE_ACP_WEBHOOK_SECRET` | The ChatGPT checkout webhook |
 | `DOT_TOKEN_MINTING=enabled` | Sends DOTM rewards on Ethereum mainnet. Without it, rewards are recorded but not sent. |
 | `ADMIN_PRIVATE_KEY`, `INFURA_API_KEY`, `INFURA_API_KEY_SECRET` | The wallet that owns the DOTM contract, and access to Ethereum |
+| `AI_INTEGRATIONS_GEMINI_API_KEY`, `AI_INTEGRATIONS_GEMINI_BASE_URL` | The built-in AI agents. Set by Replit's managed Gemini access and billed to Replit credits. Without them the agents are off. |
 | `DOT_LIVE_CHECKOUT=enabled` | Turns on real payments. Set for production only. |
 
 Stripe keys come from the Replit connection. The `OXIO_*` secrets belong to Gorse and are for carrier staging. Dot never uses them.
@@ -24,7 +25,7 @@ Stripe keys come from the Replit connection. The `OXIO_*` secrets belong to Gors
 ## Before you publish
 
 1. Run the checks in the README.
-2. Apply database changes first, as the database owner. The app's own role cannot change tables. For checkout, that is `checkout.sql`, `payg-plan.sql` and `payg-validity.sql`.
+2. Apply database changes first, as the database owner. The app's own role cannot change tables. For checkout, that is `checkout.sql`, `payg-plan.sql` and `payg-validity.sql`. For the built-in AI agents, it is `agents.sql`.
 3. When `stripe-replit-sync` is upgraded, apply its new migrations as the database owner. The live app cannot run them.
 4. Run the security scans: packages, code and personal data. Check each serious result in the code before you dismiss it.
 5. After publishing, check sign-up, login, logout and one order. Watch for sign-in, payment, duplicate order, email and `[rewards]` failures.

@@ -271,6 +271,10 @@ async function searchUsers(query: string): Promise<{ exact: User[]; closest: Use
   const all = await storage.getAllUsers();
   const q = query.trim().toLowerCase();
   if (!q) return { exact: [], closest: [] };
+  // A pasted user ID matches that account only, never digits in a phone number.
+  if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(q)) {
+    return { exact: all.filter((u: User) => u.id.toLowerCase() === q), closest: [] };
+  }
   const phoneDigits = q.replace(/\D/g, "");
   // Task #655: env-gate phone matching so an archived/stale-env number can no
   // longer be used to find (or be attributed to) a user.

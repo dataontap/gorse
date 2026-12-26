@@ -715,15 +715,15 @@ const TOOLS: AssistantTool[] = [
   {
     name: "find_user",
     description:
-      "Look up a real platform user (subscriber/admin/agent) by email, name, or phone. Two-stage CPNI flow: stage 1 returns masked acknowledgement; stage 2 (full) returns role-tiered details only after the caller has acknowledged CPNI for the matched user via the Reveal button.",
+      "Look up a real platform user (subscriber/admin/agent) by email, name, phone, or Dot user ID. Two-stage CPNI flow: stage 1 returns masked acknowledgement; stage 2 (full) returns role-tiered details only after the caller has acknowledged CPNI for the matched user via the Reveal button.",
     requiredRoles: ["agent", "admin", "owner"],
     parameters: {
-      query: { type: "string", description: "Email, partial name, or phone digits", required: true },
+      query: { type: "string", description: "Email, partial name, phone digits, or full Dot user ID", required: true },
     },
     handler: async (params, ctx) => {
       const query = typeof params?.query === "string" ? params.query.trim() : "";
       if (!query || query.length < 2)
-        return { success: false, message: "Provide a name, email, or phone (>= 2 chars)." };
+        return { success: false, message: "Provide a name, email, phone, or user ID (>= 2 chars)." };
       const lookup = await lookupUserFull(ctx.req, query, ctx.role);
       if (lookup.revealLevel === "refused")
         return {
@@ -2424,15 +2424,15 @@ const TOOLS: AssistantTool[] = [
   {
     name: "network360_find_subscriber",
     description:
-      "Look up a subscriber to review their network status by email, name, or phone. Two-stage CPNI flow: stage 1 returns masked details; stage 2 returns the full network profile only after the caller acknowledges CPNI for the matched subscriber via the Reveal button.",
+      "Look up a subscriber to review their network status by email, name, phone, or Dot user ID. Two-stage CPNI flow: stage 1 returns masked details; stage 2 returns the full network profile only after the caller acknowledges CPNI for the matched subscriber via the Reveal button.",
     requiredRoles: ["agent", "admin", "owner"],
     surface: "network360",
     parameters: {
-      query: { type: "string", description: "Email, partial name, or phone digits.", required: true },
+      query: { type: "string", description: "Email, partial name, phone digits, or full Dot user ID.", required: true },
     },
     handler: async (params, ctx) => {
       const query = typeof params?.query === "string" ? params.query.trim() : "";
-      if (!query || query.length < 2) return { success: false, message: "Provide a name, email, or phone (>= 2 chars)." };
+      if (!query || query.length < 2) return { success: false, message: "Provide a name, email, phone, or user ID (>= 2 chars)." };
       const lookup = await lookupUserFull(ctx.req, query, ctx.role);
       if (lookup.revealLevel === "refused")
         return {
@@ -2742,16 +2742,31 @@ const TOOLS: AssistantTool[] = [
   {
     name: "my_usage_summary",
     description:
-      "Summarize the caller's own usage against their plan allowances: data used vs allowance, voice minutes, and messages. Their data only.",
+      "Show the caller's own data allowance and data left, as reported by the carrier. Does not include voice or messages. Their data only.",
     requiredRoles: ["user", "tester"],
     surface: "me_network360",
     parameters: {},
     handler: async (_args, ctx) => {
-      const { getMyUsageSummary } = await import("../network360-user");
-      const usage = await getMyUsageSummary(ctx.userId);
-      if (!usage.hasSubscription)
-        return { success: true, message: "You don't have an active subscription yet.", data: usage };
-      return { success: true, message: `Usage summary for your ${usage.planName ?? "current"} plan.`, data: usage };
+      // Carrier balances only: the usage simulator must never reach a customer's chat.
+      const { getUserPlanBalances } = await import("../oxio-plan-balances");
+      const { lines } = await getUserPlanBalances(ctx.userId);
+      if (!lines.length) return { success: true, message: "There is no active line on your account yet, so there is no usage to show." };
+      if (lines.every((l) => l.status === "unavailable"))
+        return { success: false, message: "Your data balance isn't available from the carrier right now. Please try again later." };
+      const gb = (kb: number | null) => (kb === null ? null : Math.round((kb / 1_048_576) * 100) / 100);
+      return {
+        success: true,
+        message: "Data balances reported by the carrier.",
+        data: lines.map((l) => ({
+          balanceStatus: l.status,
+          updatedAt: l.updatedAt,
+          plans: l.plans.map((p) => ({
+            name: p.displayName,
+            status: p.status,
+            data: p.dataBalances.map((d) => ({ totalGB: gb(d.initialKB), leftGB: gb(d.remainingKB), unlimited: d.unlimited })),
+          })),
+        })),
+      };
     },
   },
   {
@@ -2804,6 +2819,10 @@ const TOOLS: AssistantTool[] = [
     surface: "me_network360",
     parameters: {},
     handler: async (_args, ctx) => {
+      const { getRecentNetworkSessionsForUser } = await import("../storage");
+      // Without recorded sessions the telemetry source falls back to sample data.
+      if (!(await getRecentNetworkSessionsForUser(ctx.userId, 1)).length)
+        return { success: true, message: "There are no network readings for your line yet, so I can't see your signal, network or location." };
       const { getMyObservability } = await import("../network360-user");
       const obs = await getMyObservability(ctx.userId);
       return {

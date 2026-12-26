@@ -95,6 +95,13 @@ let ensured: Promise<void> | null = null;
 export function ensureLitHelpTables(): Promise<void> {
   if (!ensured) {
     ensured = (async () => {
+      // The live role cannot create tables, and CREATE ... IF NOT EXISTS fails
+      // without that right even when they exist. There they come from agents.sql.
+      const { rows } = await sessionPool.query(
+        `SELECT count(*)::int AS n FROM unnest(ARRAY['lithelp_settings','lithelp_tasks','lithelp_reports','lithelp_demo_audio']) t
+          WHERE to_regclass(t) IS NOT NULL`,
+      );
+      if (rows[0]?.n === 4) return;
       await sessionPool.query(`CREATE TABLE IF NOT EXISTS lithelp_settings (
         user_id text PRIMARY KEY,
         voice_mode text NOT NULL DEFAULT 'dry',
